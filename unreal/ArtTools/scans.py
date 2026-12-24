@@ -1,11 +1,12 @@
 """Replaces the made-up surfaces with real scanned ones from Poly Haven (polyhaven.com, CC0: free for any use).
-Run after textures.py: python scans.py <textures folder>"""
+Run after textures.py: python scans.py <textures folder> [names]"""
 import io, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from PIL import Image
 OUT = sys.argv[1]
-SCANS = {'Asphalt': 'asphalt_04', 'Pavement': 'asphalt_06', 'Concrete': 'plastered_wall_04', 'Brick': 'factory_brick', 'Limestone': 'sandstone_blocks_08', 'Stucco': 'white_stucco', 'Roof': 'gravel_floor', 'Grass': 'leafy_grass', 'Bark': 'palm_tree_bark'}
+SCANS = {'Asphalt': 'asphalt_04', 'Pavement': 'asphalt_06', 'Concrete': 'plastered_wall_04', 'Brick': 'factory_brick', 'Limestone': 'sandstone_blocks_08', 'Stucco': 'white_stucco', 'Roof': 'gravel_floor', 'Grass': 'leafy_grass', 'Bark': 'palm_tree_bark', 'Sand': 'dense_sand', 'Planks': 'brown_planks_09', 'Iron': 'corrugated_iron_03'}
+if sys.argv[2:]: SCANS = {k: SCANS[k] for k in sys.argv[2:]}   # only these
 def get(job):
     name, scan, ours, theirs = job
     r = urllib.request.Request(f'https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/{scan}/{scan}_{theirs}_2k.jpg', headers={'User-Agent': 'asset-fetch/1.0'})

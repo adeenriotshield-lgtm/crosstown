@@ -12,4 +12,9 @@ MATS = {
     'MarkerGlow': F((1, .62, .08), glow=3),
     'LampGlow': F((1, .72, .42), glow=40, night=1), 'Crown': F((1, .9, .75), glow=9, night=1), 'Beacon': F((1, .03, .02), glow=30, night=1), 'HeadLight': F((1, .95, .85), glow=25, night=1), 'TailLight': F((.55, .01, .008), .2, glow=5, night=1),
     'SignalGreen': F((.02, .8, .3), glow=0.), 'SignalAmber': F((.9, .38, .02), .3, glow=0.), 'SignalRed': F((.9, .02, .01), glow=14), 'SignalWalk': F((.9, .3, .05), glow=6), 'PoliceBlue': F((.02, .08, .9), .2, glow=4), 'PoliceRed': F((.9, .02, .02), .2, glow=4),
+    # the other neighborhoods. size 1 takes the pattern from the ground position, size 2 from whichever way the wall faces
+    'WallConcrete': T('Concrete', 3.2, size=2, inst=1, tint=(1.35, 1.3, 1.22)), 'WallStucco': T('Stucco', 2, size=2, inst=1, tint=(.95, .93, .9)), 'WallIron': T('Iron', 2, size=2, inst=1, tint=(1.3, 1.1, 1.05)), 'WallPlanks': T('Planks', 2.2, size=2, inst=1, tint=(.9, .9, .92)), 'WallBrick': T('Brick', 1.5, size=2, inst=1, tint=(1.02, .78, .68)), 'WallMetal': F((1, 1, 1), .5, .1, inst=1),
+    'Planks': T('Planks', 2.2, tint=(.8, .8, .82)), 'Sand': T('Sand', 3, size=1, tint=(1.62, 1.5, 1.36)), 'Hill': T('Grass', 7, size=1, tint=(1.05, .8, .42)), 'Sea': F((.012, .05, .062), .07, wave=1),
+    'SignWhite': F((.85, .85, .83), .5), 'SkyPaint': F((.16, .42, .55), .5), 'Dome': F((.15, .24, .2), .42, .55), 'HullRed': F((.3, .035, .025), .5), 'HullBlue': F((.03, .06, .13), .45), 'BunBrown': F((.55, .27, .08), .5),
+    'NeonPink': F((1, .08, .4), glow=16, night=1), 'NeonBlue': F((.08, .35, 1), glow=16, night=1), 'ServiceSign': dict(atlas='Signs', cols=1, rows=1, lit=1, glow=2.2, flat=1),
 }
