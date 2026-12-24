@@ -2,6 +2,7 @@
    Classic numbers follow the TI-82/83 port of the 1984 game; Modern numbers follow dopewars. */
 (function (root) {
   'use strict';
+  const { STORIES } = typeof module !== 'undefined' ? require('./stories.js') : root.Stories;
 
   const PLACES = [
     { id: 'bronx', name: 'Bronx', b: 'B', color: '#d62828', cops: 10, min: 7, max: 12, sv: ['shark', 'bank', 'stash', 'courts'] },
@@ -97,6 +98,7 @@
       s.home = 0; s.energy = maxEnergy(s);
     }
     if (s.sk && s.karma === undefined) s.karma = 0;
+    if (s.sk && !s.told) { s.told = []; s.flags = {}; }
     return s;
   }
   const COPS = [
@@ -154,7 +156,7 @@
   const score = n => n <= 0 ? 0 : Math.min(100, Math.round(Math.sqrt(n / 31.5)));
   function services(s) {
     const sv = PLACES[s.at].sv;
-    return s.mode === 'classic' ? sv.filter(x => x === 'shark' || x === 'bank' || x === 'stash') : sv;
+    return s.mode === 'classic' ? sv.filter(x => x === 'shark' || x === 'bank' || x === 'stash') : [...sv, 'talk'];
   }
 
   /* A market is a pure function of seed, day and place, so a tip about tomorrow is really true. */
@@ -322,7 +324,8 @@
       if (f() < 0.5 && s.coat < 200) { s.coat += 10; return say(s, 'A gift from the tailor', 'You fed his kids once. He sews ten more pockets into your coat and won\'t take a cent.', 'good', 'coat'); }
       s.cash += n; return say(s, 'What goes around', `An envelope under your door: ${$n}, and a note that says "thank you".`, 'good', 'halo');
     }
-    if (f() < 0.13) return moral(s, f);
+    if (f() < 0.09) return moral(s, f);
+    if (f() < 0.2) return story(s, f);
     if (f() > 0.5) { if (f() < 0.25) say(s, 'On the train', CHATTER[int(f, 0, CHATTER.length - 1)], 'plain', 'train'); return; }
 
     const r = f() * 100;
@@ -377,6 +380,59 @@
       else { s.hp = Math.max(1, s.hp - 12); up(15, 'You stepped in', 'You take a few punches, but the kid gets away. Health down.'); }
     }
     if (e.id === 'rent') { if (yes) up(8, 'You caught up with him', 'Three blocks and a flight of stairs. He nearly cries.'); else { s.cash += 400; up(-8, 'You took the money', 'Somewhere uptown, a landlord is knocking on a door.'); } }
+  }
+
+  /* ---------- conversations (written in stories.js) ---------- */
+  function story(s, f) {
+    const open = () => Object.keys(STORIES).filter(id => {
+      const t = STORIES[id];
+      return !s.told.includes(id) && (!t.at || t.at.includes(s.at)) && (!t.debt || s.debt > 0) && (!t.after || (s.flags[t.after[0]] && s.day >= s.flags[t.after[0]] + t.after[1]));
+    });
+    let ids = open();
+    if (!ids.length) { s.told = s.told.filter(id => STORIES[id].after); ids = open(); } // heard them all: strangers start over
+    const back = ids.filter(id => STORIES[id].after); // people you already know come first
+    if (back.length) ids = back;
+    const id = ids[int(f, 0, ids.length - 1)], t = STORIES[id];
+    s.told.push(id);
+    s.q.push({ k: 'story', id, node: 'start', n: scaled(s, t.pct || 0.03, t.min || 300), said: '', sum: [] });
+  }
+  const node = e => STORIES[e.id].nodes[e.node];
+  const odds = (s, r) => Math.min(0.95, r.base + (r.k ? r.per * lv(s, r.k) : 0));
+  function canChoose(s, c, n) {
+    if (c.pay && s.cash < Math.round(c.pay * n)) return false;
+    for (const k in c.need || {}) if (k === 'karma' ? kar(s) < c.need[k] : lv(s, k) < c.need[k]) return false;
+    return true;
+  }
+  function gain(s, k) { // one training session's worth
+    const x = s.sk[k]; if (x.lv >= MAX_SKILL) return false;
+    if (++x.xp < need(x.lv)) return false;
+    x.xp = 0; x.lv++; if (k === 'tough') s.hp += 10; return true;
+  }
+  function talk(s, e, i) {
+    const d = node(e);
+    if (!d.c) { s.q.shift(); return true; }
+    const c = d.c[i]; if (!c || !canChoose(s, c, e.n)) return false;
+    const f = R(s), m = n => '$' + Math.abs(n).toLocaleString('en-US'), pm = n => (n > 0 ? 'up ' : 'down ') + Math.abs(n);
+    e.sum = []; e.said = c.t;
+    if (c.pay) { const p = Math.round(c.pay * e.n); s.cash -= p; e.sum.push(`Paid ${m(p)}`); }
+    e.node = c.roll ? (f() < odds(s, c.roll) ? c.roll.ok : c.roll.no) : c.go;
+    const x = node(e);
+    if (x.cash) { const v = x.cash > 0 ? Math.round(x.cash * e.n) : -Math.min(s.cash, Math.round(-x.cash * e.n)); s.cash += v; if (v) e.sum.push(`${v > 0 ? 'Gained' : 'Lost'} ${m(v)}`); }
+    if (x.karma) { karma(s, x.karma); e.sum.push(`Karma ${pm(x.karma)}`); }
+    if (x.xp) { const k = SKILLS[x.xp].name; e.sum.push(gain(s, x.xp) ? `${k} is now ${lv(s, x.xp)}` : `${k} practice`); }
+    if (x.hp) { const was = s.hp; s.hp = Math.max(1, Math.min(maxHp(s), s.hp + x.hp)); if (s.hp !== was) e.sum.push(`Health ${pm(s.hp - was)}`); }
+    if (x.heat) { const was = s.heat; heat(s, x.heat); const v = Math.round(s.heat - was); if (v) e.sum.push(`Heat ${pm(v)}`); }
+    if (x.debt && s.debt) { const v = Math.round(s.debt * x.debt); s.debt += v; e.sum.push(`Debt ${v > 0 ? 'up' : 'down'} ${m(v)}`); }
+    if (x.coat) { s.coat += x.coat; e.sum.push(`${x.coat} more pockets`); }
+    if (x.crew) { const v = Math.min(x.crew, 10 - s.crew); s.crew += v; if (v) e.sum.push(`${v} ${v > 1 ? 'runners join' : 'runner joins'} you`); }
+    if (x.goods) {
+      const v = Math.min(x.goods, free(s)), ids = Object.keys(MODERN).filter(g => MODERN[g].hi < 4500), g = ids[int(f, 0, ids.length - 1)];
+      if (v) { add(s, g, v, 0); e.sum.push(`Got ${v} ${MODERN[g].name.toLowerCase()}`); } else e.sum.push('No pockets free to take it');
+    }
+    if (x.lose) { let v = 0; for (const g of Object.keys(s.inv)) { const w = Math.ceil(s.inv[g] * x.lose); v += w; take(s, g, w); } e.sum.push(v ? `Lost ${v} goods` : 'Your pockets were empty anyway'); }
+    for (let k = 0; k < (x.tip || 0); k++) { const t = findTip(s, f); if (t) { s.tips.push(t); e.sum.push('Tip: ' + tipText(s, t)); } }
+    if (x.flag) s.flags[x.flag] = s.day;
+    return true;
   }
 
   /* ---------- tips ---------- */
@@ -472,6 +528,7 @@
     if (s.q.length) {
       const e = s.q[0];
       if (a.t !== 'answer') return false;
+      if (e.k === 'story') return talk(s, e, a.i);
       s.q.shift();
       if (e.k === 'pick') {
         const c = START[a.i] || START[0];
@@ -559,10 +616,10 @@
       const T = TRAIN[a.at], k = a.k;
       if (!T || !sv.includes(a.at) || !(k in T) || lv(s, k) >= MAX_SKILL || s.cash < trainPrice(s, a.at, k)) return false;
       s.cash -= trainPrice(s, a.at, k); s.energy--;
-      const x = s.sk[k]; s.last = { up: false };
-      if (++x.xp >= need(x.lv)) { x.xp = 0; x.lv++; s.last.up = true; if (k === 'tough') s.hp += 10; }
+      s.last = { up: gain(s, k) };
       return true;
     }
+    if (a.t === 'talk') { if (s.talked === s.day) return false; s.talked = s.day; s.energy--; story(s, f); return true; }
     if (a.t === 'work') {
       if (!['office', 'burgers'].includes(a.at) || !sv.includes(a.at)) return false;
       const pay = a.at === 'office' ? job(s).pay : 150 + 50 * lv(s, 'charm');
@@ -593,6 +650,6 @@
   const maxBuy = (s, g) => s.prices[g] ? Math.min(free(s), Math.floor(s.cash / s.prices[g])) : 0;
   const maxBorrow = s => s.borrowed ? 0 : s.mode === 'classic' ? 5000 : Math.max(0, Math.min(5000, 25000 - s.debt));
 
-  root.Game = { PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, donation, robOdds, gunPrice };
+  root.Game = { PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, donation, robOdds, gunPrice };
   if (typeof module !== 'undefined') module.exports = root.Game;
 })(typeof window !== 'undefined' ? window : globalThis);

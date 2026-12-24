@@ -1,7 +1,10 @@
 // node tests/engine.test.js : rule checks, a random-play fuzz, and balance numbers from a simple bot.
 const G = require('../web/engine.js'), assert = require('assert');
 const KIND = { beggar: 1, wallet: 1, kid: 1, rent: 1 };
-const clear = s => { let n = 0; while (!s.over && (s.q.length || s.fight)) { if (++n > 500) throw Error('stuck'); if (s.fight) G.act(s, { t: 'fight', how: s.fight.done ? 'leave' : 'run' }); else G.act(s, { t: 'answer', yes: s.q[0].id === 'coat' || (KIND[s.q[0].id] && s.lean > 0) }); } };
+const T = require('../web/stories.js').STORIES;
+// lean 1 picks the first open choice, -1 the last, otherwise the middle
+const pickOne = s => { const e = s.q[0], c = G.node(e).c; if (!c) return 0; const o = c.map((x, i) => i).filter(i => G.canChoose(s, c[i], e.n)); return s.lean > 0 ? o[0] : s.lean < 0 ? o[o.length - 1] : o[o.length >> 1]; };
+const clear = s => { let n = 0; while (!s.over && (s.q.length || s.fight)) { if (++n > 500) throw Error('stuck'); if (s.fight) G.act(s, { t: 'fight', how: s.fight.done ? 'leave' : 'run' }); else if (s.q[0].k === 'story') assert(G.act(s, { t: 'answer', i: pickOne(s) })); else G.act(s, { t: 'answer', yes: s.q[0].id === 'coat' || (KIND[s.q[0].id] && s.lean > 0) }); } };
 const check = s => {
   for (const k of ['cash', 'bank', 'debt']) assert(Number.isSafeInteger(s[k]) && s[k] >= 0, k + ' ' + s[k]);
   assert(G.used(s) <= G.capacity(s), 'over capacity');
@@ -40,6 +43,29 @@ const check = s => {
   for (let i = 0; i < 300; i++) for (const k of [100, 0]) { const x = G.create({ seed: i }); x.karma = k; x.hp = 1; x.fight = { lvl: 0, deputies: 7, start: 7, hp: 100, log: [], done: false, hurt: 0 }; for (let j = 0; j < 40 && x.fight && !x.fight.done; j++) G.act(x, { t: 'fight', how: 'run' }); if (k && !x.over && !x.fight) { saved++; assert.equal(x.karma, 40); } if (k) assert(!x.over); else if (x.over) died++; }
   assert(saved > 20 && died > 20);
 }
+{ // every conversation: all links lead somewhere, nobody can get stuck, and every branch runs cleanly
+  let ends = 0;
+  for (const id in T) {
+    const st = T[id], walk = (n, depth) => {
+      assert(depth < 6, id + ' too deep'); const d = st.nodes[n]; assert(d, id + ' missing ' + n); if (!d.c) { ends++; return; }
+      assert(d.c.some(c => !c.pay && !c.need), id + ' can trap a broke player');
+      d.c.forEach((c, i) => {
+        for (const go of c.roll ? [c.roll.ok, c.roll.no] : [c.go]) {
+          let hit = false;
+          for (let seed = 0; seed < 80 && !hit; seed++) {
+            const s = G.create({ seed }); s.cash = 1e6; s.karma = 0; s.inv = { weed: 20 }; s.cost = { weed: 1 }; for (const k in s.sk) s.sk[k].lv = 5;
+            s.q = [{ k: 'story', id, node: n, n: 500, said: '', sum: [] }]; assert(G.act(s, { t: 'answer', i })); check(s); hit = s.q[0].node === go;
+            assert(!/undefined|NaN/.test(JSON.stringify(s.q[0])));
+          }
+          assert(hit, `${id}:${n} never reaches ${go}`); walk(go, depth + 1);
+        }
+      });
+    }; walk('start', 0);
+    if (st.after) assert(Object.values(T).some(o => Object.values(o.nodes).some(n => n.flag === st.after[0])), id + ' has no lead-in');
+  }
+  const s = G.create({ seed: 1 }); s.flags = { dolores: 1 }; s.day = 5; G.act(s, { t: 'talk' }); assert.equal(s.q[0].id, 'dolores2'); // friends come back
+  console.log(Object.keys(T).length, 'conversations,', ends, 'ways to end one');
+}
 { // tips are true
   let n = 0;
   for (let i = 0; i < 300; i++) { const s = G.create({ seed: i }); s.at = 1; if (G.act(s, { t: 'tip' })) { n++; const t = s.tips[0]; assert(G.market(s, t.day, t.at).news.some(x => x.g === t.g && x.dir === t.dir)); } }
@@ -57,7 +83,7 @@ for (let i = 0; i < 4000; i++) {
   for (let j = 0; j < 600 && !s.over; j++) {
     const g = ids[rnd(ids.length)], n = rnd(40) + 1;
     const a = [{ t: 'buy', g, n: G.maxBuy(s, g) }, { t: 'sell', g, n }, { t: 'travel', to: rnd(8) }, { t: 'finish' }, { t: 'deposit', n: n * 50 }, { t: 'withdraw', n: n * 50 }, { t: 'borrow', n: 5000 }, { t: 'repay', n: n * 100 }, { t: 'stash', g, n }, { t: 'unstash', g, n }, { t: 'gun', i: rnd(4) }, { t: 'sellgun', i: rnd(4) }, { t: 'hire' }, { t: 'tip' }, { t: 'doctor' }, { t: 'dump', g, n }, { t: 'train', at: ['gym', 'courts', 'track', 'college', 'pub'][rnd(5)], k: ['str', 'tough', 'agi', 'smarts', 'charm'][rnd(5)] }, { t: 'work', at: rnd(2) ? 'office' : 'burgers' }, { t: 'wrestle' }, { t: 'rob' }, { t: 'volunteer' }, { t: 'donate' }, { t: 'bet', on: ['red', 'black', 'green'][rnd(3)], n: n * 100 }, { t: 'home', i: rnd(5) },
-      { t: 'answer', yes: rnd(2) > 0 }, { t: 'fight', how: ['run', 'shoot', 'drop', 'leave'][rnd(4)] }][rnd(26)];
+      { t: 'answer', yes: rnd(2) > 0, i: rnd(4) }, { t: 'answer', i: 0 }, { t: 'talk' }, { t: 'fight', how: ['run', 'shoot', 'drop', 'leave'][rnd(4)] }][rnd(28)];
     if (G.act(s, a)) k++; check(s);
   }
 }

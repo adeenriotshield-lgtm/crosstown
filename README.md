@@ -4,7 +4,7 @@ A modern take on *Drug Wars* (John E. Dell, 1984) for iPhone.
 
 **Play it:** https://adeenriotshield-lgtm.github.io/crosstown/
 
-- `web/`: the whole game. `engine.js` is the rules, `art.js` the drawings, `app.js` the screens.
+- `web/`: the whole game. `engine.js` is the rules, `art.js` the drawings, `app.js` the screens, `stories.js` the conversations.
 - `ios/Crosstown.xcodeproj`: the native iPhone app. It bundles `web/` and adds haptics, saves and the clipboard.
 - `tests/`: `node tests/engine.test.js` and `node tests/ui.test.js` (needs Playwright).
 

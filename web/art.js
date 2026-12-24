@@ -100,6 +100,26 @@
     if (karma <= -20) o += path('M31 12q-7-3-6-12 3 6 11 6zM49 12q7-3 6-12-3 6-11 6z', '#d62828');
     return `<svg class="me" viewBox="6 -5 68 105" aria-hidden="true">${o}</svg>`;
   }
+  // A head-and-shoulders portrait from a few plain settings
+  function face(p) {
+    const s = p.style, h = p.hair; let o = '<rect width="100" height="100" rx="50" fill="var(--soft)"/><g clip-path="url(#fc)">';
+    if (s === 'long') o += path('M27 42q0-26 23-26t23 26l4 36H23z', h);
+    if (s === 'bun') o += circ(50, 14, 10, h);
+    if (s === 'scarf') o += path('M26 44q0-30 24-30t24 30l5 34H21z', h);
+    o += path('M12 104q0-32 30-34h16q30 2 30 34z', p.top) + path('M56 70h2q30 2 30 34H62z', '#000', 'opacity=".16"') + rect(42, 56, 16, 20, p.skin) + path('M42 64q8 8 16 2v4q-8 8-16 0z', '#000', 'opacity=".18"');
+    o += rect(32, 24, 36, 42, p.skin, 'rx="17"') + path('M54 24q14 2 14 17v8q0 17-14 17z', '#000', 'opacity=".1"');
+    if (s !== 'bald' && s !== 'scarf') o += path('M31 40q-2-22 19-22t19 22q-6-11-19-11T31 40z', h);
+    if (s === 'bald') o += path('M31 46q-3-8 1-12v14zM69 46q3-8-1-12v14z', h);
+    if (s === 'scarf') o += path('M29 40q0-24 21-24t21 24q-21-12-42 0z', h) + circ(33, 60, 3, '#f2c75c') + circ(67, 60, 3, '#f2c75c');
+    if (s === 'beard') o += path('M32 48q3 6 9 5 9-4 18 0 6 1 9-5v10q-2 17-18 17T32 58z', h) + path('M44 58q6 4 12 0', 'none', 'stroke="#fff" stroke-width="2"');
+    if (s === 'cap') o += path('M29 32q0-18 21-18t21 18z', h === '#22386b' ? h : p.top) + rect(27, 30, 46, 5, '#141113', 'rx="2"');
+    if (s === 'beanie') o += path('M30 34q-1-22 20-22t20 22z', p.top) + rect(29, 30, 42, 8, '#a81f2b', 'rx="3"');
+    if (s === 'hat') o += path('M34 26l3-16h26l3 16z', '#33303a') + rect(22, 25, 56, 5, '#33303a', 'rx="2"') + rect(35, 20, 30, 5, p.top);
+    o += circ(42, 45, 2.6, '#141113') + circ(58, 45, 2.6, '#141113') + line('M38 39h8M54 39h8', s === 'bald' || s === 'bun' ? '#8d8480' : '#2a1f1c', 2);
+    if (p.glasses) o += '<g fill="none" stroke="#141113" stroke-width="2"><circle cx="42" cy="45" r="6.500"/><circle cx="58" cy="45" r="6.500"/><path d="M48.500 45h3"/></g>';
+    if (s !== 'beard') o += line('M44 57q6 4 12 0', '#7a3b2c', 2.2);
+    return `<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="fc"><circle cx="50" cy="50" r="50"/></clipPath></defs>${o}</g></svg>`;
+  }
   function wheel(hit, spin) {
     let o = '';
     for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, b = a + Math.PI / 10, c = i % 10 ? (i % 2 ? '#d62828' : '#17131a') : '#1c7a45'; o += path(`M60 60L${(60 + 50 * Math.cos(a)).toFixed(2)} ${(60 + 50 * Math.sin(a)).toFixed(2)}A50 50 0 0 1 ${(60 + 50 * Math.cos(b)).toFixed(2)} ${(60 + 50 * Math.sin(b)).toFixed(2)}z`, c); }
@@ -107,5 +127,5 @@
     const at = hit === 'green' ? 0 : hit === 'red' ? 3 : 4, turn = -90 - (at + .5) * 18;
     return `<svg class="wheel" viewBox="0 0 120 120" aria-hidden="true">${circ(60, 60, 58, '#7b3b2a')}<g transform="rotate(${turn} 60 60)"><g class="${spin ? 'spin' : ''}">${o}</g></g>${circ(60, 60, 24, '#a3563a')}${circ(60, 60, 9, '#f0c36a')}${circ(60, 18, 5, '#fff')}${path('M54 0h12l-6 10z', '#fff')}</svg>`;
   }
-  root.Art = { scene, map, cop, icon, me, wheel };
+  root.Art = { scene, map, cop, icon, me, face, wheel };
 })(window);

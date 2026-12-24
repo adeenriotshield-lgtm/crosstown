@@ -1,11 +1,11 @@
 /* Screens and input. Everything on screen is drawn from the game state S plus the open sheet V. */
 {
-  const G = window.Game, A = window.Art, $ = q => document.querySelector(q);
+  const T = window.Stories, G = window.Game, A = window.Art, $ = q => document.querySelector(q);
   const app = $('#app'), dlg = $('#sheet');
   const KEY = 'crosstown.v1';
   const usd = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
   const short = n => { const a = Math.abs(n), g = n < 0 ? '-$' : '$'; const cut = (x, u) => g + (Math.floor(x * 100) / 100).toFixed(x < 100 ? 2 : 1).replace(/\.?0+$/, '') + u; return a >= 1e9 ? cut(a / 1e9, 'B') : a >= 1e7 ? cut(a / 1e6, 'M') : usd(n); };
-  const SV = { shark: 'Loan shark', bank: 'Bank', stash: 'Stash', pub: 'Pub', guns: 'Gun shop', doctor: 'Doctor', gym: 'Gym', courts: 'Handball courts', track: 'Running track', college: 'College', office: 'Office job', burgers: 'Burger stand', casino: 'Casino', homes: 'Apartments', kitchen: 'Soup kitchen', alley: 'Dark alley' };
+  const SV = { shark: 'Loan shark', bank: 'Bank', stash: 'Stash', pub: 'Pub', guns: 'Gun shop', doctor: 'Doctor', gym: 'Gym', courts: 'Handball courts', track: 'Running track', college: 'College', office: 'Office job', burgers: 'Burger stand', casino: 'Casino', homes: 'Apartments', kitchen: 'Soup kitchen', alley: 'Dark alley', talk: 'Talk to someone' };
   const localDay = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 
   /* ---------- saving: the native app hands us its copy, a browser uses localStorage ---------- */
@@ -74,7 +74,7 @@
       <section class="stats" aria-label="Money"><div><span>Cash</span><b>${short(S.cash)}</b></div><div><span>Bank</span><b>${short(S.bank)}</b></div><div><span>Debt</span><b class="${S.debt ? 'owe' : ''}">${short(S.debt)}</b></div></section>
       <section class="meters"><div>Pockets <b>${G.used(S)}/${G.capacity(S)}</b><i style="--w:${Math.min(100, G.used(S) / Math.max(1, G.capacity(S)) * 100)}%;--c:var(--ink)"></i></div><div>Health <b>${S.hp}</b><i style="--w:${S.hp / G.maxHp(S) * 100}%;--c:#2f8f4e"></i></div>${modern ? `<div>Heat <b>${Math.round(S.heat)}</b><i style="--w:${S.heat}%;--c:var(--red)"></i></div><div>Energy <b>${S.energy}/${G.maxEnergy(S)}</b><i style="--w:${S.energy / G.maxEnergy(S) * 100}%;--c:#e8a317"></i></div>` : ''}</section>
       <main>${S.news.map(n => `<div class="news ${n.dir < 0 ? 'lo' : ''}">${n.text}</div>`).join('')}${tips.map(t => `<div class="news ${t.dir < 0 ? 'lo' : ''}">Your tip is for today: ${G.tipText(S, t).replace(/ on day.*/, '.')}</div>`).join('')}
-      ${sv.length ? `<div class="sv">${sv.map(x => `<button data-a="sv" data-k="${x}">${SV[x]}</button>`).join('')}</div>` : ''}
+      ${sv.length ? `<div class="sv">${sv.map(x => `<button data-a="${x === 'talk' ? 'talk' : 'sv'}" data-k="${x}" ${x === 'talk' && (!S.energy || S.talked === S.day) ? 'disabled' : ''}>${SV[x]}</button>`).join('')}</div>` : ''}
       ${list.map(g => goodRow(g, goods[g])).join('')}
       ${gone.map(g => `<button class="good" data-a="trade" data-g="${g}"><span><b>${goods[g].name}</b><small>You hold ${S.inv[g]}</small></span><span></span><small>No buyers here</small></button>`).join('')}</main>
       <footer><button class="btn" data-a="coat">${S.sk ? 'You' : 'Your coat'}</button>${last ? '<button class="btn go" data-a="finish">Cash out</button>' : '<button class="btn go" data-a="ride">Ride the subway</button>'}</footer>`;
@@ -102,6 +102,14 @@
     dlg.scrollTop = 0;
   }
   function eventSheet(e) {
+    if (e.k === 'story') {
+      const t = T.STORIES[e.id], p = T.WHO[t.who], d = G.node(e), fill = x => x.replace(/\$n/g, usd(e.n));
+      return `<div class="who2">${A.face(p)}<h2 id="sheet-title">${p.n}</h2></div>${e.said ? `<p class="said">You: ${fill(e.said)}</p>` : ''}<p class="line">${fill(d.x)}</p>${e.sum.length ? `<ul class="sum">${e.sum.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}` + (d.c ? d.c.map((c, i) => {
+        const ok = G.canChoose(S, c, e.n), nd = Object.keys(c.need || {}).map(k => `Needs ${k === 'karma' ? 'karma' : G.SKILLS[k].name} ${c.need[k]}`)[0];
+        const sub = nd || (c.roll ? `${Math.round(G.odds(S, c.roll) * 100)}% chance${c.roll.k ? `, ${G.SKILLS[c.roll.k].name}` : ''}` : '') || (ok ? '' : 'You can\'t afford it');
+        return `<button class="opt" data-a="ans" data-i="${i}" ${ok ? '' : 'disabled'}><b>${fill(c.t)}</b>${sub ? `<small>${sub}</small>` : ''}</button>`;
+      }).join('') : '<button class="btn blk" data-a="ans" data-y="">Keep moving</button>');
+    }
     if (e.k === 'pick') return `<h2 id="sheet-title">${e.title}</h2><p>Pick a head start. You can train every skill later.</p>${G.START.map((c, i) => `<button class="who" data-a="ans" data-i="${i}">${A.me(c.sk)}<span><b>${c.name}</b>${c.text}</span></button>`).join('')}`;
     return `<div class="ev sh" style="padding:0">${A.icon(e.art)}<h2 id="sheet-title">${e.title}</h2><p>${e.text}</p></div>` + (e.k === 'ask'
       ? `<div class="row"><button class="btn" data-a="ans" data-y="">${e.no}</button><button class="btn blk" data-a="ans" data-y="1">${e.yes}</button></div>`
@@ -247,7 +255,7 @@
       return head('Cash out?') + `<p>${left ? `You still hold ${left} goods. They count for nothing.` : 'Your pockets are empty.'}${hid ? ' So does whatever is in the stash.' : ''}</p>${kv('Final net worth', usd(G.net(S)))}<div class="row"><button class="btn" data-a="close">Not yet</button><button class="btn go" data-a="end">Cash out</button></div>`;
     },
     how() {
-      return head('How to play') + `<div class="how"><p><b>Buy low, ride, sell high.</b> Every subway ride costs a day and every market is different. The dot beside each price shows where it sits in its usual range.</p><p><b>Pay the shark.</b> You start with $2,000 and a debt that grows 10% a day. He, the bank and your stash are all in the Bronx.</p><p><b>Watch the news.</b> Red means a price has gone through the roof. Green means it has crashed.</p><p><b>Mind the heat.</b> In Modern, big sales draw police. Lie low by staying put for a day. Runners and guns help; so does running.</p><p><b>Build yourself up.</b> In Modern you get energy each day to train, work or gamble. Strength, toughness, agility, smarts and charm each change how the game plays. A better apartment gives you more energy.</p><p><b>Karma remembers.</b> Help people and the city looks after you. Rob, shoot and look away, and it fears you, but the police take an interest. See yours under You.</p><p><b>Only money counts.</b> On the last day, sell everything, then cash out. Your score is cash plus bank minus debt.</p><p><b>Classic '84</b> has six goods, six stops, no heat, no skills and the old odds, including the weed you really shouldn't smoke.</p></div>`;
+      return head('How to play') + `<div class="how"><p><b>Buy low, ride, sell high.</b> Every subway ride costs a day and every market is different. The dot beside each price shows where it sits in its usual range.</p><p><b>Pay the shark.</b> You start with $2,000 and a debt that grows 10% a day. He, the bank and your stash are all in the Bronx.</p><p><b>Watch the news.</b> Red means a price has gone through the roof. Green means it has crashed.</p><p><b>Mind the heat.</b> In Modern, big sales draw police. Lie low by staying put for a day. Runners and guns help; so does running.</p><p><b>Build yourself up.</b> In Modern you get energy each day to train, work or gamble. Strength, toughness, agility, smarts and charm each change how the game plays. A better apartment gives you more energy.</p><p><b>Talk to people.</b> Strangers stop you on the train, and once a day you can spend energy to find somebody yourself. Your skills change your odds, and some people come back days later.</p><p><b>Karma remembers.</b> Help people and the city looks after you. Rob, shoot and look away, and it fears you, but the police take an interest. See yours under You.</p><p><b>Only money counts.</b> On the last day, sell everything, then cash out. Your score is cash plus bank minus debt.</p><p><b>Classic '84</b> has six goods, six stops, no heat, no skills and the old odds, including the weed you really shouldn't smoke.</p></div>`;
     },
     scores() {
       const r = D.scores.slice(0, 10), name = x => x.daily ? 'Daily' : x.mode === 'classic' ? "Classic '84" : x.days > 30 ? 'Long haul' : 'Modern';
@@ -257,7 +265,7 @@
 
   /* ---------- title and end ---------- */
   function titleScreen() {
-    const modes = [['modern', 'Modern', '30 days, 12 goods, 8 stops. Skills, jobs, karma and police heat.'], ['classic', "Classic '84", '30 days, 6 goods, 6 stops. The old rules and the old odds.'], ['long', 'Long haul', 'Modern rules over 60 days.']];
+    const modes = [['modern', 'Modern', '30 days, 12 goods, 8 stops. Skills, jobs, karma and people to meet.'], ['classic', "Classic '84", '30 days, 6 goods, 6 stops. The old rules and the old odds.'], ['long', 'Long haul', 'Modern rules over 60 days.']];
     const best = D.scores[0], done = D.scores.find(x => x.daily === localDay());
     return `<div class="title"><div style="height:env(safe-area-inset-top,0px);flex:none"></div><div class="scene">${A.scene(3, { name: 'Manhattan skyline', color: '#d62828', b: 'X' }, true)}</div><div class="pad"><h1>Crosstown</h1><p class="lede">Thirty days, $2,000 and a loan shark who can count. Buy low, ride the subway, sell high.${best ? ` Your best is ${usd(best.n)}.` : ''}</p>
       ${S && !S.over ? `<button class="btn go" data-a="resume">Continue, day ${S.day} of ${S.days}</button>` : ''}
@@ -290,6 +298,7 @@
     part(d) { setN(limit() * d.f); },
     train(d) { if (act({ t: 'train', at: d.at, k: d.k }, 'buy')) { const x = S.sk[d.k]; V.note = S.last.up ? `${G.SKILLS[d.k].name} is now ${x.lv}.` : 'Good session. Getting there.'; if (S.last.up) sfx('good'); redraw(); } },
     work(d) { if (act({ t: 'work', at: d.at }, 'sell')) { V.note = `Shift done. ${usd(S.last.pay)} earned.`; redraw(); } },
+    talk() { if (act({ t: 'talk' }, 'tap')) draw(); },
     deed(d) {
       if (!act({ t: d.t }, 'tap')) return;
       const l = S.last;
@@ -333,7 +342,7 @@
     moving = !still; dlg.open && dlg.close(); dlg.innerHTML = '';
     if (S.over) { moving = false; return draw(); }
     app.innerHTML = gameScreen(); moving = false;
-    if (S.q.length || S.fight) { app.inert = true; setTimeout(() => { app.inert = false; sfx(S.fight ? 'bad' : S.q[0].tone === 'bad' ? 'bad' : 'good'); sheet(); }, still ? 0 : 900); }
+    if (S.q.length || S.fight) { app.inert = true; setTimeout(() => { app.inert = false; sfx(S.fight ? 'bad' : S.q[0].tone === 'bad' ? 'bad' : S.q[0].k === 'story' ? 'tap' : 'good'); sheet(); }, still ? 0 : 900); }
   }
   function tapped(e) {
     const st = e.target.closest('.st');
