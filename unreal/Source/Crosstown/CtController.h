@@ -8,6 +8,7 @@
 class ACtCar;
 class ACtCharacter;
 class ACtGameMode;
+class ACtNpc;
 
 /** One line of a menu. */
 struct FCtRow
@@ -47,6 +48,7 @@ public:
 	void OpenTitle();
 	void CloseAll();
 	FCtPage Page;
+	UPROPERTY() TObjectPtr<ACtNpc> Friend; // who you are talking to
 	FString Prompt;
 	int32 Pick = 0;
 private:
@@ -107,7 +109,7 @@ private:
 	void PagePause();
 	void PageFinish();
 	int64 Amount = MAX_int64, Most = 0, Unit = 1;
-	float TypeTimer = 0;
+	float MoveTimer = 0, TypeTimer = 0;
 	int32 LabBase = 0, LabHow = 1, Colour = 0;
 	std::vector<int> LabMix;
 	FString Result;

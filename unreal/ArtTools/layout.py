@@ -315,6 +315,8 @@ def build(place):
     global rng, PLACE
     PLACE = place; rng = np.random.default_rng(21 if place == 3 else 100 + place); INST.clear(); SPOTS.clear(); LAMPS.clear(); WALLS.clear()
     [boyle, hollywood, griffith, downtown, santamonica, venice, westwood, longbeach][place]()
+    for n in INST:   # nothing grows or stands where people have to stop
+        if n.startswith(('SM_Tree', 'SM_Palm', 'SM_Bin', 'SM_Bench', 'SM_Hydrant', 'SM_News')): INST[n] = [r for r in INST[n] if all(math.hypot(r[0] - s[1], r[1] - s[2]) > 2.7 for s in SPOTS)]
 def write(folder):
     for p in range(8): build(p); save(folder)
     build(3)

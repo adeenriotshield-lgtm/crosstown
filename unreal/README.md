@@ -1,6 +1,6 @@
 # Crosstown for Unreal Engine 5.8
 
-A walkable, drivable Downtown Los Angeles for PC. First version: **the code has not been compiled in Unreal yet**, so expect a fix or two on the first build.
+The whole of Crosstown on foot and by car, in eight Los Angeles neighborhoods, for PC. **The code has not been compiled in Unreal yet**, so expect a fix or two on the first build.
 
 ## Get it running
 
@@ -8,6 +8,8 @@ A walkable, drivable Downtown Los Angeles for PC. First version: **the code has 
 2. Download this branch (green **Code** button, **Download ZIP**) and unzip it somewhere with a short path, such as `C:\Crosstown`.
 3. Open the `unreal` folder and double-click **Setup.bat**. It builds the code, copies in Unreal's mannequins and imports the city.
 4. Double-click **Play.bat**.
+
+Setup looks for Unreal in `D:\UNreal` first, then where the launcher put it. To update, download the ZIP again and run Setup.bat again. Your save is kept in `Saved\SaveGames`; copy that folder across to keep playing the same run.
 
 If Setup stops, it names the file to send: `Saved\build.txt` or `Saved\setup.txt`.
 
@@ -19,22 +21,25 @@ If Setup stops, it names the file to send: `Saved\build.txt` or `Saved\setup.txt
 | Sprint, jump, crouch | Shift, Space, C | A, X, left stick click |
 | Get in or out of a car | F | Y |
 | Drive | WASD, Space for the handbrake | Triggers, right bumper |
-| Use a dealer, the Metro, a shop | E | D-pad right |
+| Use a dealer, the Metro, a shop; talk to somebody | E | D-pad right |
 | Draw the gun, aim, attack | 1, right mouse, left mouse | Left bumper, triggers |
-| Pause | P or Tab | Start |
+| Menu: stocks, yourself, prices, sound | P or Tab | Start |
+| In menus | W S move, A D or digits change an amount, Q all or half, Enter choose, Backspace back | D-pad, A, B, X for all |
 
 ## What is in it
 
-- 49 city blocks, 25 of them open to walk and drive, with 36 junctions and working traffic lights.
-- Third-person movement, cars you can take, traffic, pedestrians, police and five wanted stars.
-- The original prices, trades, loan shark and bank. The Metro moves you a day on. Stops other than Downtown are menus for now.
+- Every rule of the web game: 12 goods, skills, karma, crews, stocks, the lab, stash, bags, guns, homes, jobs, casino, police fights, events and 23 conversations. Modern, Long haul, Classic '84 and the daily run, with high scores.
+- Eight places to walk and drive in. Boyle Heights, Hollywood under its sign, Griffith Park and the observatory, Downtown, Santa Monica with the pier and its wheel, Venice beach, Westwood and its campus, and the Long Beach docks. The Metro moves you between them and costs a day.
+- Third-person movement, cars you can take, traffic, pedestrians, police and five wanted stars. Strength makes you hit harder, agility makes you run faster, a better gun does more damage, and hurting people costs karma.
+- Sound for the streets, the sea, engines, sirens, guns, footsteps and menus.
 - Day and night, one game day every 24 minutes.
 
-Not in it yet: sound, gun poses, skills, gangs, stocks, the lab, conversations, and the other seven stops as places.
+Not in it yet: music, voices, gun poses, and faces for the people you talk to. Everybody uses Unreal's mannequins.
 
 ## How it is made
 
-- `ArtTools/`: Python that makes every texture, model and the city layout. `textures.py`, `scans.py` (real scanned surfaces from Poly Haven, CC0), `preview.py rooms` and `export.py`, run in that order, write `Art/` and `Content/Data/`. `preview.py` renders a picture with Blender.
-- `Source/Crosstown/Core/`: rules and traffic logic with no Unreal code. `Tests/run.sh` checks it against the original game.
-- `Source/Crosstown/`: the game. `CtCity` builds the streets at start, `CtGameMode` runs traffic, people and police.
+- `ArtTools/`: Python that makes every texture, model and the city layout. `textures.py`, `scans.py` (real scanned surfaces from Poly Haven, CC0), `preview.py rooms`, `sounds.py` and `export.py`, run in that order, write `Art/` and `Content/Data/`. `preview.py` renders a picture with Blender. `check.py` tests that every place can be reached and every lane has road under it.
+- `Source/Crosstown/Core/`: rules and traffic logic with no Unreal code. `Tests/run.sh` checks it against the original game, move by move.
+- `Tests/syntax/run.sh` checks the grammar of the Unreal code, and `Tests/robot/run.sh` plays whole games through the real menus with random keys. Both use small stand-ins for Unreal, so neither replaces a real build.
+- `Source/Crosstown/`: the game. `CtCity` builds a neighborhood, `CtGameMode` runs traffic, people, police and the save, `CtMenus` has every screen.
 - `Content/Python/setup_crosstown.py`: brings the art into Unreal.

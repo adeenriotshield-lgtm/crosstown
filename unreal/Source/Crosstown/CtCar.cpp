@@ -98,7 +98,8 @@ void ACtCar::Noise(float Dt)
 	if (Driver == ECtDriver::Police && !Siren) Siren = Loop(TEXT("siren"));
 	if (Siren) Siren->SetVolumeMultiplier(FMath::Max(0.001f, On * (Driver == ECtDriver::Police ? 0.55f : 0)));
 	const FVector Now = Body->GetPhysicsLinearVelocity(); const float Hit = (float)(Now - LastV).Size(); LastV = Now;
-	if (Hit > 420 && Dt < 0.1f) { const FVector At = GetActorLocation(); const_cast<ACtGameMode*>(M)->Play(TEXT("crash"), &At, FMath::Min(1.f, Hit / 1500)); if (bMine) Hurt(Hit * 0.012f); }
+	Age += Dt;
+	if (Hit > 420 && Dt < 0.1f && Age > 0.5f) { const FVector At = GetActorLocation(); const_cast<ACtGameMode*>(M)->Play(TEXT("crash"), &At, FMath::Min(1.f, Hit / 1500)); if (bMine) Hurt(Hit * 0.012f); }
 }
 
 void ACtCar::Physics(float Dt)

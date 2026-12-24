@@ -147,12 +147,13 @@ void ACtGameMode::Gunshot(const FVector& At) { for (ACtNpc* N : Walkers) if (IsV
 void ACtGameMode::Arresting(float Dt)
 {
 	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
-	if (P && P->GetVelocity().Size() < 120 && Stars() < 3) Arrest += Dt * 2; // Tick takes one back
+	if (P && P->GetVelocity().Size() < 120 && Stars() < 3 && !Safe()) Arrest += Dt * 2; // Tick takes one back
 	if (Arrest > 1.6f) EndScene(true);
 }
+bool ACtGameMode::Safe() const { const ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0)); return Riding > 0 || (C && C->bMenu); }
 void ACtGameMode::HurtPlayer(float Damage)
 {
-	if (bEnding) return;
+	if (bEnding || Safe()) return;
 	Rules.Health = FMath::Max(0, Rules.Health - FMath::RoundToInt32(Damage));
 	Play(TEXT("hurt"), nullptr, 0.6f);
 	if (Rules.Health <= 0) EndScene(false);
@@ -213,7 +214,7 @@ void ACtGameMode::Tick(float Dt)
 		GoTo(TEXT("doctor")); SaveGame();
 		Say(bBusted ? TEXT("They kept everything in your coat and a quarter of your cash.") : TEXT("The hospital took a tenth of your cash."), 7);
 	}
-	if (Wanted > 0 && LastSeen > 10) Wanted = FMath::Max(0.f, Wanted - Dt * 0.22f);
+	if (Wanted > 0 && LastSeen > 10 && !Safe()) Wanted = FMath::Max(0.f, Wanted - Dt * 0.22f);
 	if (!City || !UGameplayStatics::GetPlayerPawn(this, 0)) return;
 	const float Night = Sky->Night(); City->SetNight(Night);
 	if ((Night > 0.3f) != bNight) { bNight = Night > 0.3f; for (ACtCar* C : Cars) if (IsValid(C)) C->SetNight(bNight); }

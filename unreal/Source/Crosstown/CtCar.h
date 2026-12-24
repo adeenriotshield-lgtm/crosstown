@@ -9,6 +9,7 @@ class USpringArmComponent;
 class UCameraComponent;
 class USpotLightComponent;
 class ACtCity;
+class UAudioComponent;
 
 UENUM()
 enum class ECtDriver : uint8 { Empty, Player, Traffic, Police };
@@ -41,11 +42,11 @@ private:
 	void Drive(float Dt);
 	void HitPeople();
 	void Noise(float Dt);
-	class UAudioComponent* Loop(const TCHAR* Name);
-	UPROPERTY() TObjectPtr<class UAudioComponent> Motor;
-	UPROPERTY() TObjectPtr<class UAudioComponent> Skid;
-	UPROPERTY() TObjectPtr<class UAudioComponent> Siren;
-	float SlipNow = 0; FVector LastV = FVector::ZeroVector;
+	UAudioComponent* Loop(const TCHAR* Name);
+	UPROPERTY() TObjectPtr<UAudioComponent> Motor;
+	UPROPERTY() TObjectPtr<UAudioComponent> Skid;
+	UPROPERTY() TObjectPtr<UAudioComponent> Siren;
+	float SlipNow = 0, Age = 0; FVector LastV = FVector::ZeroVector;
 	void SteerTo(const FVector2D& P, float Want);
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Beams;

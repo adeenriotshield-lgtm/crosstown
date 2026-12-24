@@ -63,7 +63,7 @@ void ACtController::Back()
 	if (Open.Num() > 1) { Open.RemoveAt(Open.Num() - 1); Pick = Open[Open.Num() - 1].Pick; Flow(); } else CloseMenu();
 }
 void ACtController::CloseMenu() { CloseAll(); if (ACtGameMode* M = Mode()) M->SaveGame(); }
-void ACtController::CloseAll() { bMenu = bTitle = false; Open.Reset(); Page = FCtPage(); Pick = 0; }
+void ACtController::CloseAll() { if (IsValid(Friend)) Friend->Listen(1.5f); Friend = nullptr; bMenu = bTitle = false; Open.Reset(); Page = FCtPage(); Pick = 0; }
 void ACtController::Redraw()
 {
 	const State& R = Mode()->Rules; const bool bWas = Page.bForced && !Page.bFull; const FString Was = Page.Title + Page.Body;
@@ -101,6 +101,9 @@ void ACtController::MenuKeys(float Dt)
 	if (Hit(EKeys::Up, EKeys::Gamepad_DPad_Up) || WasInputKeyJustPressed(EKeys::W) || WasInputKeyJustPressed(EKeys::MouseScrollUp)) Step = N - 1;
 	if (Hit(EKeys::Down, EKeys::Gamepad_DPad_Down) || WasInputKeyJustPressed(EKeys::S) || WasInputKeyJustPressed(EKeys::MouseScrollDown)) Step = 1;
 	if (Step) { int32 To = Pick; for (int32 K = 0; K < N; K++) { To = (To + Step) % N; if (!Page.Rows[To].bText) { Pick = To; break; } } TypeTimer = 0; Redraw(); return; }
+	// holding a direction runs down the list
+	const bool bUp = IsInputKeyDown(EKeys::W) || IsInputKeyDown(EKeys::Up) || IsInputKeyDown(EKeys::Gamepad_DPad_Up), bDown = IsInputKeyDown(EKeys::S) || IsInputKeyDown(EKeys::Down) || IsInputKeyDown(EKeys::Gamepad_DPad_Down);
+	if (bUp == bDown) MoveTimer = 0; else if ((MoveTimer += Dt) > 0.4f) { MoveTimer -= 0.08f; for (int32 K = 0, To = Pick; K < N; K++) { To = (To + (bUp ? N - 1 : 1)) % N; if (!Page.Rows[To].bText) { Pick = To; break; } } TypeTimer = 0; Redraw(); return; }
 	const FCtRow R = Page.Rows[Pick]; TypeTimer -= Dt;
 	if (R.bAmount)
 	{
@@ -292,7 +295,7 @@ void ACtController::PageMetro()
 	for (int32 I = 0; I < R.Stops(); I++)
 	{
 		const bool bHere = I == R.At; const Place& P = Places[I]; FString N;
-		if (bHere) N = R.Classic ? TEXT("You are here. Pick another stop.") : TEXT("Lie low for a day. Heat drops a lot, you heal a little, and the market changes.");
+		if (bHere) N = R.Classic ? TEXT("You are here. Pick another stop. ") : TEXT("Lie low for a day. Heat drops a lot, you heal a little, and the market changes. ");
 		else
 		{
 			for (const std::string& S : P.Services) if (!R.Classic || S == "shark" || S == "bank" || S == "stash") N += (N.Len() ? TEXT(", ") : TEXT("")) + ServiceName(S, I);
@@ -479,7 +482,8 @@ void ACtController::PageDeal()
 {
 	const State& R = Mode()->Rules; const Deal D = R.DealNow(); if (D.Good < 0) { Begin(TEXT("No deal"), TEXT("Come back another day.")); Row(TEXT("Back"), TEXT(""), [this]() { Back(); }); return; }
 	Begin(F_("%s, %s", UTF8_TO_TCHAR(Goods[D.Good].Name), *Money(D.Price)), TEXT("A friend's price. One bundle, then nothing for three days."));
-	AmountRow(TEXT("Buy"), FMath::Min<int64>(FMath::Min(D.N, R.Free()), R.Cash / D.Price), false, [this](int64 N) { if (Do(Make("deal", 0, N), TEXT("buy"))) { const FString Keep = Result; Back(); Result = Keep; Redraw(); } }).Value += TEXT("   ") + Money(D.Price * Amount);
+	FCtRow& A = AmountRow(TEXT("Buy"), FMath::Min<int64>(FMath::Min(D.N, R.Free()), R.Cash / D.Price), false, [this](int64 N) { if (Do(Make("deal", 0, N), TEXT("buy"))) { const FString Keep = Result; Back(); Result = Keep; Redraw(); } });
+	A.Value += TEXT("   ") + Money(D.Price * Amount); // after AmountRow, which sets Amount
 }
 
 /* ---------- stocks ---------- */
@@ -540,7 +544,7 @@ void ACtController::Talk(ACtNpc* To)
 	ACtGameMode* M = Mode(); const State& R = M->Rules;
 	if (R.Talked == R.Day) { M->Say(TEXT("You already talked to somebody today.")); return; }
 	if (!R.Energy) { M->Say(TEXT("You are out of energy for today.")); return; }
-	To->Listen(40); if (Do(Make("talk"))) Flow();
+	if (Do(Make("talk"))) { Friend = To; To->Listen(600); Flow(); }
 }
 void ACtController::Use()
 {

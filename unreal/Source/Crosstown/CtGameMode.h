@@ -10,6 +10,9 @@ class ACtCity;
 class ACtSky;
 class ACtCar;
 class ACtNpc;
+class UAudioComponent;
+class USoundAttenuation;
+class USoundBase;
 
 /** A finished run. */
 USTRUCT()
@@ -70,8 +73,8 @@ public:
 	TArray<FCtLine> Headlines() const;
 	/** Plays Content/City/Sounds/S_Name; at a place in the city if At is given. */
 	void Play(const TCHAR* Name, const FVector* At = nullptr, float Volume = 1, float Pitch = 1);
-	class USoundBase* Sound(const FString& Name);
-	class USoundAttenuation* Near() const { return Falloff; }
+	USoundBase* Sound(const FString& Name);
+	USoundAttenuation* Near() const { return Falloff; }
 	float RideLeft() const { return Riding; }
 	void Say(const FString& Text, float Seconds = 5);
 
@@ -86,6 +89,8 @@ private:
 	void EnsureWorld();
 	void LoadPlace(int32 Place);
 	void Ambience(float Dt);
+	/** Menus stop the street from hurting you. */
+	bool Safe() const;
 	void StartRide();
 	void Traffic();
 	void People();
@@ -96,11 +101,11 @@ private:
 	float Riding = 0;
 	bool bNight = false, bEnding = false, bMoved = true;
 	UPROPERTY() TObjectPtr<UCtSave> Store;
-	UPROPERTY() TMap<FString, TObjectPtr<class USoundBase>> Sounds;
-	UPROPERTY() TObjectPtr<class USoundAttenuation> Falloff;
-	UPROPERTY() TObjectPtr<class UAudioComponent> Streets;
-	UPROPERTY() TObjectPtr<class UAudioComponent> Waves;
-	UPROPERTY() TObjectPtr<class UAudioComponent> Crickets;
+	UPROPERTY() TMap<FString, TObjectPtr<USoundBase>> Sounds;
+	UPROPERTY() TObjectPtr<USoundAttenuation> Falloff;
+	UPROPERTY() TObjectPtr<UAudioComponent> Streets;
+	UPROPERTY() TObjectPtr<UAudioComponent> Waves;
+	UPROPERTY() TObjectPtr<UAudioComponent> Crickets;
 	UPROPERTY() TArray<TObjectPtr<ACtNpc>> Keepers;
 	UPROPERTY() TArray<TObjectPtr<ACtCar>> Cars;
 	UPROPERTY() TArray<TObjectPtr<ACtNpc>> Walkers;

@@ -146,15 +146,18 @@ void ACtHUD::DrawHUD()
 	if (Mode->BannerFor > 0) { Block(0, 0, W, 1080, FLinearColor(0, 0, 0, 0.45f)); Block(0, 440, W, 190, FLinearColor(0, 0, 0, 0.6f)); Write(Mode->Banner, W / 2, 465, 120, Red, 0.5f); return; }
 	if (Mode->RideLeft() > 0.5f) { RideScreen(Mode, W); return; }
 	if (C->bMenu && C->Page.bFull) { Menu(C); return; }
-	Map(Mode, Me);
-	Write(Usd(R.Cash), Right, 34, 42, Green, 1);
-	float Y = 88; const auto Line = [&](const FString& T, float Size, const FLinearColor& Col) { Write(T, Right, Y, Size, Col, 1); Y += Size + 8; };
+	if (!C->bMenu) Map(Mode, Me);
+	struct FStat { FString Text; float Size; FLinearColor Color; }; TArray<FStat> Stats; const auto Line = [&](const FString& T, float Size, const FLinearColor& Col) { Stats.Add(FStat{T, Size, Col}); };
+	Line(Usd(R.Cash), 42, Green);
 	if (R.Bank > 0) Line(TEXT("Bank ") + Usd(R.Bank), 24, FLinearColor(0.45f, 0.7f, 1));
 	if (R.Debt > 0) Line(TEXT("Debt ") + Usd(R.Debt), 24, Bad);
 	Line(FString::Printf(TEXT("%s   %02d:%02d"), R.Day >= R.Days ? TEXT("Last day") : *FString::Printf(TEXT("Day %d of %d"), R.Day, R.Days), (int32)Mode->Sky->Hour, (int32)(FMath::Frac(Mode->Sky->Hour) * 60)), 22, White);
 	Line(FString::Printf(TEXT("Pockets %d/%d"), R.Used(), R.Capacity()), 22, R.Free() ? White : Amber);
 	if (!R.Classic) { Line(FString::Printf(TEXT("Energy %d/%d"), R.Energy, R.MaxEnergy()), 22, R.Energy ? White : Dim); if (R.Heat >= 1) Line(FString::Printf(TEXT("Heat %d"), FMath::RoundToInt32(R.Heat)), 22, R.Heat > 60 ? Bad : R.Heat > 30 ? Amber : White); }
-	const float StarY = Y + 26;
+	float Y = 34, Most = 0, High = 0; for (const FStat& T : Stats) { Most = FMath::Max(Most, Wide(T.Text, T.Size, true)); High += T.Size + 8; }
+	Block(Right - Most - 18, Y - 8, Most + 36, High + 18, FLinearColor(0.008f, 0.008f, 0.01f, 0.6f)); // a dark panel, so it reads against a bright sky
+	for (const FStat& T : Stats) { Write(T.Text, Right, Y, T.Size, T.Color, 1); Y += T.Size + 8; }
+	const float StarY = Y + 36;
 	for (int32 I = 0; I < 5; I++) if (Mode->Stars() > 0) // stars, one kite-shaped triangle per point
 	{
 		const FVector2D O((Right - 20 - I * 42) * K, StarY * K); const float S = 17 * K; const FLinearColor Col = I < Mode->Stars() ? Amber : FLinearColor(0.1f, 0.1f, 0.1f, 0.7f);
