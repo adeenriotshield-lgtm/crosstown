@@ -1,43 +1,23 @@
 /* Crosstown rules engine. No DOM. State is plain JSON; Game.act(state, action) mutates it.
-   Classic numbers follow the TI-82/83 port of the 1984 game; Modern numbers follow dopewars. */
+   Classic numbers follow the TI-82/83 port of the 1984 game; Modern numbers and its sources are listed in the README. */
 (function (root) {
   'use strict';
-  const { STORIES } = typeof module !== 'undefined' ? require('./stories.js') : root.Stories;
+  const node_ = typeof module !== 'undefined', { STORIES } = node_ ? require('./stories.js') : root.Stories;
+  const Pack = node_ ? require('./goods.js') : root.Pack;
 
   const PLACES = [
     { id: 'boyle', name: 'Boyle Heights', b: 'B', color: '#d62828', cops: 10, min: 7, max: 12, sv: ['shark', 'bank', 'stash', 'courts'] },
-    { id: 'hollywood', name: 'Hollywood', b: 'H', color: '#a8327e', cops: 5, min: 8, max: 12, sv: ['pub'] },
-    { id: 'griffith', name: 'Griffith Park', b: 'G', color: '#2f8f4e', cops: 15, min: 6, max: 12, sv: ['track', 'kitchen'] },
-    { id: 'downtown', name: 'Downtown', b: 'D', color: '#1f5fbf', cops: 90, min: 4, max: 10, sv: ['office', 'doctor'] },
+    { id: 'hollywood', name: 'Hollywood', b: 'H', color: '#a8327e', cops: 5, min: 8, max: 12, sv: ['pub', 'bags'] },
+    { id: 'griffith', name: 'Griffith Park', b: 'G', color: '#2f8f4e', cops: 15, min: 6, max: 12, sv: ['track', 'kitchen', 'shop'] },
+    { id: 'downtown', name: 'Downtown', b: 'D', color: '#1f5fbf', cops: 90, min: 4, max: 10, sv: ['office', 'doctor', 'shop'] },
     { id: 'monica', name: 'Santa Monica', b: 'S', color: '#e8590c', cops: 20, min: 6, max: 12, sv: ['casino', 'burgers'] },
     { id: 'venice', name: 'Venice', b: 'V', color: '#8a3ab9', cops: 70, min: 4, max: 11, sv: ['gym', 'guns'] },
-    { id: 'westwood', name: 'Westwood', b: 'W', color: '#0f8b8d', cops: 50, min: 6, max: 12, sv: ['college', 'doctor'] },
-    { id: 'longbeach', name: 'Long Beach', b: 'L', color: '#5c677d', cops: 20, min: 6, max: 12, sv: ['homes', 'alley'] }
+    { id: 'westwood', name: 'Westwood', b: 'W', color: '#0f8b8d', cops: 50, min: 6, max: 12, sv: ['college', 'doctor', 'shop'] },
+    { id: 'longbeach', name: 'Long Beach', b: 'L', color: '#5c677d', cops: 20, min: 6, max: 12, sv: ['homes', 'alley', 'lab'] }
   ];
 
-  // lo/hi: normal price range. up/down: which special markets the good can have.
-  const MODERN = {
-    coke: { name: 'Cocaine', lo: 15000, hi: 29000, up: 1 },
-    heroin: { name: 'Heroin', lo: 5500, hi: 13000, up: 1 },
-    mda: { name: 'MDA', lo: 1500, hi: 4400 },
-    acid: { name: 'Acid', lo: 1000, hi: 4400, down: 'A basement lab flooded the block with cheap acid.' },
-    pcp: { name: 'PCP', lo: 1000, hi: 2500 },
-    shrooms: { name: 'Shrooms', lo: 630, hi: 1300 },
-    opium: { name: 'Opium', lo: 540, hi: 1250, up: 1 },
-    hash: { name: 'Hashish', lo: 480, hi: 1280, down: 'A freighter from Tangier just unloaded. Hashish is going for nothing.' },
-    weed: { name: 'Weed', lo: 315, hi: 890, down: 'A boat slipped past the Coast Guard. Weed has bottomed out.' },
-    peyote: { name: 'Peyote', lo: 220, hi: 700 },
-    speed: { name: 'Speed', lo: 90, hi: 250, up: 1 },
-    ludes: { name: 'Ludes', lo: 11, hi: 60, down: 'Somebody cleaned out a pharmacy. Ludes are dirt cheap.' }
-  };
-  const CLASSIC = {
-    coke: { name: 'Cocaine', lo: 16000, hi: 28000 },
-    heroin: { name: 'Heroin', lo: 5000, hi: 12000 },
-    acid: { name: 'Acid', lo: 1000, hi: 4400 },
-    weed: { name: 'Weed', lo: 330, hi: 750 },
-    speed: { name: 'Speed', lo: 70, hi: 220 },
-    ludes: { name: 'Ludes', lo: 10, hi: 50 }
-  };
+  const MODERN = Pack.modern, CLASSIC = Pack.classic;
+  const low = n => n === n.toUpperCase() ? n : n.toLowerCase();
   const GUNS = [
     { name: 'Ruger', price: 2900, dmg: 4 },
     { name: 'Beretta', price: 3000, dmg: 5 },
@@ -50,7 +30,7 @@
   const SKILLS = {
     str: { name: 'Strength', does: l => `${l * 3} more pockets, harder punches${l ? `, ${l * 8}% chance to beat a mugger` : ''}` },
     tough: { name: 'Toughness', does: l => `${100 + l * 10} full health` },
-    agi: { name: 'Agility', does: l => `${60 + l * 3}% chance to outrun police, harder to hit` },
+    agi: { name: 'Agility', does: l => `${60 + l * 3}% chance to outrun police with no bags, harder to hit` },
     smarts: { name: 'Smarts', does: l => `Debt grows ${(10 - l * 0.4).toFixed(1).replace('.0', '')}% a day, better office jobs` },
     charm: { name: 'Charm', does: l => `Sell for ${(l * 1.5).toFixed(1).replace('.0', '')}% more, runners cost ${l * 4}% less` }
   };
@@ -71,13 +51,24 @@
     { name: 'Rented room', price: 0, energy: 3, heal: 0 }, { name: 'Studio', price: 25000, energy: 4, heal: 5 },
     { name: 'Loft', price: 150000, energy: 5, heal: 10 }, { name: 'Penthouse', price: 1000000, energy: 6, heal: 20 }
   ];
+  // More pockets. Each can be bought once; the big ones slow you down when the police give chase.
+  const BAGS = [
+    { name: 'Hidden lining', n: 10, price: 2000, slow: 0, text: 'Sewn in by a man who asks nothing.' },
+    { name: 'Cargo pants', n: 15, price: 9000, slow: 0, text: 'Eleven pockets. You will lose your keys.' },
+    { name: 'Backpack', n: 25, price: 35000, slow: 0.03, text: 'You look like a student. Sort of.' },
+    { name: 'Rolling suitcase', n: 40, price: 140000, slow: 0.07, text: 'One wheel squeaks. It is always that wheel.' },
+    { name: 'Cargo bike', n: 60, price: 450000, slow: 0.05, text: 'It fits on the Metro. People have opinions.' }
+  ];
+  const bagRoom = s => (s.bags || []).reduce((a, i) => a + BAGS[i].n, 0);
+  const slowed = s => (s.bags || []).reduce((a, i) => a + BAGS[i].slow, 0);
+  const runOdds = s => s.mode === 'classic' ? 0.5 : 0.6 + lv(s, 'agi') * 0.03 - slowed(s);
   const BET = 50000;
   const lv = (s, k) => s.sk ? s.sk[k].lv : 0;
   const need = l => Math.floor(l / 2) + 1; // sessions to reach the next level
   const maxHp = s => 100 + lv(s, 'tough') * 10;
   const maxEnergy = s => HOMES[s.home || 0].energy;
   const debtRate = s => 0.1 - lv(s, 'smarts') * 0.004;
-  const sellPrice = (s, g) => Math.round((s.prices[g] || 0) * (1 + lv(s, 'charm') * 0.015));
+  const sellPrice = (s, g) => Math.round((s.prices[g] || 0) * (1 + (s.fresh && s.fresh[g] ? 0 : lv(s, 'charm') * 0.015)));
   const trainPrice = (s, at, k) => TRAIN[at][k] * (lv(s, k) + 1);
   const job = s => JOBS.filter(j => lv(s, 'smarts') >= j.need).pop();
   const wrestleStake = s => Math.max(200, Math.min(BET, Math.round(Math.max(0, net(s)) * 0.02 / 100) * 100));
@@ -99,6 +90,12 @@
     }
     if (s.sk && s.karma === undefined) s.karma = 0;
     if (s.sk && !s.port) { s.port = {}; s.portCost = {}; }
+    if (s.sk && !s.bags) s.bags = [];
+    if (s.sk && !s.rep) {
+      Object.assign(s, { rep: [0, 0, 0], raids: [], dealt: {}, parts: {}, mixes: {}, known: [], sales: {}, fresh: {}, lab: { lv: 0, batch: null } });
+      const back = Math.round(Object.keys(s.port).reduce((a, i) => a + s.port[i] * s.portCost[i], 0));
+      if (back) { s.cash += back; s.port = {}; s.portCost = {}; s.q.push({ k: 'msg', title: 'The exchange reopened', text: `Every company was relisted. Your old shares were bought back for the $${back.toLocaleString('en-US')} you paid.`, tone: 'good', art: 'wallet' }); }
+    }
     if (s.sk && !s.told) { s.told = []; s.flags = {}; }
     return s;
   }
@@ -120,38 +117,41 @@
     'The lady next to you says, "I would never carry that much in one trip."'
   ];
   const RANKS = [
-    [10000000, 'King of Los Angeles'], [3000000, 'Kingpin'], [1000000, 'Millionaire'], [400000, 'Heavy hitter'],
+    [10000000, 'King of Los Angeles'], [3000000, Pack.kingpin], [1000000, 'Millionaire'], [400000, 'Heavy hitter'],
     [100000, 'Connected'], [25000, 'Hustler'], [1, 'Small time'], [-Infinity, 'Broke']
   ];
 
-  /* ---------- stocks (Modern and Long haul). One price a day, the same all over the city ---------- */
+  /* ---------- stocks (Modern and Long haul). One price a day, the same all over the city ----------
+     Each company runs through hidden good, bad and flat spells of 3 to 8 days. Only the index leans upward. */
   const STOCKS = [
-    { id: 'WATR', name: 'Mulholland Water', p: 120, drift: 0.054, vol: 0.03, risk: 'Steady', up: 'wins the reservoir contract', down: 'has a pipe burst under a freeway' },
-    { id: 'PALM', name: 'Palmview Realty', p: 240, drift: 0.058, vol: 0.05, risk: 'Steady', up: 'sells a whole hillside', down: 'finds out the hillside moves' },
-    { id: 'TACO', name: 'Taco Meridian', p: 85, drift: 0.065, vol: 0.08, risk: 'Medium', up: 'opens its two hundredth truck', down: 'recalls the green sauce' },
-    { id: 'MEDS', name: 'Cedar Labs', p: 160, drift: 0.072, vol: 0.1, risk: 'Medium', up: 'gets its pill approved', down: 'learns what the pill does' },
-    { id: 'SURF', name: 'Swellco Surf', p: 70, drift: 0.075, vol: 0.12, risk: 'Medium', up: 'signs the world champion', down: 'loses a warehouse to the tide' },
-    { id: 'STAR', name: 'Starlot Pictures', p: 95, drift: 0.083, vol: 0.15, risk: 'Risky', up: 'has the number one movie', down: 'releases the sequel' },
-    { id: 'VOLT', name: 'Voltera Motors', p: 210, drift: 0.095, vol: 0.18, risk: 'Risky', up: 'shows a car that parks itself', down: 'cannot find a car that parked itself' },
-    { id: 'HYPE', name: 'Hypehouse Media', p: 60, drift: 0.11, vol: 0.24, risk: 'Wild', up: 'goes viral on purpose', down: 'goes viral by accident' }
+    { id: 'LA50', name: 'City Index', p: 200, drift: 0.012, trend: 0.006, vol: 0.012, risk: 'Steady' },
+    { id: 'PALM', name: 'Palmview Realty', p: 240, vol: 0.035, risk: 'Calm', up: 'sells a whole hillside', down: 'finds out the hillside moves' },
+    { id: 'TACO', name: 'Taco Meridian', p: 120, vol: 0.05, risk: 'Medium', up: 'opens its two hundredth truck', down: 'recalls the green sauce' },
+    { id: 'MEDS', name: 'Cedar Labs', p: 160, vol: 0.065, risk: 'Medium', up: 'gets its pill approved', down: 'learns what the pill does' },
+    { id: 'SURF', name: 'Swellco Surf', p: 110, vol: 0.075, risk: 'Medium', up: 'signs the world champion', down: 'loses a warehouse to the tide' },
+    { id: 'STAR', name: 'Starlot Pictures', p: 150, vol: 0.095, risk: 'Risky', up: 'has the number one movie', down: 'releases the sequel' },
+    { id: 'VOLT', name: 'Voltera Motors', p: 210, vol: 0.115, risk: 'Risky', up: 'shows a car that parks itself', down: 'cannot find a car that parked itself' },
+    { id: 'HYPE', name: 'Hypehouse Media', p: 180, vol: 0.15, risk: 'Wild', up: 'goes viral on purpose', down: 'goes viral by accident' }
   ];
   const walks = new Map();
   // The whole price history from the seed alone: index 0 is ten days before the game starts.
   function walk(seed, i) {
     const key = seed + ':' + i; if (walks.has(key)) return walks.get(key);
     if (walks.size > 400) walks.clear();
-    const K = STOCKS[i], f = stream(hash(seed, i, 901)), out = [];
-    let p = K.p * Math.pow(1 + K.drift, -11);
+    const K = STOCKS[i], f = stream(hash(seed, i, 911)), out = [];
+    let p = K.p, dir = 0, left = 0;
     for (let day = -9; day <= 61; day++) {
-      const g = (f() + f() + f() - 1.5) * 2, e = f(), size = f(), city = stream(hash(seed, day, 902)), c = city(), cs = city();
-      let r = K.drift + K.vol * g, news = 0;
-      if (day > 1 && e < 0.07) { news = e < 0.035 ? 1 : -1; r = news * (0.12 + K.vol * (1 + 1.5 * size)); }
-      if (day > 1 && c < 0.04) { const d = c < 0.02 ? 1 : -1; r = d * (0.08 + 0.14 * cs) * (0.6 + 3 * K.vol); news = d * 2; }
-      p = Math.max(5, p * (1 + Math.max(-0.6, r)));
-      out.push({ p: Math.round(p), news });
+      const turn = f(), len = f(), g = (f() + f() + f() - 1.5) * 2, e = f(), size = f(), city = stream(hash(seed, day, 902)), c = city(), cs = city();
+      if (left-- <= 0) { dir = turn < 0.4 ? 1 : turn < 0.8 ? -1 : 0; left = 2 + Math.floor(len * 6); }
+      let r = (K.drift || 0) + dir * (K.trend || K.vol * 0.35) + K.vol * g, news = 0;
+      if (i && day > 1 && e < 0.07) { news = e < 0.035 ? 1 : -1; r = news * (0.08 + K.vol * (1 + size)); }
+      if (day > 1 && c < 0.04) { const d = c < 0.02 ? 1 : -1; r = d * (0.04 + 0.08 * cs) * (0.5 + 8 * K.vol); news = d * 2; }
+      p *= Math.exp(r); out.push({ p: Math.max(2, Math.round(p)), news });
     }
     walks.set(key, out); return out;
   }
+  const fee = v => Math.ceil(v * 0.01); // the broker takes 1% each way
+  function maxShares(s, i) { const p = stockPrice(s, i); let n = Math.floor(s.cash / (p * 1.01)); while (n > 0 && n * p + fee(n * p) > s.cash) n--; return n; }
   const quote = (s, i, day = s.day) => walk(s.seed, i)[day + 9];
   const stockPrice = (s, i) => quote(s, i).p;
   const stockMove = (s, i) => stockPrice(s, i) / quote(s, i, s.day - 1).p - 1;
@@ -162,11 +162,145 @@
     return STOCKS.map((k, i) => ({ i, dir: quote(s, i).news, text: `${k.name} ${quote(s, i).news > 0 ? k.up : k.down}.` })).filter(n => n.dir);
   };
   // Smarts gives you an opinion about tomorrow that is right more often than not
-  const readOdds = s => 0.5 + lv(s, 'smarts') * 0.03;
+  const readOdds = s => 0.5 + lv(s, 'smarts') * 0.015;
   function read(s, i) {
     if (!lv(s, 'smarts') || s.day >= s.days) return 0;
     const real = quote(s, i, s.day + 1).p >= stockPrice(s, i) ? 1 : -1;
     return stream(hash(s.seed, s.day, i, 903))() < readOdds(s) ? real : -real;
+  }
+
+  /* ---------- crews. Good i belongs to crew i % 3; every stop is somebody's turf ---------- */
+  const CREWS = [
+    { name: 'Night Herons', color: '#1f5fbf', turf: [0, 3] },
+    { name: 'Velvet Coyotes', color: '#a8327e', turf: [1, 2, 6] },
+    { name: 'Saltwater Union', color: '#0f8b8d', turf: [4, 5, 7] }
+  ];
+  const crewAt = at => CREWS.findIndex(c => c.turf.includes(at));
+  const crewGoods = i => Object.keys(MODERN).filter((g, k) => k % 3 === i);
+  const rep = (s, i) => s.rep ? s.rep[i] : 0;
+  const repName = r => r >= 60 ? 'Family' : r >= 25 ? 'Friend' : r > -25 ? 'Stranger' : r > -60 ? 'Unwelcome' : 'Marked';
+  const respect = (s, i, n) => { s.rep[i] = Math.max(-100, Math.min(100, s.rep[i] + n)); };
+  // Days left of a police raid on a crew, 0 if none. Some raids happen by themselves, some because you made a call.
+  function raided(s, i, day = s.day) {
+    let left = 0;
+    for (let d = Math.max(4, day - 2); d <= day; d++) if (stream(hash(s.seed, d, i, 811))() < 0.035) left = d + 3 - day;
+    for (const r of s.raids || []) if (r.i === i && day >= r.day && day < r.day + 4) left = Math.max(left, r.day + 4 - day);
+    return left;
+  }
+  const ERRANDS = [{ k: 'agi', name: 'Carry a package' }, { k: 'str', name: 'Collect a debt' }, { k: 'smarts', name: 'Keep the books' }];
+  const errandOdds = (s, i) => 0.5 + 0.045 * lv(s, ERRANDS[i].k);
+  const tribute = s => scaled(s, 0.03, 500);
+  const snitchOdds = s => 0.55 + 0.03 * lv(s, 'smarts');
+  const traceOdds = s => 0.35 - 0.02 * lv(s, 'agi');
+  const SNITCH_WAIT = 5, DEAL_WAIT = 3;
+  // A friend's price: a small bundle of the crew's own goods, never more than about a sixth of what you are worth
+  function deal(s) {
+    const c = crewAt(s.at), r = rep(s, c); if (r < 25 || raided(s, c)) return null;
+    const cut = r >= 60 ? 0.55 : 0.65, room = Math.max(1000, net(s) * 0.15);
+    const ids = crewGoods(c).filter(g => (MODERN[g].lo + MODERN[g].hi) / 2 * cut <= room); if (!ids.length) return null;
+    const g = ids[int(stream(hash(s.seed, s.day, s.at, 821)), 0, ids.length - 1)], price = Math.round((MODERN[g].lo + MODERN[g].hi) / 2 * cut);
+    return { g, price, n: Math.min(20, Math.max(1, Math.floor(room / price))) };
+  }
+
+  /* ---------- making your own product. Parts 0-2 are bases, 3-10 are mixers, and mixer m leaves trait m - 3.
+     Mixers go in one at a time. A mixer can change a trait that is already there, so order matters. ---------- */
+  const PARTS = [300, 1800, 7000, 60, 80, 90, 140, 70, 220, 90, 110];
+  const SHOP = { 2: [0, 1, 2], 3: [4, 6, 7, 9], 6: [3, 5, 8, 10] };
+  const BASES = [{ unit: 150, trait: 0 }, { unit: 1100, trait: 3 }, { unit: 4200, trait: 7 }];
+  const VALUE = [0.1, 0.05, 0.14, 0.18, 0.1, 0.22, 0.08, 0.15, 0.4, 0.38, 0.45, 0.32, 0.55, -0.35];
+  const REACT = [{ 1: 9, 10: 2 }, { 4: 8, 9: 13 }, { 5: 10, 7: 13 }, { 9: 12, 6: 8 }, { 2: 10, 0: 13 }, { 13: 12, 1: 5 }, { 0: 13, 3: 8 }, { 3: 11, 8: 11 }];
+  const LABS = [{ price: 3000, packs: 2, slots: 2 }, { price: 15000, packs: 3, slots: 3 }, { price: 75000, packs: 4, slots: 4 }];
+  const METHODS = [{ name: 'Rush', days: 1, fail: 0.3, care: 0 }, { name: 'Normal', days: 2, fail: 0.16, care: 0.4 }, { name: 'Careful', days: 3, fail: 0.08, care: 0.8 }];
+  const PACK = 10, PICKY = [1, 3, 6];
+  const partName = i => i < 3 ? Pack.bases[i] : Pack.mixers[i - 3];
+  const partPrice = (s, i) => Math.round(PARTS[i] * (0.75 + 0.6 * stream(hash(s.seed, s.day, i, 831))()));
+  function mixing(b, mix, known) { // the traits you end up with, and any reactions met on the way
+    let t = [BASES[b].trait]; const met = []; let unsure = false;
+    for (const m of mix) {
+      for (const x of t) if (REACT[m][x] !== undefined) { const id = m + ':' + x; if (!met.includes(id)) met.push(id); if (known && !known.includes(id)) unsure = true; }
+      t = [...new Set(t.map(x => REACT[m][x] === undefined || (known && !known.includes(m + ':' + x)) ? x : REACT[m][x]))];
+      if (!t.includes(m)) t.push(m);
+    }
+    return { t, met, unsure, x: 1 + t.reduce((a, k) => a + VALUE[k], 0) };
+  }
+  const lovedAt = (s, at) => int(stream(hash(s.seed, at, 841)), 0, 12); // the trait this neighborhood wants, all game long
+  const failOdds = (s, how) => Math.max(0.02, METHODS[how].fail - 0.01 * lv(s, 'smarts'));
+  const grade = q => q < 1.5 ? 'Rough' : q < 2.5 ? 'Solid' : 'Premium';
+  const packsFor = (s, b, mix) => { const need = {}; for (const i of [b, ...mix.map(m => m + 3)]) need[i] = (need[i] || 0) + 1; return { need, packs: s.lab.lv ? Math.min(LABS[s.lab.lv - 1].packs, ...Object.keys(need).map(i => Math.floor((s.parts[i] || 0) / need[i]))) : 0 }; };
+  // Each neighborhood wants a limited amount of homemade product, and wants more every fourth day
+  const saleKey = s => s.at + '.' + Math.floor((s.day - 1) / 4);
+  const demand = s => Math.max(0, 10 + int(stream(hash(s.seed, s.at, Math.floor((s.day - 1) / 4), 851)), 0, 10) + (rep(s, crewAt(s.at)) >= 25 ? 5 : 0) - (s.sales[saleKey(s)] || 0));
+  function refusal(s, g) { return rep(s, crewAt(s.at)) <= -25 ? 'crew' : PICKY.includes(s.at) && s.mixes[g].q < 1.75 ? 'quality' : ''; }
+  function priceMixes(s) {
+    for (const g in s.mixes) {
+      const m = s.mixes[g]; delete s.prices[g]; if (refusal(s, g)) continue;
+      s.prices[g] = Math.round((m.lo + m.hi) / 2 * (0.6 + 0.2 * m.q) * (m.t.includes(lovedAt(s, s.at)) ? 1.3 : 1) * (0.85 + 0.3 * stream(hash(s.seed, s.day, s.at, m.b, 861))()));
+    }
+  }
+  const maxSell = (s, g) => s.mixes && s.mixes[g] && s.prices[g] ? Math.min(s.inv[g] || 0, demand(s)) : s.inv[g] || 0;
+
+  function crewsAndLab(s, a, sv) {
+    const f = R(s), c = crewAt(s.at), C = CREWS[c], m = n => '$' + n.toLocaleString('en-US'), done = note => { s.last = { note }; return true; };
+    if (a.t === 'tribute') {
+      const n = tribute(s); if (s.cash < n || s.gifted === s.day) return false;
+      s.cash -= n; s.gifted = s.day; respect(s, c, 8); return done(`${m(n)} well spent. Respect up 8.`);
+    }
+    if (a.t === 'errand') {
+      const j = ERRANDS[a.i]; if (!j || s.energy < 1 || s.errand === s.day || rep(s, c) <= -60) return false;
+      s.energy--; s.errand = s.day;
+      if (f() < errandOdds(s, a.i)) {
+        const n = scaled(s, 0.015, 250); s.cash += n; respect(s, c, 12); for (let i = 0; i < 3; i++) if (i !== c) respect(s, i, -3); if (a.i === 1) karma(s, -4);
+        return done(`Clean work. They pay you ${m(n)}. Respect up 12.`);
+      }
+      respect(s, c, -4);
+      if (a.i === 0) { heat(s, 5); return done('A patrol car follows you and you have to ditch it. Heat up, respect down 4.'); }
+      if (a.i === 1) { s.hp = Math.max(1, s.hp - 12); return done('He did not feel like paying. You lose 12 health and 4 respect.'); }
+      return done('You carried a one. There was no one. Respect down 4.');
+    }
+    if (a.t === 'deal') {
+      const d = deal(s), n = a.n; if (!d || s.day < (s.dealt[c] || -9) + DEAL_WAIT || !whole(n) || n > Math.min(d.n, free(s), Math.floor(s.cash / d.price))) return false;
+      s.cash -= d.price * n; add(s, d.g, n, d.price); s.fresh[d.g] = 1; s.dealt[c] = s.day; return done(`${n} ${low(MODERN[d.g].name)}, no questions.`);
+    }
+    if (a.t === 'snitch') {
+      const i = a.i; if (!CREWS[i] || s.energy < 1 || s.day >= s.days || s.day < (s.snitched || -9) + SNITCH_WAIT || raided(s, i, s.day + 1)) return false;
+      s.energy--; s.snitched = s.day; heat(s, -8);
+      const hit = f() < snitchOdds(s), seen = f() < traceOdds(s);
+      if (hit) s.raids.push({ i, day: s.day + 1 });
+      respect(s, i, seen ? -45 : 0); for (let k = 0; k < 3; k++) if (hit && k !== i) respect(s, k, 4);
+      return done((hit ? `The raid on the ${CREWS[i].name} is tomorrow. Their goods will be scarce for four days.` : 'The desk sergeant puts you on hold until you give up.') + (seen ? ' Somebody recognized your voice. Respect down 45.' : ' Nobody knows it was you.'));
+    }
+    if (a.t === 'part') {
+      const p = partPrice(s, a.i); if (!sv.includes('shop') || !SHOP[s.at].includes(a.i) || !whole(a.n) || a.n > Math.min(free(s), Math.floor(s.cash / p))) return false;
+      s.cash -= p * a.n; s.parts[a.i] = (s.parts[a.i] || 0) + a.n; return done(`Bought ${a.n} ${partName(a.i).toLowerCase()}.`);
+    }
+    if (a.t === 'toss') { if (!s.parts[a.i]) return false; delete s.parts[a.i]; return true; }
+    if (!sv.includes('lab')) return false;
+    if (a.t === 'lab') { const L = LABS[s.lab.lv]; if (!L || s.cash < L.price) return false; s.cash -= L.price; s.lab.lv++; return done('It smells of fresh paint. It is yours.'); }
+    if (a.t === 'cook') {
+      const L = LABS[s.lab.lv - 1], b = a.b, mix = a.mix, how = METHODS[a.how];
+      if (!L || s.lab.batch || s.energy < 1 || !how || !Number.isInteger(b) || b < 0 || b >= s.lab.lv || !Array.isArray(mix) || !mix.length || mix.length > L.slots || mix.some(x => !REACT[x])) return false;
+      const { need, packs } = packsFor(s, b, mix); if (packs < 1) return false;
+      let paid = 0; for (const i in need) { const n = need[i] * packs; paid += n * PARTS[i]; s.parts[i] -= n; if (!s.parts[i]) delete s.parts[i]; }
+      const x = mixing(b, mix), score = how.care + lv(s, 'smarts') * 0.1 + f(), n = packs * PACK;
+      s.lab.batch = { b, mix: mix.slice(), n, q: score < 0.7 ? 1 : score < 1.5 ? 2 : 3, cost: Math.round(paid / n), ready: s.day + how.days, bad: f() < failOdds(s, a.how) };
+      s.energy--; heat(s, 4); s.last = { note: `${packs * PACK} on the way. Come back on day ${s.day + how.days}.`, met: x.met }; return true;
+    }
+    if (a.t === 'collect') {
+      const B = s.lab.batch; if (!B || s.day < B.ready) return false;
+      if (B.bad) { s.lab.batch = null; heat(s, 8); return done(Pack.lab.fail); }
+      const n = Math.min(B.n, free(s)); if (!n) return false;
+      const x = mixing(B.b, B.mix), key = B.b + ':' + x.t.slice().sort((p, q) => p - q).join();
+      const news = x.met.filter(k => !s.known.includes(k)); s.known.push(...news);
+      let id = Object.keys(s.mixes).find(k => s.mixes[k].key === key);
+      if (!id) {
+        const top = x.t.slice().sort((p, q) => VALUE[q] - VALUE[p])[0], base = `${Pack.traits[top]} ${Pack.bases[B.b].replace(/^Blank /, '')}`, same = Object.values(s.mixes).filter(k => k.name.startsWith(base)).length, mid = BASES[B.b].unit * x.x;
+        id = 'mix' + Object.keys(s.mixes).length; s.mixes[id] = { name: base + (same ? ` ${same + 1}` : ''), key, b: B.b, mix: B.mix, t: x.t, q: B.q, lo: Math.round(mid * 0.7), hi: Math.round(mid * 1.3) };
+      }
+      const M = s.mixes[id], had = (s.inv[id] || 0) + (s.stash[id] || 0); M.q = (M.q * had + B.q * n) / (had + n);
+      add(s, id, n, B.cost); B.n -= n; if (!B.n) s.lab.batch = null; priceMixes(s);
+      return done(`${n} ${grade(B.q).toLowerCase()} ${M.name}.${news.length ? ' You discovered ' + news.map(k => { const [y, z] = k.split(':'); return `${Pack.mixers[y].toLowerCase()} turns ${Pack.traits[z]} into ${Pack.traits[REACT[y][z]]}`; }).join(', and ') + '.' : ''}`);
+    }
+    return false;
   }
 
   /* ---------- random numbers ---------- */
@@ -189,40 +323,36 @@
   const int = (f, a, b) => a + Math.floor(f() * (b - a + 1)); // inclusive
 
   /* ---------- lookups ---------- */
-  const goods = s => s.mode === 'classic' ? CLASSIC : MODERN;
+  // homemade mixes sit beside the ordinary goods
+  const goods = s => s.mode === 'classic' ? CLASSIC : s.mixes && Object.keys(s.mixes).length ? { ...MODERN, ...s.mixes } : MODERN;
   const placeIds = s => s.mode === 'classic' ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6, 7];
   const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
   const carried = s => sum(s.inv);
   const gunCount = s => sum(s.guns);
-  const capacity = s => s.coat + s.crew * 10 + lv(s, 'str') * 3;
-  const used = s => carried(s) + (s.mode === 'classic' ? 0 : gunCount(s) * GUN_SPACE); // classic guns shrink the coat itself
+  const capacity = s => s.coat + s.crew * 10 + lv(s, 'str') * 3 + bagRoom(s);
+  const used = s => carried(s) + (s.mode === 'classic' ? 0 : gunCount(s) * GUN_SPACE) + sum(s.parts || {}); // classic guns shrink the coat itself
   const free = s => Math.max(0, capacity(s) - used(s));
   const net = s => s.cash + s.bank - s.debt + stockValue(s);
   const atCost = (o, c) => Object.keys(o).reduce((a, g) => a + o[g] * (c[g] || 0), 0);
-  const worth = s => Math.round(net(s) + atCost(s.inv, s.cost) + atCost(s.stash, s.stashCost)); // goods valued at what they cost
+  const worth = s => Math.round(net(s) + atCost(s.inv, s.cost) + atCost(s.stash, s.stashCost) + (s.lab && s.lab.batch ? s.lab.batch.n * s.lab.batch.cost : 0) + Object.keys(s.parts || {}).reduce((a, i) => a + s.parts[i] * PARTS[i], 0)); // goods valued at what they cost
   const rank = n => RANKS.find(r => n >= r[0])[1];
   const score = n => n <= 0 ? 0 : Math.min(100, Math.round(Math.sqrt(n / 31.5)));
   function services(s) {
     const sv = PLACES[s.at].sv;
-    return s.mode === 'classic' ? sv.filter(x => x === 'shark' || x === 'bank' || x === 'stash') : [...sv, 'talk'];
+    return s.mode === 'classic' ? sv.filter(x => x === 'shark' || x === 'bank' || x === 'stash') : [...sv, 'crew', 'talk'];
   }
 
   /* A market is a pure function of seed, day and place, so a tip about tomorrow is really true. */
   function market(s, day, at) {
-    const f = stream(hash(s.seed, day, at, 77)), G = goods(s), p = {}, news = [];
+    const f = stream(hash(s.seed, day, at, 77)), G = s.mode === 'classic' ? CLASSIC : MODERN, p = {}, news = [];
     if (s.mode === 'classic') {
       for (const g in G) {
-        const step = G[g].hi > 4000 ? (g === 'acid' ? 100 : 1) : 10;
+        const step = G[g].step;
         p[g] = Math.round((G[g].lo + f() * (G[g].hi - G[g].lo)) / step) * step;
       }
       const d = day === 1 ? 0 : Math.round(f() * 20);
-      const say = (g, dir, text) => news.push({ g, dir, text });
-      if (d === 1) { p.ludes = 20; say('ludes', -1, 'Rival dealers are dumping cheap ludes.'); }
-      if (d === 2) { p.weed = 122; say('weed', -1, 'Weed prices have bottomed out.'); }
-      if (d === 3) { p.heroin = int(f, 850, 1999); say('heroin', -1, 'Pushers are selling heroin cheap.'); }
-      if (d === 4 || d === 5) { p.heroin = int(f, 18000, 42999); say('heroin', 1, 'Addicts are paying anything for heroin.'); }
-      if (d === 6 || d === 7) { p.coke = int(f, 80000, 139999); say('coke', 1, 'Cops made a big coke bust. Prices are outrageous.'); }
-      if (d === 17) { p.acid = int(f, 250, 799); say('acid', -1, 'The market is flooded with homemade acid.'); }
+      const E = Pack.classicEvents[d];
+      if (E) { p[E[0]] = E[2] === E[3] ? E[2] : int(f, E[2], E[3]); news.push({ g: E[0], dir: E[1], text: E[4] }); }
       return { p, news, d };
     }
     const ids = Object.keys(G), P = PLACES[at];
@@ -236,7 +366,7 @@
       if (p[g]) continue;
       if (G[g].up) {
         p[g] = base(g) * 4;
-        news.push({ g, dir: 1, text: f() < 0.5 ? `Big ${G[g].name.toLowerCase()} bust. Buyers are paying four times the usual.` : `The block is dry. ${G[g].name} is going for ridiculous money.` });
+        news.push({ g, dir: 1, text: Pack.up[f() < 0.5 ? 0 : 1](G[g].name) });
         n--;
       } else if (G[g].down) {
         p[g] = Math.max(1, Math.round(base(g) / 4));
@@ -249,11 +379,13 @@
       const g = ids[int(f, 0, ids.length - 1)];
       if (!p[g]) { p[g] = base(g); left--; }
     }
+    // A raided crew cannot supply its goods. Goods with their own news keep their price, so tips stay true.
+    ids.forEach((g, i) => { if (p[g] && raided(s, i % 3, day) && !news.some(n => n.g === g)) p[g] = Math.round(p[g] * 1.6); });
     return { p, news, d: 0 };
   }
 
   /* ---------- setup ---------- */
-  function create({ mode = 'modern', days = 30, seed = (Math.random() * 4294967296) >>> 0, daily = null, pick = false } = {}) {
+  function create({ mode = 'modern', days = 30, seed = (Math.random() * 4294967296) >>> 0, daily = null, pick = false, known = [] } = {}) {
     const s = {
       v: 1, mode, days, seed, daily, r: hash(seed, 5), day: 1, at: 0,
       cash: 2000, bank: 0, debt: mode === 'classic' ? 5000 : 5500,
@@ -262,7 +394,7 @@
       cop: 0, warned: false, borrowed: false, over: null,
       stats: { profit: 0, best: 0, bestText: '', trades: 0, wins: 0 }
     };
-    upgrade(s);
+    upgrade(s); if (s.sk) s.known = known.slice();
     if (pick && s.sk) s.q.push({ k: 'pick', title: 'Who were you before this?' });
     arrive(s);
     s.hist.push(worth(s));
@@ -270,7 +402,7 @@
   }
   function arrive(s) {
     const m = market(s, s.day, s.at);
-    s.prices = m.p; s.news = m.news; s.borrowed = false;
+    s.prices = { ...m.p }; s.news = m.news; s.borrowed = false; if (s.sk) { s.fresh = {}; priceMixes(s); }
     s.seen[s.at] = { day: s.day, p: m.p };
     s.tips = s.tips.filter(t => t.day >= s.day);
     return m;
@@ -327,20 +459,20 @@
       const n = ['Beretta', 'Saturday Night Special', '.44 Magnum'][int(f, 0, 2)];
       ask(s, 'cgun', 'Want to buy a gun?', `A guy has a ${n} for $400. It takes 5 pockets.`, 'Buy it', 'Pass', { n }, 'gun');
     }
-    if (d === 14) smoke(s);
+    if (d === 14) risk(s);
     if (d === 15 && s.cash >= 300) ask(s, 'coat', 'Bigger trench coat?', 'Ten more pockets for $200.', 'Buy it', 'Pass', { price: 200, n: 10 }, 'coat');
     if (d === 16 && free(s) >= 8) {
-      const g = ['ludes', 'speed', 'weed', 'acid', 'heroin'][int(f, 0, 4)], n = int(f, 1, 7);
+      const g = Pack.classicFinds[int(f, 0, 4)], n = int(f, 1, 7);
       add(s, g, n, 0);
-      say(s, 'Found on the train', `A dead dude on the last car was holding ${n} ${CLASSIC[g].name.toLowerCase()}. Now you are.`, 'good', 'find');
+      say(s, 'Found on the train', Pack.found(n, low(CLASSIC[g].name)), 'good', 'find');
     }
   }
-  function smoke(s) {
-    ask(s, 'smoke', 'Smells like good stuff', 'Somebody left weed on the seat. It smells a little like weedkiller. Smoke it?', 'Smoke it', 'Leave it', {}, 'smoke');
+  function risk(s) {
+    const k = Pack.risk; ask(s, 'risk', k.title, k.text, k.yes, k.no, {}, 'risk');
   }
 
   function modernEvent(s, laylow) {
-    const f = R(s), P = PLACES[s.at], G = MODERN;
+    const f = R(s), P = PLACES[s.at], G = goods(s), ids = Object.keys(MODERN);
     // The loan shark's patience
     if (s.debt > 0 && s.day >= 12) {
       if (!s.warned) { s.warned = true; say(s, 'A message from the shark', 'He would like his money. After today he sends people instead of messages.', 'bad', 'shark'); return; }
@@ -352,12 +484,20 @@
         return;
       }
     }
+    // Whose street is this?
+    const crew = crewAt(s.at), r0 = rep(s, crew);
+    if (s.lab.batch && s.heat > 60 && rep(s, 2) < 25 && f() < 0.1) { s.lab.batch = null; return say(s, `Police found your ${Pack.lab.name.toLowerCase()}`, 'They took the whole batch. They left the equipment, and a card.', 'bad', 'stash'); }
+    if (r0 <= -25 && s.cash >= 200 && f() < (r0 <= -60 ? 0.4 : 0.22)) {
+      const n = Math.min(s.cash, scaled(s, 0.05, 300));
+      return ask(s, 'toll', `The ${CREWS[crew].name} are waiting`, `"You have some nerve coming here." There is a toll for people they do not like: $${n.toLocaleString('en-US')}.`, 'Pay the toll', 'Push through', { n, crew }, 'mug');
+    }
     // Police: weight rises with heat and local police presence, and needs something to find
     const load = carried(s);
     let cops = 0.02 + s.heat * 0.005 * (0.5 + P.cops / 100);
     if (load < 10) cops *= 0.25;
     if (laylow) cops *= 0.3;
     cops *= 1 - kar(s) * 0.004; // 40% fewer at the top, 40% more at the bottom
+    if (r0 >= 60) cops *= 0.6; // family keeps a lookout
     if (f() < cops) {
       const lvl = Math.min(2, s.cop), c = COPS[lvl];
       return startFight(s, lvl, int(f, c.min, c.max));
@@ -379,24 +519,25 @@
     const r = f() * 100;
     if (r < 12) {
       const lost = Math.floor(s.cash * int(f, 5, 20) / 100);
-      if (kar(s) <= -20) say(s, 'Wrong passenger', 'A mugger picks you, sees who you are, and gets off at the next stop. It is not a station.', 'good', 'mug');
+      if (r0 >= 25) say(s, 'Wrong passenger', `A mugger picks you. A man with a ${CREWS[crew].name} pin shakes his head once, and that is that.`, 'good', 'mug');
+      else if (kar(s) <= -20) say(s, 'Wrong passenger', 'A mugger picks you, sees who you are, and gets off at the next stop. It is not a station.', 'good', 'mug');
       else if (f() < lv(s, 'str') * 0.08 + Math.max(0, kar(s)) * 0.005) say(s, 'Wrong passenger', 'A mugger picks you, takes a better look, and apologizes.', 'good', 'mug');
       else if (lost > 0) { s.cash -= lost; say(s, 'Mugged on the Metro', `They got $${lost.toLocaleString('en-US')} before the doors closed.`, 'bad', 'mug'); }
     } else if (r < 26) {
       const n = int(f, 3, 7), g = randomHeld(s, f, n);
-      if (g && f() < 0.5 - kar(s) * 0.005) { take(s, g, n); say(s, 'You run into a friend', `They are having a rough week. You hand over ${n} ${G[g].name.toLowerCase()}.`, 'plain', 'friend'); }
-      else if (free(s) >= n) { const h = Object.keys(G)[int(f, 0, 11)]; add(s, h, n, 0); say(s, 'You run into a friend', `They owed you one. You get ${n} ${G[h].name.toLowerCase()}.`, 'good', 'friend'); }
+      if (g && f() < 0.5 - kar(s) * 0.005) { take(s, g, n); say(s, 'You run into a friend', `They are having a rough week. You hand over ${n} ${low(G[g].name)}.`, 'plain', 'friend'); }
+      else if (free(s) >= n) { const h = ids[int(f, 0, 11)]; add(s, h, n, 0); say(s, 'You run into a friend', `They owed you one. You get ${n} ${low(G[h].name)}.`, 'good', 'friend'); }
     } else if (r < 36) {
       const n = int(f, 3, 7), g = randomHeld(s, f, n);
       if (g && f() < lv(s, 'agi') * 0.08) say(s, 'Police dogs', 'They chase you. You are faster than the dogs. The dogs seem hurt by it.', 'good', 'dog');
-      else if (g) { take(s, g, n); say(s, 'Police dogs', `They chase you ${int(f, 3, 7)} blocks. You drop ${n} ${G[g].name.toLowerCase()} on the way.`, 'bad', 'dog'); }
+      else if (g) { take(s, g, n); say(s, 'Police dogs', `They chase you ${int(f, 3, 7)} blocks. You drop ${n} ${low(G[g].name)} on the way.`, 'bad', 'dog'); }
     } else if (r < 46) {
       const n = int(f, 3, 7);
-      if (free(s) >= n) { const h = Object.keys(G)[int(f, 0, 11)]; add(s, h, n, 0); say(s, 'Found on the train', `A dead dude on the last car was holding ${n} ${G[h].name.toLowerCase()}. Now you are.`, 'good', 'find'); }
+      if (free(s) >= n) { const h = ids[int(f, 0, 11)]; add(s, h, n, 0); say(s, 'Found on the train', Pack.found(n, low(G[h].name)), 'good', 'find'); }
     } else if (r < 52) {
-      const g = (s.inv.weed || 0) > (s.inv.hash || 0) ? 'weed' : 'hash';
-      if (s.inv[g]) { const n = Math.min(s.inv[g], int(f, 2, 6)); take(s, g, n); say(s, 'Mom made brownies', `She found ${n} ${G[g].name.toLowerCase()} in your coat and thought it was oregano. The brownies were great.`, 'plain', 'find'); }
-    } else if (r < 56) smoke(s);
+      const [x, y] = Pack.mom.ids, g = (s.inv[x] || 0) > (s.inv[y] || 0) ? x : y;
+      if (s.inv[g]) { const n = Math.min(s.inv[g], int(f, 2, 6)); take(s, g, n); say(s, Pack.mom.title, Pack.mom.text(n, low(G[g].name)), 'plain', 'find'); }
+    } else if (r < 56) risk(s);
     else if (r < 74) {
       const price = Math.max(200, Math.round(Math.max(0, net(s)) * 0.02 / 100) * 100);
       if (s.cash >= price && s.coat < 200) ask(s, 'coat', 'Bigger trench coat?', `Ten more pockets for $${price.toLocaleString('en-US')}.`, 'Buy it', 'Pass', { price, n: 10 }, 'coat');
@@ -426,6 +567,11 @@
       if (!yes) up(-6, 'You looked away', 'The kid gets off at the next stop. So do they.');
       else if (f() < 0.5 + lv(s, 'str') * 0.05) up(12, 'You stepped in', 'They look at you, look at each other, and remember they are late for something.');
       else { s.hp = Math.max(1, s.hp - 12); up(15, 'You stepped in', 'You take a few punches, but the kid gets away. Health down.'); }
+    }
+    if (e.id === 'toll') {
+      if (yes) { s.cash -= n; respect(s, e.data.crew, 4); say(s, 'You paid', 'They count it in front of you, slowly. Then they step aside.', 'plain', 'mug'); }
+      else if (f() < 0.3 + lv(s, 'str') * 0.06) { respect(s, e.data.crew, 10); say(s, 'You walked through them', 'Nobody expected that, including you. Respect up 10.', 'good', 'mug'); }
+      else { s.hp = Math.max(1, s.hp - 20); let v = 0; for (const g of Object.keys(s.inv)) { const w = Math.ceil(s.inv[g] * 0.25); v += w; take(s, g, w); } say(s, 'That went badly', `You lose 20 health${v ? ` and ${v} goods` : ''}.`, 'bad', 'mug'); }
     }
     if (e.id === 'rent') { if (yes) up(8, 'You caught up with him', 'Three blocks and a flight of stairs. He nearly cries.'); else { s.cash += 400; up(-8, 'You took the money', 'Somewhere across town, a landlord is knocking on a door.'); } }
   }
@@ -475,7 +621,7 @@
     if (x.crew) { const v = Math.min(x.crew, 10 - s.crew); s.crew += v; if (v) e.sum.push(`${v} ${v > 1 ? 'runners join' : 'runner joins'} you`); }
     if (x.goods) {
       const v = Math.min(x.goods, free(s)), ids = Object.keys(MODERN).filter(g => MODERN[g].hi < 4500), g = ids[int(f, 0, ids.length - 1)];
-      if (v) { add(s, g, v, 0); e.sum.push(`Got ${v} ${MODERN[g].name.toLowerCase()}`); } else e.sum.push('No pockets free to take it');
+      if (v) { add(s, g, v, 0); e.sum.push(`Got ${v} ${low(MODERN[g].name)}`); } else e.sum.push('No pockets free to take it');
     }
     if (x.lose) { let v = 0; for (const g of Object.keys(s.inv)) { const w = Math.ceil(s.inv[g] * x.lose); v += w; take(s, g, w); } e.sum.push(v ? `Lost ${v} goods` : 'Your pockets were empty anyway'); }
     for (let k = 0; k < (x.tip || 0); k++) { const t = findTip(s, f); if (t) { s.tips.push(t); e.sum.push('Tip: ' + tipText(s, t)); } }
@@ -514,6 +660,7 @@
           s.crew--; s.hp = maxHp(s); F.log.push('They fire. One of your runners goes down.');
           let over = used(s) - capacity(s);
           while (over > 0 && carried(s) > 0) { const g = randomHeld(s, f), n = Math.min(over, s.inv[g]); take(s, g, n); over -= n; F.dropped = true; }
+          for (const i of Object.keys(s.parts)) while (over > 0 && s.parts[i]) { over--; if (!--s.parts[i]) delete s.parts[i]; }
         } else { s.hp -= d; F.log.push(`They fire. You lose ${d} health.`); }
         F.hurt++;
       } else F.log.push('They fire and miss.');
@@ -524,12 +671,12 @@
     const f = R(s), F = s.fight, c = COPS[F.lvl];
     F.log = [];
     if (what === 'run') {
-      if (f() < (s.mode === 'classic' ? 0.5 : 0.6 + lv(s, 'agi') * 0.03)) { F.done = 'ran'; F.log.push('You lost them in an alley.'); heat(s, 5); }
+      if (f() < runOdds(s)) { F.done = 'ran'; F.log.push('You lost them in an alley.'); heat(s, 5); }
       else { F.log.push('You can\'t shake them.'); copsFire(s); }
       return;
     }
     if (what === 'drop') { // modern: ditch the goods and walk
-      s.inv = {}; s.cost = {}; F.done = 'dropped'; F.log.push('You empty the coat into a storm drain. They lose interest.'); heat(s, -20);
+      s.inv = {}; s.cost = {}; s.parts = {}; F.done = 'dropped'; F.log.push('You empty the coat into a storm drain. They lose interest.'); heat(s, -20);
       return;
     }
     let hit, kill = true;
@@ -590,7 +737,7 @@
         if (e.id === 'cgun') { s.cash -= 400; s.coat -= 5; s.guns[0] = (s.guns[0] || 0) + 1; }
         if (e.id === 'gun') { s.cash -= d.price; s.guns[d.i] = (s.guns[d.i] || 0) + 1; }
         if (e.id === 'doctor') { s.cash -= doctorPrice(s); s.hp = maxHp(s); }
-        if (e.id === 'smoke') die(s, 'It was weedkiller. You saw some wonderful things, briefly.', true);
+        if (e.id === 'risk') die(s, Pack.risk.end, true);
       }
       return true;
     }
@@ -599,14 +746,18 @@
       case 'buy': {
         const p = s.prices[a.g];
         if (!p || !whole(n) || n > maxBuy(s, a.g)) return false;
-        s.cash -= p * n; add(s, a.g, n, p); s.stats.trades++; return true;
+        s.cash -= p * n; add(s, a.g, n, p); s.stats.trades++; if (s.fresh) s.fresh[a.g] = 1; return true;
       }
       case 'sell': {
-        const p = sellPrice(s, a.g), have = s.inv[a.g] || 0;
-        if (!p || !whole(n) || n > have) return false;
+        const p = sellPrice(s, a.g);
+        if (!p || !whole(n) || n > maxSell(s, a.g)) return false;
+        if (s.sk) {
+          const c = crewAt(s.at); if (s.mixes[a.g]) s.sales[saleKey(s)] = (s.sales[saleKey(s)] || 0) + n;
+          else if (rep(s, c) < 25 && s.undercut !== s.day && crewGoods(c).includes(a.g)) { s.undercut = s.day; respect(s, c, -2); }
+        }
         const gain = Math.round((p - s.cost[a.g]) * n);
         s.cash += p * n; s.stats.profit += gain; s.stats.trades++;
-        if (gain > s.stats.best) { s.stats.best = gain; s.stats.bestText = `${n} ${G[a.g].name.toLowerCase()} in ${PLACES[s.at].name}, day ${s.day}`; }
+        if (gain > s.stats.best) { s.stats.best = gain; s.stats.bestText = `${n} ${low(G[a.g].name)} in ${PLACES[s.at].name}, day ${s.day}`; }
         heat(s, Math.min(18, 2 + Math.log10(1 + p * n / 1000) * 5));
         take(s, a.g, n); return true;
       }
@@ -653,12 +804,18 @@
       const i = a.i, n = a.n; if (!STOCKS[i] || !whole(n)) return false;
       const p = stockPrice(s, i), have = s.port[i] || 0;
       if (a.t === 'sbuy') {
-        if (n > Math.floor(s.cash / p)) return false;
-        s.cash -= n * p; s.portCost[i] = ((s.portCost[i] || 0) * have + n * p) / (have + n); s.port[i] = have + n; return true;
+        if (n > maxShares(s, i)) return false;
+        const pay = n * p + fee(n * p);
+        s.cash -= pay; s.portCost[i] = ((s.portCost[i] || 0) * have + pay) / (have + n); s.port[i] = have + n; return true;
       }
       if (n > have) return false;
-      s.stats.stocks = (s.stats.stocks || 0) + Math.round((p - s.portCost[i]) * n); s.cash += n * p; s.port[i] -= n;
+      s.stats.stocks = (s.stats.stocks || 0) + Math.round((p - s.portCost[i]) * n) - fee(n * p); s.cash += n * p - fee(n * p); s.port[i] -= n;
       if (!s.port[i]) { delete s.port[i]; delete s.portCost[i]; } return true;
+    }
+    if (['tribute', 'errand', 'deal', 'snitch', 'part', 'toss', 'lab', 'cook', 'collect'].includes(a.t)) return crewsAndLab(s, a, sv);
+    if (a.t === 'bag') {
+      const b = BAGS[a.i]; if (!sv.includes('bags') || !b || s.bags.includes(a.i) || s.cash < b.price) return false;
+      s.cash -= b.price; s.bags.push(a.i); return true;
     }
     if (a.t === 'home') {
       const h = HOMES[a.i];
@@ -706,9 +863,9 @@
     }
     return false;
   }
-  const maxBuy = (s, g) => s.prices[g] ? Math.min(free(s), Math.floor(s.cash / s.prices[g])) : 0;
+  const maxBuy = (s, g) => s.prices[g] && !(s.mixes && s.mixes[g]) ? Math.min(free(s), Math.floor(s.cash / s.prices[g])) : 0;
   const maxBorrow = s => s.borrowed ? 0 : s.mode === 'classic' ? 5000 : Math.max(0, Math.min(5000, 25000 - s.debt));
 
-  root.Game = { PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, STOCKS, walk, quote, stockPrice, stockMove, stockValue, stockNews, readOdds, read, donation, robOdds, gunPrice };
+  root.Game = { low, PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, BAGS, bagRoom, runOdds, STOCKS, walk, quote, stockPrice, stockMove, stockValue, stockNews, readOdds, read, fee, maxShares, CREWS, crewAt, crewGoods, rep, repName, raided, ERRANDS, errandOdds, tribute, snitchOdds, traceOdds, SNITCH_WAIT, DEAL_WAIT, deal, SHOP, BASES, VALUE, REACT, LABS, METHODS, PICKY, PACK, partName, partPrice, mixing, lovedAt, failOdds, grade, packsFor, demand, refusal, maxSell, donation, robOdds, gunPrice };
   if (typeof module !== 'undefined') module.exports = root.Game;
 })(typeof window !== 'undefined' ? window : globalThis);

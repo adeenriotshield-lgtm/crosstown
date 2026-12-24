@@ -99,6 +99,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;heigh
 #coach{position:fixed;inset:0;z-index:5}.spot{position:absolute;border-radius:10px;box-shadow:0 0 0 200vmax #0d090bc8;outline:3px solid #fff}
 .tipbox{position:absolute;background:var(--bg);color:var(--ink);border-radius:14px;padding:16px;display:grid;gap:10px}.tipbox>b{font-size:21px;line-height:1.15}
 
+/* crews and making things */
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px;border:1.5px solid #fff;vertical-align:-1px}
+.mixes{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mixes button{min-height:52px;border-radius:8px;background:var(--soft);font-weight:700;line-height:1.2}.mixes small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+.recipe{border:2px solid var(--ink);border-radius:10px;padding:12px 14px;display:grid;gap:6px}
+
 /* police */
 .fight{background:#1b2747;color:#fff;margin:-18px -16px 0;padding:18px 16px 0;overflow:hidden}
 .squad{display:flex;justify-content:center;align-items:flex-end;flex-wrap:wrap;margin-top:10px;padding:0 8px;min-height:150px}

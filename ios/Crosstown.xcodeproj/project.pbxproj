@@ -8,11 +8,11 @@
 		A10000000000000000000001 /* CrosstownApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001; };
 		A10000000000000000000002 /* GameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000002; };
 		A10000000000000000000003 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000003; };
-		A10000000000000000000004 /* web in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004; };
+		A10000000000000000000004 /* store in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004; };
 		A20000000000000000000001 /* CrosstownApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrosstownApp.swift; sourceTree = "<group>"; };
 		A20000000000000000000002 /* GameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameView.swift; sourceTree = "<group>"; };
 		A20000000000000000000003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A20000000000000000000004 /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; name = web; path = ../web; sourceTree = SOURCE_ROOT; };
+		A20000000000000000000004 /* store */ = {isa = PBXFileReference; lastKnownFileType = folder; name = store; path = ../store; sourceTree = SOURCE_ROOT; };
 		A20000000000000000000005 /* Crosstown.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Crosstown.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A30000000000000000000001 = {isa = PBXGroup; children = (A30000000000000000000002, A20000000000000000000004, A30000000000000000000003, ); sourceTree = "<group>"; };
 		A30000000000000000000002 /* Crosstown */ = {isa = PBXGroup; children = (A20000000000000000000001, A20000000000000000000002, A20000000000000000000003, ); path = Crosstown; sourceTree = "<group>"; };

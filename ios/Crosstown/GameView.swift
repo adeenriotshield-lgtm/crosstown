@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// Hosts the bundled game (the `web` folder) and gives it native saves, haptics and the clipboard.
+/// Hosts the bundled game (the `store` folder) and gives it native saves, haptics and the clipboard.
 struct GameView: UIViewRepresentable {
     func makeCoordinator() -> Bridge { Bridge() }
 
@@ -22,10 +22,10 @@ struct GameView: UIViewRepresentable {
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.navigationDelegate = context.coordinator
 
-        if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "web") {
+        if let page = Bundle.main.url(forResource: "index", withExtension: "html", subdirectory: "store") {
             view.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
         } else {
-            assertionFailure("The web folder is missing from the app bundle.")
+            assertionFailure("The store folder is missing from the app bundle.")
         }
         return view
     }
