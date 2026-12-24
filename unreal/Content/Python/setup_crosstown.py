@@ -1,0 +1,198 @@
+"""Brings the art into Unreal: textures, materials, meshes, people and an empty level. Setup.bat runs it. Safe to run again."""
+import json
+import os
+import traceback
+import unreal
+
+ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+ART = os.path.join(ROOT, 'Art')
+TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
+LIB = unreal.EditorAssetLibrary
+MEL = unreal.MaterialEditingLibrary
+P = unreal.MaterialProperty
+
+
+def textures():
+    folder = os.path.join(ART, 'Textures')
+    tasks = []
+    for f in sorted(os.listdir(folder)):
+        t = unreal.AssetImportTask()
+        for k, v in dict(filename=os.path.join(folder, f), destination_path='/Game/City/Textures', automated=True, replace_existing=True, save=False, factory=unreal.TextureFactory()).items():
+            t.set_editor_property(k, v)
+        tasks.append(t)
+    TOOLS.import_asset_tasks(tasks)
+    for f in sorted(os.listdir(folder)):
+        name = os.path.splitext(f)[0]
+        tex = LIB.load_asset('/Game/City/Textures/' + name)
+        if not tex:
+            raise RuntimeError('texture did not import: ' + name)
+        if name.endswith('_N'):
+            tex.set_editor_property('srgb', False)
+            tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_NORMALMAP)
+        elif name.endswith('_ORM'):
+            tex.set_editor_property('srgb', False)
+            tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_MASKS)
+
+
+class Graph:
+    """Small helper for building one material."""
+    def __init__(self, name):
+        path = '/Game/City/Materials/M_' + name
+        self.m = LIB.load_asset(path) if LIB.does_asset_exist(path) else TOOLS.create_asset('M_' + name, '/Game/City/Materials', unreal.Material, unreal.MaterialFactoryNew())
+        MEL.delete_all_material_expressions(self.m)
+        self.y = 0
+
+    def node(self, cls, **props):
+        self.y += 160
+        e = MEL.create_material_expression(self.m, cls, -600, self.y)
+        for k, v in props.items():
+            e.set_editor_property(k, v)
+        return e
+
+    def link(self, a, b, *pins, out=''):
+        for pin in pins:
+            if MEL.connect_material_expressions(a, out, b, pin):
+                return
+        raise RuntimeError('%s: cannot connect to %s' % (self.m.get_name(), pins))
+
+    def out(self, e, prop, out=''):
+        if not MEL.connect_material_property(e, out, prop):
+            raise RuntimeError('%s: cannot connect %s' % (self.m.get_name(), prop))
+
+    def code(self, code, size, **inputs):
+        pins = []
+        for n in inputs:
+            i = unreal.CustomInput()
+            i.set_editor_property('input_name', n)
+            pins.append(i)
+        kind = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 2: unreal.CustomMaterialOutputType.CMOT_FLOAT2, 3: unreal.CustomMaterialOutputType.CMOT_FLOAT3}[size]
+        e = self.node(unreal.MaterialExpressionCustom, code=code, output_type=kind, inputs=pins)
+        for n, src in inputs.items():
+            self.link(src, e, n)
+        return e
+
+    def sample(self, tex, uv, kind=None):
+        e = self.node(unreal.MaterialExpressionTextureSample, texture=LIB.load_asset('/Game/City/Textures/' + tex))
+        if kind is not None:
+            e.set_editor_property('sampler_type', kind)
+        self.link(uv, e, 'UVs', 'Coordinates')
+        return e
+
+    def night(self):
+        return self.node(unreal.MaterialExpressionCollectionParameter, collection=LIB.load_asset('/Game/City/MPC_City'), parameter_name='Night')
+
+    def done(self):
+        for u in ('MATUSAGE_INSTANCED_STATIC_MESHES', 'MATUSAGE_NANITE'):
+            MEL.set_material_usage(self.m, getattr(unreal.MaterialUsage, u))
+        MEL.recompile_material(self.m)
+
+
+def material(name, d):
+    g = Graph(name)
+    m = g.m
+    tint = 'float3(%g, %g, %g)' % tuple(d.get('tint', (1, 1, 1)))
+    if d.get('inst'):
+        inst = g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=0, const_default_value=unreal.LinearColor(1, 1, 1, 1))
+        paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
+        inst = g.code('return Inst.rgb * Paint.rgb;', 3, Inst=inst, Paint=paint)
+    else:
+        inst = g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1, 1, 1, 1))
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    if d.get('leaf'):
+        m.set_editor_property('two_sided', True)
+        m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+    if d.get('tex'):
+        if d.get('size'):   # stretched pieces take their pattern from the ground position
+            at = g.code('return Pos.xy / %g;' % (d['tile'] * 100), 2, Pos=g.node(unreal.MaterialExpressionWorldPosition))
+        else:
+            at = g.code('return UV / %g;' % d['tile'], 2, UV=uv)
+        t = 'T_' + d['tex']
+        big = g.sample(t + '_BC', g.code('return UV * 0.137 + 0.31;', 2, UV=at))
+        col = g.code('return Tex.rgb * %s * Inst.rgb * lerp(0.78, 1.18, saturate(dot(Big.rgb, 0.333) / max(0.02, dot(Tex.rgb, 0.333)) * 0.5));' % tint, 3, Tex=g.sample(t + '_BC', at), Inst=inst, Big=big)
+        orm = g.sample(t + '_ORM', at, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        g.out(col, P.MP_BASE_COLOR)
+        g.out(g.sample(t + '_N', at, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
+        g.out(orm, P.MP_AMBIENT_OCCLUSION, 'R')
+        g.out(orm, P.MP_ROUGHNESS, 'G')
+        g.out(orm, P.MP_METALLIC, 'B')
+        if d.get('leaf'):
+            g.out(g.code('return Col * float3(0.9, 1.1, 0.4) * 0.6;', 3, Col=col), P.MP_SUBSURFACE_COLOR)
+    elif d.get('atlas'):    # windows, shops and signs: one picture per pane, picked at random
+        rnd = g.node(unreal.MaterialExpressionPerInstanceRandom)
+        c, r = d['cols'], d['rows']
+        cell = g.code('float k = floor(Rnd * %g); return float2((UV.x + fmod(k, %d)) / %d, (UV.y + floor(k / %d)) / %d);' % (c * r * .9999, c, c, c, r), 2, UV=uv, Rnd=rnd)
+        if d.get('flat'):
+            glow = 'return Tex.rgb * %s * %g * lerp(0.5, 0.25, Night);' % (tint, d['glow'])
+        else:
+            glow = 'float on = step(frac(Rnd * 57.31), %g); float dim = 0.35 + frac(Rnd * 913.7); return Tex.rgb * %s * lerp(0.22, on * dim * %g, Night);' % (d['lit'], tint, d['glow'] * .16)
+        g.out(g.code(glow, 3, Tex=g.sample('T_' + d['atlas'], cell), Rnd=rnd, Night=g.night()), P.MP_EMISSIVE_COLOR)
+        mirror = name == 'Glass'
+        g.out(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(.32, .4, .47, 1) if mirror else unreal.LinearColor(.01, .012, .014, 1)), P.MP_BASE_COLOR)
+        g.out(g.node(unreal.MaterialExpressionConstant, r=.4 if d.get('flat') else .05), P.MP_ROUGHNESS)
+        g.out(g.node(unreal.MaterialExpressionConstant, r=.85 if mirror else 0), P.MP_METALLIC)
+        if not d.get('flat'):   # panes are never perfectly flat, which breaks up the reflections
+            g.out(g.code('return normalize(float3((frac(Rnd * 317.1) - 0.5) * 0.022, (frac(Rnd * 731.9) - 0.5) * 0.022, 1));', 3, Rnd=rnd), P.MP_NORMAL)
+    else:
+        g.out(g.code('return %s * Inst.rgb;' % tint, 3, Inst=inst), P.MP_BASE_COLOR)
+        g.out(g.node(unreal.MaterialExpressionConstant, r=d['rough']), P.MP_ROUGHNESS)
+        g.out(g.node(unreal.MaterialExpressionConstant, r=d['metal']), P.MP_METALLIC)
+        if d.get('coat'):
+            m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+        if 'glow' in d:
+            glow = g.node(unreal.MaterialExpressionScalarParameter, parameter_name='Glow', default_value=d['glow'])
+            g.out(g.code('return %s * Glow * %s;' % (tint, 'Night * 0.3' if d.get('night') else 'lerp(1, 0.25, Night)'), 3, Glow=glow, Night=g.night()), P.MP_EMISSIVE_COLOR)
+    g.done()
+
+
+def collection():
+    path = '/Game/City/MPC_City'
+    c = LIB.load_asset(path) if LIB.does_asset_exist(path) else TOOLS.create_asset('MPC_City', '/Game/City', unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    if not len(c.get_editor_property('scalar_parameters')):
+        s = unreal.CollectionScalarParameter()
+        s.set_editor_property('parameter_name', 'Night')
+        s.set_editor_property('default_value', 0.0)
+        c.set_editor_property('scalar_parameters', [s])
+    LIB.save_loaded_asset(c, False)
+
+
+def meshes():
+    folder = os.path.join(ART, 'Meshes')
+    solid = ('SM_Marker',)
+    for f in sorted(os.listdir(folder)):
+        name = os.path.splitext(f)[0]
+        if not unreal.CtImport.import_mesh(os.path.join(folder, f), '/Game/City/Meshes', name, '/Game/City/Materials', name not in solid):
+            raise RuntimeError('mesh did not import: ' + name)
+
+
+def people():
+    """Finds Unreal's own mannequins, which Setup.bat copies in, and tells the game where they are."""
+    names = {}
+    for a in LIB.list_assets('/Game/Characters', recursive=True, include_folder=False):
+        names[a.split('/')[-1].split('.')[0]] = a.split('.')[0]
+    full = lambda n, end='': names[n] + '.' + n + end
+    pick = lambda *want: next((n for n in want if n in names), None)
+    bodies = [full(n) for n in ('SKM_Manny_Simple', 'SKM_Quinn_Simple') if n in names] or [full(n) for n in ('SKM_Manny', 'SKM_Quinn') if n in names]
+    anim = pick('ABP_Unarmed', 'ABP_Manny')
+    punch = pick('MM_Attack_01', 'MM_Attack_02')
+    json.dump({'bodies': bodies, 'anim': full(anim, '_C') if anim else '', 'punch': full(punch) if punch else ''}, open(os.path.join(ROOT, 'Content', 'Data', 'characters.json'), 'w'), indent=1)
+    if not bodies:
+        unreal.log_warning('Crosstown: no mannequins found, so people will be invisible. See unreal/README.md.')
+
+
+def level():
+    if not LIB.does_asset_exist('/Game/Maps/Downtown'):
+        world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
+        unreal.EditorLoadingAndSavingUtils.save_map(world, '/Game/Maps/Downtown')
+
+
+try:
+    steps = (('textures', textures), ('settings', collection), ('materials', lambda: [material(k, v) for k, v in json.load(open(os.path.join(ART, 'materials.json'))).items()]), ('meshes', meshes), ('people', people), ('level', level))
+    for title, step in steps:
+        unreal.log('Crosstown setup: ' + title)
+        step()
+    LIB.save_directory('/Game/City', False, True)
+    open(os.path.join(ROOT, 'Saved', 'setup.txt'), 'w').write('ok')
+    unreal.log('Crosstown setup: finished')
+except Exception:
+    unreal.log_error('Crosstown setup failed: ' + traceback.format_exc())
+    open(os.path.join(ROOT, 'Saved', 'setup.txt'), 'w').write(traceback.format_exc())

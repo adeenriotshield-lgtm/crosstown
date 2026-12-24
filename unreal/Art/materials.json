@@ -1,0 +1,371 @@
+{
+ "Asphalt": {
+  "tex": "Asphalt",
+  "tile": 5
+ },
+ "Pavement": {
+  "tex": "Pavement",
+  "tile": 3
+ },
+ "Concrete": {
+  "tex": "Concrete",
+  "tile": 6,
+  "inst": 1
+ },
+ "Brick": {
+  "tex": "Brick",
+  "tile": 2,
+  "inst": 1
+ },
+ "Limestone": {
+  "tex": "Limestone",
+  "tile": 4.8,
+  "inst": 1
+ },
+ "Stucco": {
+  "tex": "Stucco",
+  "tile": 3,
+  "inst": 1
+ },
+ "Metal": {
+  "tex": "Metal",
+  "tile": 2,
+  "inst": 1
+ },
+ "Roof": {
+  "tex": "Roof",
+  "tile": 3,
+  "size": 1
+ },
+ "Grass": {
+  "tex": "Grass",
+  "tile": 3,
+  "size": 1
+ },
+ "Bark": {
+  "tex": "Bark",
+  "tile": 1.5
+ },
+ "Leaf": {
+  "tex": "Leaf",
+  "tile": 1,
+  "leaf": 1
+ },
+ "DryLeaf": {
+  "tex": "Leaf",
+  "tile": 1,
+  "leaf": 1,
+  "tint": [
+   2.2,
+   1.35,
+   0.8
+  ]
+ },
+ "Paint": {
+  "tex": "Paint",
+  "tile": 2
+ },
+ "YellowPaint": {
+  "tex": "Paint",
+  "tile": 2,
+  "tint": [
+   1,
+   0.62,
+   0.08
+  ]
+ },
+ "Wood": {
+  "tex": "Bark",
+  "tile": 1.5,
+  "tint": [
+   1.1,
+   0.7,
+   0.45
+  ]
+ },
+ "Fabric": {
+  "tint": [
+   1,
+   1,
+   1
+  ],
+  "rough": 0.9,
+  "metal": 0.0,
+  "inst": 1
+ },
+ "DarkMetal": {
+  "tint": [
+   0.035,
+   0.037,
+   0.04
+  ],
+  "rough": 0.42,
+  "metal": 0.7
+ },
+ "Chrome": {
+  "tint": [
+   0.75,
+   0.75,
+   0.77
+  ],
+  "rough": 0.14,
+  "metal": 1.0
+ },
+ "Black": {
+  "tint": [
+   0.012,
+   0.012,
+   0.013
+  ],
+  "rough": 0.55,
+  "metal": 0.0
+ },
+ "Tyre": {
+  "tint": [
+   0.018,
+   0.018,
+   0.019
+  ],
+  "rough": 0.85,
+  "metal": 0.0
+ },
+ "Plate": {
+  "tint": [
+   0.85,
+   0.85,
+   0.8
+  ],
+  "rough": 0.5,
+  "metal": 0.0
+ },
+ "RedPaint": {
+  "tint": [
+   0.5,
+   0.02,
+   0.015
+  ],
+  "rough": 0.38,
+  "metal": 0.0
+ },
+ "BluePaint": {
+  "tint": [
+   0.02,
+   0.08,
+   0.32
+  ],
+  "rough": 0.38,
+  "metal": 0.0
+ },
+ "CarPaint": {
+  "tint": [
+   1,
+   1,
+   1
+  ],
+  "rough": 0.28,
+  "metal": 0.25,
+  "inst": 1,
+  "coat": 1
+ },
+ "CarGlass": {
+  "tint": [
+   0.012,
+   0.016,
+   0.018
+  ],
+  "rough": 0.05,
+  "metal": 0.0
+ },
+ "Water": {
+  "tint": [
+   0.02,
+   0.06,
+   0.065
+  ],
+  "rough": 0.06,
+  "metal": 0.0
+ },
+ "Window": {
+  "atlas": "Rooms",
+  "cols": 4,
+  "rows": 2,
+  "lit": 0.42,
+  "glow": 5
+ },
+ "Glass": {
+  "atlas": "Rooms",
+  "cols": 4,
+  "rows": 2,
+  "lit": 0.36,
+  "glow": 4,
+  "tint": [
+   0.5,
+   0.6,
+   0.7
+  ]
+ },
+ "Shop": {
+  "atlas": "Shops",
+  "cols": 4,
+  "rows": 1,
+  "lit": 0.9,
+  "glow": 7
+ },
+ "Lobby": {
+  "atlas": "Shops",
+  "cols": 4,
+  "rows": 1,
+  "lit": 1,
+  "glow": 6
+ },
+ "Billboard": {
+  "atlas": "Posters",
+  "cols": 2,
+  "rows": 2,
+  "lit": 1,
+  "glow": 3,
+  "flat": 1
+ },
+ "Sign": {
+  "tint": [
+   0.02,
+   0.02,
+   0.022
+  ],
+  "rough": 0.45,
+  "metal": 0.0
+ },
+ "MetroSign": {
+  "atlas": "Metro",
+  "cols": 1,
+  "rows": 1,
+  "lit": 1,
+  "glow": 6,
+  "flat": 1
+ },
+ "MarkerGlow": {
+  "tint": [
+   1,
+   0.62,
+   0.08
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 3
+ },
+ "LampGlow": {
+  "tint": [
+   1,
+   0.72,
+   0.42
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 40,
+  "night": 1
+ },
+ "Crown": {
+  "tint": [
+   1,
+   0.9,
+   0.75
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 9,
+  "night": 1
+ },
+ "Beacon": {
+  "tint": [
+   1,
+   0.03,
+   0.02
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 30,
+  "night": 1
+ },
+ "HeadLight": {
+  "tint": [
+   1,
+   0.95,
+   0.85
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 25,
+  "night": 1
+ },
+ "TailLight": {
+  "tint": [
+   0.55,
+   0.01,
+   0.008
+  ],
+  "rough": 0.2,
+  "metal": 0.0,
+  "glow": 5,
+  "night": 1
+ },
+ "SignalGreen": {
+  "tint": [
+   0.02,
+   0.8,
+   0.3
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 0.0
+ },
+ "SignalAmber": {
+  "tint": [
+   0.9,
+   0.38,
+   0.02
+  ],
+  "rough": 0.3,
+  "metal": 0.0,
+  "glow": 0.0
+ },
+ "SignalRed": {
+  "tint": [
+   0.9,
+   0.02,
+   0.01
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 14
+ },
+ "SignalWalk": {
+  "tint": [
+   0.9,
+   0.3,
+   0.05
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 6
+ },
+ "PoliceBlue": {
+  "tint": [
+   0.02,
+   0.08,
+   0.9
+  ],
+  "rough": 0.2,
+  "metal": 0.0,
+  "glow": 4
+ },
+ "PoliceRed": {
+  "tint": [
+   0.9,
+   0.02,
+   0.02
+  ],
+  "rough": 0.2,
+  "metal": 0.0,
+  "glow": 4
+ }
+}

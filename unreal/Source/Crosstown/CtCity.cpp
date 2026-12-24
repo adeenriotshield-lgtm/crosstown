@@ -1,0 +1,179 @@
+#include "CtCity.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/BoxComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Dom/JsonObject.h"
+#include "Engine/StaticMesh.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+ACtCity::ACtCity()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RootComponent = CreateDefaultSubobject<USceneComponent>("Root");
+	RootComponent->SetMobility(EComponentMobility::Static);
+}
+
+UInstancedStaticMeshComponent* ACtCity::Add(const FString& Mesh, const FString& Suffix, const TArray<FTransform>& Where, const TArray<FVector3f>& Tint, int32 Collide)
+{
+	UStaticMesh* Asset = LoadObject<UStaticMesh>(nullptr, *(TEXT("/Game/City/Meshes/") + Mesh));
+	if (!Asset || Where.IsEmpty()) { UE_LOG(LogTemp, Error, TEXT("Crosstown: missing mesh %s. Run Setup.bat first."), *Mesh); return nullptr; }
+	const bool bMoves = Mesh.StartsWith(TEXT("SM_Car")) || Mesh == TEXT("SM_Wheel");
+	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this, FName(*(Mesh + Suffix)));
+	C->SetMobility(bMoves ? EComponentMobility::Movable : EComponentMobility::Static);
+	C->SetStaticMesh(Asset);
+	C->NumCustomDataFloats = 3;
+	C->SetCollisionProfileName(Collide ? TEXT("BlockAll") : TEXT("NoCollision"));
+	C->SetupAttachment(RootComponent);
+	C->AddInstances(Where, false);
+	for (int32 I = 0; I < Tint.Num(); I++) for (int32 K = 0; K < 3; K++) C->SetCustomDataValue(I, K, Tint[I][K], false);
+	C->RegisterComponent();
+	Placed.Add(FName(*(Mesh + Suffix)), C);
+	return C;
+}
+
+bool ACtCity::Build()
+{
+	const FString Folder = FPaths::ProjectContentDir() / TEXT("Data/");
+	TArray<uint8> Data; FString Text;
+	if (!FFileHelper::LoadFileToArray(Data, *(Folder + TEXT("downtown.bin"))) || !FFileHelper::LoadFileToString(Text, *(Folder + TEXT("downtown.json")))) return false;
+	TSharedPtr<FJsonObject> Json;
+	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json) || !Json.IsValid()) return false;
+	Grid.NX = (int)Json->GetNumberField(TEXT("nx")); Grid.NY = (int)Json->GetNumberField(TEXT("ny"));
+	Grid.BlockX = Json->GetNumberField(TEXT("blockX")); Grid.BlockY = Json->GetNumberField(TEXT("blockY")); Grid.Road = Json->GetNumberField(TEXT("road"));
+	LimitX = (float)Json->GetNumberField(TEXT("limitX")); LimitY = (float)Json->GetNumberField(TEXT("limitY"));
+	const double Curb = Json->GetNumberField(TEXT("curb"));
+	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("spots")))
+	{
+		const TSharedPtr<FJsonObject> O = V->AsObject(); FCtSpot S;
+		S.Kind = O->GetStringField(TEXT("kind")); S.Name = O->GetStringField(TEXT("name")); S.At = FVector(O->GetNumberField(TEXT("x")), O->GetNumberField(TEXT("y")), Curb);
+		Spots.Add(S);
+	}
+	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("lamps"))) { const TArray<TSharedPtr<FJsonValue>>& A = V->AsArray(); LampAt.Add(FVector(A[0]->AsNumber(), A[1]->AsNumber(), A[2]->AsNumber())); }
+
+	int64 At = 4;
+	auto Int = [&]() { int32 X = 0; FMemory::Memcpy(&X, Data.GetData() + At, 4); At += 4; return X; };
+	const int32 Kinds = Int();
+	for (int32 K = 0; K < Kinds; K++)
+	{
+		const int32 Len = Int(); FString Name; for (int32 I = 0; I < Len; I++) Name.AppendChar((TCHAR)Data[At + I]);
+		At += Len;
+		const int32 Count = Int(), Collide = Int();
+		TArray<FTransform> Where[2]; TArray<FVector3f> Tint[2];
+		for (int32 I = 0; I < Count; I++)
+		{
+			float R[10]; FMemory::Memcpy(R, Data.GetData() + At, 40); At += 40;
+			// signals facing north-south and east-west change at different times, so they are two groups
+			const int32 Side = Name == TEXT("SM_Signal") && FMath::Abs(FMath::Sin(FMath::DegreesToRadians(R[3]))) > 0.5f ? 1 : 0;
+			Where[Side].Add(FTransform(FRotator(0, R[3], 0), FVector(R[0], R[1], R[2]), FVector(R[4], R[5], R[6])));
+			Tint[Side].Add(FVector3f(R[7], R[8], R[9]));
+		}
+		for (int32 Side = 0; Side < 2; Side++) if (Where[Side].Num())
+		{
+			UInstancedStaticMeshComponent* C = Add(Name, Side ? TEXT("_NS") : TEXT(""), Where[Side], Tint[Side], Collide);
+			if (!C) return false;
+			if (Name == TEXT("SM_Signal")) for (const TCHAR* Slot : {TEXT("SignalGreen"), TEXT("SignalAmber"), TEXT("SignalRed")}) Lights.Add(C->CreateDynamicMaterialInstance(C->GetMaterialIndex(Slot)));
+		}
+	}
+	// solid edges, just past the concrete barriers
+	for (int32 S = 0; S < 4; S++)
+	{
+		UBoxComponent* Wall = NewObject<UBoxComponent>(this);
+		const bool bX = S < 2; const float Sign = S % 2 ? 1 : -1;
+		Wall->SetBoxExtent(bX ? FVector(100, LimitY + 400, 3000) : FVector(LimitX + 400, 100, 3000));
+		Wall->SetCollisionProfileName(TEXT("BlockAll"));
+		Wall->SetupAttachment(RootComponent);
+		Wall->SetRelativeLocation(bX ? FVector(Sign * (LimitX + 300), 0, 0) : FVector(0, Sign * (LimitY + 300), 0));
+		Wall->RegisterComponent();
+	}
+	if (UStaticMesh* Ring = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_Marker"))) for (const FCtSpot& S : Spots) if (S.Name.Len())
+	{
+		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
+		M->SetStaticMesh(Ring); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false);
+		M->SetupAttachment(RootComponent); M->SetWorldLocation(S.At); M->RegisterComponent(); Markers.Add(M);
+	}
+	// a pool of real lights that follows the player; the lamps further away only glow
+	for (int32 I = 0; I < 36; I++)
+	{
+		USpotLightComponent* L = NewObject<USpotLightComponent>(this);
+		L->SetMobility(EComponentMobility::Movable);
+		L->SetIntensityUnits(ELightUnits::Candelas);
+		L->SetIntensity(0); L->SetLightColor(FLinearColor(1, 0.68f, 0.38f)); L->SetAttenuationRadius(2600); L->SetOuterConeAngle(72); L->SetInnerConeAngle(30); L->SetCastShadows(I < 8);
+		L->SetVolumetricScatteringIntensity(1.5f);
+		L->SetupAttachment(RootComponent); L->SetWorldRotation(FRotator(-90, 0, 0)); L->RegisterComponent(); Lamps.Add(L);
+	}
+	return true;
+}
+
+const FCtSpot* ACtCity::Spot(const FString& Kind) const { return Spots.FindByPredicate([&](const FCtSpot& S) { return S.Kind == Kind; }); }
+const FCtSpot* ACtCity::SpotNear(const FVector& P, float Range) const
+{
+	return Spots.FindByPredicate([&](const FCtSpot& S) { return S.Name.Len() && FVector::Dist2D(S.At, P) < Range; });
+}
+
+bool ACtCity::FindParked(const FVector& P, float Range, FCtParked& Out) const
+{
+	float Best = Range;
+	for (const TCHAR* Kind : {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarSport")})
+	{
+		const TObjectPtr<UInstancedStaticMeshComponent>* C = Placed.Find(Kind);
+		if (!C) continue;
+		for (int32 I : (*C)->GetInstancesOverlappingSphere(P, Range + 300, true))
+		{
+			FTransform T; (*C)->GetInstanceTransform(I, T, true);
+			const float D = FVector::Dist2D(T.GetLocation(), P);
+			if (D > Best || T.GetLocation().Z < -500) continue;
+			Best = D; Out.Mesh = Kind; Out.Index = I; Out.Where = T;
+			const TArray<float>& V = (*C)->PerInstanceSMCustomData; Out.Paint = FLinearColor(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]);
+		}
+	}
+	return Out.Index >= 0;
+}
+void ACtCity::TakeParked(const FCtParked& Car)
+{
+	const FTransform Gone(FRotator::ZeroRotator, FVector(0, 0, -9000), FVector(0.01));
+	Placed[Car.Mesh]->UpdateInstanceTransform(Car.Index, Gone, true, true, true);
+	UInstancedStaticMeshComponent* W = Placed[TEXT("SM_Wheel")];
+	for (int32 I : W->GetInstancesOverlappingSphere(Car.Where.GetLocation(), 230, true))
+	{
+		FTransform T; W->GetInstanceTransform(I, T, true);
+		const FVector L = Car.Where.InverseTransformPosition(T.GetLocation());
+		if (FMath::Abs(L.X) < 170 && FMath::Abs(L.Y) < 110) W->UpdateInstanceTransform(I, Gone, true, true, true);
+	}
+}
+
+void ACtCity::SetNight(float Night)
+{
+	NightNow = Night;
+	if (UMaterialParameterCollection* M = LoadObject<UMaterialParameterCollection>(nullptr, TEXT("/Game/City/MPC_City"))) UKismetMaterialLibrary::SetScalarParameterValue(this, M, TEXT("Night"), Night);
+}
+
+void ACtCity::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	Clock += Dt;
+	for (int32 I = 0; I < Lights.Num(); I++) if (Lights[I]) Lights[I]->SetScalarParameterValue(TEXT("Glow"), Ct::Signal(Clock, I / 3) == I % 3 ? 14.f : 0.05f);
+	const float Pulse = 1 + 0.06f * FMath::Sin(Clock * 3);
+	for (UStaticMeshComponent* M : Markers) M->SetWorldScale3D(FVector(Pulse, Pulse, 1));
+	LampTimer -= Dt;
+	APawn* P = UGameplayStatics::GetPlayerPawn(this, 0);
+	if (LampTimer > 0 || !P) return;
+	LampTimer = 0.5f;
+	const FVector Eye = P->GetActorLocation() + P->GetControlRotation().Vector() * 2500;
+	TArray<TPair<float, int32>> Near;
+	for (int32 I = 0; I < LampAt.Num(); I++) { const float D = FVector::DistSquared2D(LampAt[I], Eye); if (D < FMath::Square(15000.f)) Near.Add({D, I}); }
+	Near.Sort([](const TPair<float, int32>& A, const TPair<float, int32>& B) { return A.Key < B.Key; });
+	for (int32 I = 0; I < Lamps.Num(); I++)
+	{
+		const bool bOn = NightNow > 0.05f && I < Near.Num();
+		Lamps[I]->SetVisibility(bOn);
+		if (bOn) { Lamps[I]->SetWorldLocation(LampAt[Near[I].Value]); Lamps[I]->SetIntensity(55 * NightNow); }
+	}
+}

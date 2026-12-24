@@ -1,0 +1,84 @@
+#include "CtCharacter.h"
+#include "CtCar.h"
+#include "CtGameMode.h"
+#include "CtNpc.h"
+#include "CtPeople.h"
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/SpringArmComponent.h"
+
+ACtCharacter::ACtCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	GetCapsuleComponent()->InitCapsuleSize(34, 90);
+	bUseControllerRotationYaw = false;
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	M->bOrientRotationToMovement = true; M->RotationRate = FRotator(0, 540, 0); M->JumpZVelocity = 470; M->AirControl = 0.25f; M->MaxAcceleration = 1500; M->BrakingDecelerationWalking = 1400; M->GetNavAgentPropertiesRef().bCanCrouch = true;
+	Arm = CreateDefaultSubobject<USpringArmComponent>("Arm");
+	Arm->SetupAttachment(RootComponent); Arm->TargetArmLength = 330; Arm->SocketOffset = FVector(0, 45, 62); Arm->bUsePawnControlRotation = true; Arm->bEnableCameraLag = true; Arm->CameraLagSpeed = 16; Arm->ProbeSize = 10;
+	Camera = CreateDefaultSubobject<UCameraComponent>("Camera");
+	Camera->SetupAttachment(Arm); Camera->SetFieldOfView(78);
+	Gun = CreateDefaultSubobject<UStaticMeshComponent>("Gun");
+	Gun->SetupAttachment(GetMesh(), TEXT("hand_r")); Gun->SetCollisionEnabled(ECollisionEnabled::NoCollision); Gun->SetRelativeLocationAndRotation(FVector(-9, 3, 0), FRotator(0, 90, 0)); Gun->SetVisibility(false);
+}
+void ACtCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+	FCtPeople::Dress(this, FLinearColor(0.35f, 0.21f, 0.1f), 0);
+	Gun->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_Pistol")));
+}
+void ACtCharacter::Move(const FVector2D& Stick)
+{
+	if (Stick.IsNearlyZero() || !Controller) return;
+	const FRotationMatrix R(FRotator(0, Controller->GetControlRotation().Yaw, 0));
+	AddMovementInput(R.GetUnitAxis(EAxis::X), Stick.Y); AddMovementInput(R.GetUnitAxis(EAxis::Y), Stick.X);
+}
+void ACtCharacter::Tick(float Dt)
+{
+	Super::Tick(Dt);
+	Cooldown -= Dt;
+	if (Reload > 0) { Reload -= Dt; if (Reload <= 0) Ammo = 12; }
+	const bool bAiming = bAim && bArmed;
+	const bool bRunning = bSprint && !bAiming && !bWinded && GetVelocity().Size2D() > 100;
+	Stamina = FMath::Clamp(Stamina + (bRunning ? -Dt / 14 : Dt / 6), 0.f, 1.f);
+	if (Stamina <= 0) bWinded = true; else if (Stamina > 0.3f) bWinded = false;
+	UCharacterMovementComponent* M = GetCharacterMovement();
+	M->MaxWalkSpeed = bAiming ? 210 : bRunning ? 650 : bWalk ? 165 : 400;
+	M->bOrientRotationToMovement = !bAiming;
+	if (bAiming && Controller) SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0, Controller->GetControlRotation().Yaw, 0), Dt, 16));
+	Arm->TargetArmLength = FMath::FInterpTo(Arm->TargetArmLength, bAiming ? 145 : 330 + GetVelocity().Size2D() * 0.08f, Dt, 9);
+	Arm->SocketOffset = FMath::VInterpTo(Arm->SocketOffset, bAiming ? FVector(0, 58, 66) : FVector(0, 45, 62), Dt, 9);
+	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, bAiming ? 58 : bRunning ? 84 : 78, Dt, 8));
+	Gun->SetVisibility(bArmed);
+}
+void ACtCharacter::Attack()
+{
+	if (Cooldown > 0 || Reload > 0) return;
+	ACtGameMode* Mode = GetWorld()->GetAuthGameMode<ACtGameMode>();
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(CtShot), true, this); FHitResult H;
+	if (!bArmed)
+	{
+		Cooldown = 0.55f; FCtPeople::Punch(this);
+		const FVector A = GetActorLocation() + FVector(0, 0, 40);
+		if (GetWorld()->SweepSingleByChannel(H, A, A + GetActorForwardVector() * 110, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(32), Q))
+			if (ACtNpc* N = Cast<ACtNpc>(H.GetActor())) { N->Hurt(22, GetActorForwardVector() * 260 + FVector(0, 0, 90)); if (Mode) Mode->Crime(N->bCop ? 1 : 0.35f); }
+		return;
+	}
+	Cooldown = 0.19f;
+	if (--Ammo <= 0) { Ammo = 0; Reload = 1.6f; }
+	const FVector Eye = Camera->GetComponentLocation(), Way = FMath::VRandCone(Camera->GetForwardVector(), FMath::DegreesToRadians(bAim ? 0.35f : 2.2f));
+	if (!bAim) SetActorRotation(FRotator(0, Way.Rotation().Yaw, 0));
+	const FVector Start = Eye + Way * FVector::DotProduct(GetActorLocation() - Eye, Way); // nothing between the camera and the player gets hit
+	FCtPeople::Flash(this, GetActorLocation() + GetActorForwardVector() * 65 + FVector(0, 0, 48));
+	AddControllerPitchInput(-0.35f); AddControllerYawInput(FMath::FRandRange(-0.12f, 0.12f));
+	if (Mode) { Mode->Crime(0.12f); Mode->Gunshot(GetActorLocation()); }
+	if (!GetWorld()->LineTraceSingleByChannel(H, Start, Eye + Way * 20000, ECC_Visibility, Q)) return;
+	if (ACtNpc* N = Cast<ACtNpc>(H.GetActor())) { const bool bHead = H.ImpactPoint.Z > N->GetActorLocation().Z + 58; N->Hurt(bHead ? 200 : 34, Way * 320); if (Mode) Mode->Crime(N->bCop ? 1.3f : 0.9f); }
+	else if (ACtCar* C = Cast<ACtCar>(H.GetActor())) { C->Hurt(9); C->Body->AddImpulseAtLocation(Way * 25000, H.ImpactPoint); }
+}

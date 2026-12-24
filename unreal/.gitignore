@@ -1,0 +1,13 @@
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.slnx
+Content/City/
+Content/Characters/
+Content/Maps/
+Content/Data/characters.json
+__pycache__/
