@@ -142,7 +142,7 @@ void ACtGameMode::Traffic()
 		if (C->Driver == ECtDriver::Traffic) Count++;
 	}
 	const Ct::Grid& G = City->Grid;
-	for (int32 Try = 0; Try < 12 && Count < 34; Try++)
+	for (int32 Try = 0; Try < 12 && Count < 24; Try++)
 	{
 		const int32 I = FMath::RandRange(0, G.CrossX() - 1), J = FMath::RandRange(0, G.CrossY() - 1), D = FMath::RandRange(0, 3), L = FMath::RandRange(0, 1);
 		if (!G.Inside(I + G.StepX(D), J + G.StepY(D))) continue;
@@ -170,7 +170,7 @@ void ACtGameMode::People()
 		if (At.Z < -1500 || N->DeadFor > 40 || (D > 13000 && !N->bCop) || (N->bCop && (D > 16000 || (Stars() == 0 && OutOfSight(GetWorld(), At, 2500, 9000))))) { N->Destroy(); Walkers.RemoveAt(I); continue; }
 		if (!N->bCop && !N->IsDead()) Count++;
 	}
-	const int32 Most = bNight ? 22 : 46;
+	const int32 Most = bNight ? 18 : 32;
 	for (int32 Try = 0; Try < 8 && Count < Most; Try++)
 	{
 		const int32 I = FMath::RandRange(1, City->Grid.NX - 2), J = FMath::RandRange(1, City->Grid.NY - 2), K = FMath::RandRange(0, 3);

@@ -105,7 +105,7 @@ bool ACtCity::Build()
 		USpotLightComponent* L = NewObject<USpotLightComponent>(this);
 		L->SetMobility(EComponentMobility::Movable);
 		L->SetIntensityUnits(ELightUnits::Candelas);
-		L->SetIntensity(0); L->SetLightColor(FLinearColor(1, 0.68f, 0.38f)); L->SetAttenuationRadius(2600); L->SetOuterConeAngle(72); L->SetInnerConeAngle(30); L->SetCastShadows(I < 8);
+		L->SetIntensity(0); L->SetLightColor(FLinearColor(1, 0.68f, 0.38f)); L->SetAttenuationRadius(2600); L->SetOuterConeAngle(72); L->SetInnerConeAngle(30); L->SetCastShadows(I < 4);
 		L->SetVolumetricScatteringIntensity(1.5f);
 		L->SetupAttachment(RootComponent); L->SetWorldRotation(FRotator(-90, 0, 0)); L->RegisterComponent(); Lamps.Add(L);
 	}
