@@ -42,6 +42,7 @@ void ACtNpc::Hurt(float Damage, const FVector& Push)
 	if (IsDead()) return;
 	Life -= Damage;
 	if (!IsDead()) { Scare(GetActorLocation() - Push); return; }
+	if (ACtGameMode* Mode = GetWorld()->GetAuthGameMode<ACtGameMode>()) Mode->Rules.Judge(bCop ? -6 : -5);
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
@@ -56,7 +57,12 @@ void ACtNpc::Tick(float Dt)
 	if (IsDead()) { DeadFor += Dt; return; }
 	if (bCop) { CopThink(Dt); return; }
 	const FVector Me = GetActorLocation();
-	if (bStill) return;
+	if (bStill || (Waiting -= Dt) > 0)
+	{
+		const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0); // people you deal with look at you
+		if (P && FVector::Dist2D(P->GetActorLocation(), Me) < 700) SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0, (P->GetActorLocation() - Me).Rotation().Yaw, 0), Dt, 5));
+		return;
+	}
 	if (Fear > 0)
 	{
 		Fear -= Dt; GetCharacterMovement()->MaxWalkSpeed = 520;
@@ -87,6 +93,7 @@ void ACtNpc::CopThink(float Dt)
 	ShotTimer -= Dt;
 	if (!bShoots || !bSees || D > 2800 || ShotTimer > 0) return;
 	ShotTimer = FMath::FRandRange(0.7f, 1.5f);
+	const FVector Here = GetActorLocation(); Mode->Play(TEXT("shot"), &Here, 0.8f, 0.9f);
 	FCtPeople::Flash(this, GetActorLocation() + GetActorForwardVector() * 60 + FVector(0, 0, 45));
 	const float Odds = FMath::GetMappedRangeValueClamped(FVector2D(300, 2800), FVector2D(0.6f, 0.15f), D) * (P->GetVelocity().Size() > 450 ? 0.6f : 1);
 	if (FMath::FRand() < Odds) Mode->HurtPlayer(FMath::RandRange(6, 11));

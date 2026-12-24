@@ -215,6 +215,7 @@ namespace Ct
 		void Busted();  // the police take what you carry
 		void Wasted();  // the hospital takes a cut
 		void AddHeat(double N);
+		void Judge(int N) { AddKarma(N); }
 
 		std::string Save() const;
 		bool Load(const std::string& Text);

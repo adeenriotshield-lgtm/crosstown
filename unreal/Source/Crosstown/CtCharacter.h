@@ -26,6 +26,6 @@ public:
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Gun;
 private:
-	float Cooldown = 0;
+	float Cooldown = 0, Step = 0;
 	bool bWinded = false;
 };

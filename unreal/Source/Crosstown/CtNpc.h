@@ -18,6 +18,9 @@ public:
 	void SetWalk(int32 I, int32 J, int32 InCorner);
 	void Hurt(float Damage, const FVector& Push);
 	void Scare(const FVector& From);
+	bool IsAfraid() const { return Fear > 0; }
+	/** Stop and face the player for a while. */
+	void Listen(float Seconds) { Waiting = Seconds; }
 	bool IsDead() const { return Life <= 0; }
 	static FVector CornerOf(const ACtCity* City, int32 I, int32 J, int32 Corner);
 	bool bCop = false, bStill = false;
@@ -25,7 +28,7 @@ public:
 private:
 	void CopThink(float Dt);
 	UPROPERTY() TObjectPtr<ACtCity> City;
-	float Life = 60, Fear = 0, ShotTimer = 1, Pace = 1;
+	float Life = 60, Fear = 0, ShotTimer = 1, Pace = 1, Waiting = 0;
 	FVector FearFrom = FVector::ZeroVector;
 	int32 BlockI = 3, BlockJ = 3, Corner = 0, Way = 1;
 };

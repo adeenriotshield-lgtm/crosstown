@@ -7,7 +7,11 @@
 #include "CtNpc.h"
 #include "CtSky.h"
 #include "Engine/World.h"
+#include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/DateTime.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
 
 static const TCHAR* SaveName = TEXT("Crosstown");
 
@@ -19,23 +23,37 @@ ACtGameMode::ACtGameMode()
 	HUDClass = ACtHUD::StaticClass();
 }
 
+static int64 Today() { const FDateTime N = FDateTime::Now(); return (int64)N.GetYear() * 10000 + N.GetMonth() * 100 + N.GetDay(); }
+
 void ACtGameMode::EnsureWorld()
 {
 	if (City) return;
-	City = GetWorld()->SpawnActor<ACtCity>();
 	Sky = GetWorld()->SpawnActor<ACtSky>();
-	if (!City->Build()) Say(TEXT("The city files are missing. Close Unreal and run Setup.bat."), 60);
-	Rules.Begin(FMath::Rand32());
-	if (UCtSave* S = Cast<UCtSave>(UGameplayStatics::LoadGameFromSlot(SaveName, 0)))
-		if (Rules.Load(TCHAR_TO_UTF8(*S->Rules))) Sky->Hour = S->Hour;
+	Store = Cast<UCtSave>(UGameplayStatics::LoadGameFromSlot(SaveName, 0));
+	if (!Store) Store = Cast<UCtSave>(UGameplayStatics::CreateSaveGameObject(UCtSave::StaticClass()));
+	bLoaded = Rules.Load(TCHAR_TO_UTF8(*Store->Rules)); Sky->Hour = Store->Hour;
+	Falloff = NewObject<USoundAttenuation>(this);
+	Falloff->Attenuation.AttenuationShapeExtents = FVector(350, 0, 0); Falloff->Attenuation.FalloffDistance = 6500;
+	LoadPlace(Rules.At);
+}
+/** Clears one neighborhood away and builds another. */
+void ACtGameMode::LoadPlace(int32 Place)
+{
+	ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0));
+	if (C) C->LeaveCar(true);
+	for (ACtCar* X : Cars) if (IsValid(X)) X->Destroy();
+	for (ACtNpc* X : Walkers) if (IsValid(X)) X->Destroy();
+	for (ACtNpc* X : Keepers) if (IsValid(X)) X->Destroy();
+	Cars.Reset(); Walkers.Reset(); Keepers.Reset(); Wanted = 0;
+	if (City) City->Destroy();
+	City = GetWorld()->SpawnActor<ACtCity>();
+	if (!City->Build(Place)) Say(TEXT("The city files are missing. Close Unreal and run Setup.bat."), 60);
 	for (const FCtSpot& S : City->Spots) if (S.Name.Len() && S.Kind != TEXT("metro"))
 	{
-		const FVector Behind(0, 0, 95);
-		if (ACtNpc* N = GetWorld()->SpawnActorDeferred<ACtNpc>(ACtNpc::StaticClass(), FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), S.At + Behind), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
-		{
-			N->FinishSpawning(FTransform(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), S.At + Behind)); N->Setup(City, false, true);
-		}
+		const FTransform At(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), S.At + FVector(0, 0, 95));
+		if (ACtNpc* N = GetWorld()->SpawnActorDeferred<ACtNpc>(ACtNpc::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn)) { N->FinishSpawning(At); N->Setup(City, false, true); Keepers.Add(N); }
 	}
+	GoTo(TEXT("start"));
 }
 void ACtGameMode::StartPlay() { EnsureWorld(); Super::StartPlay(); }
 void ACtGameMode::RestartPlayer(AController* Player)
@@ -45,12 +63,79 @@ void ACtGameMode::RestartPlayer(AController* Player)
 	RestartPlayerAtTransform(Player, FTransform(FRotator(0, 160, 0), (S ? S->At : FVector::ZeroVector) + FVector(0, 0, 110)));
 	if (Player) Player->SetControlRotation(FRotator(-6, 160, 0));
 }
-void ACtGameMode::NewRun() { Rules.Begin(FMath::Rand32()); Wanted = 0; SaveGame(); Say(TEXT("Thirty days, $2,000 and a loan shark who can count.")); }
+
+/* ---------- runs ---------- */
+void ACtGameMode::StartRun(int32 Kind)
+{
+	const int64 Day = Today(); const std::vector<int> Known(Store->Known.GetData(), Store->Known.GetData() + Store->Known.Num());
+	Rules.Begin(Kind == 3 ? Ct::Hash({Day, 3}) : FMath::Rand32(), Kind == 2, Kind == 1 ? 60 : 30, Known); if (Kind == 3) Rules.Daily = Day;
+	Wanted = 0; bLoaded = true; bLayLow = false; SaveGame(); StartRide();
+}
+void ACtGameMode::Ride(int32 To)
+{
+	ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0));
+	bLayLow = To == Rules.At; Ct::Action A; A.T = "travel"; A.I = To;
+	if (!Rules.Act(A)) { Play(TEXT("bad")); return; }
+	if (Rules.Over.On) Finished();
+	SaveGame(); if (C) C->CloseAll();
+	StartRide();
+}
+void ACtGameMode::StartRide()
+{
+	Riding = 3; bMoved = false; NewsFor = 0; Play(TEXT("ride")); if (!bLayLow) Play(TEXT("train"));
+	if (ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0))) C->bFrozen = true;
+}
+void ACtGameMode::Arrived() { NewsFor = 16; }
+void ACtGameMode::Finished()
+{
+	FCtScore S; S.Net = Rules.Over.Net; S.Day = Rules.Day; S.bDead = Rules.Over.Dead; S.Daily = Rules.Daily; S.Rules = Rules.Daily ? TEXT("Daily") : Rules.Classic ? TEXT("Classic '84") : Rules.Days > 30 ? TEXT("Long haul") : TEXT("Modern");
+	int32 At = 0; LastPlace = 1; while (At < Store->Scores.Num() && Store->Scores[At].Net >= S.Net) { if (Store->Scores[At].Rules == S.Rules) LastPlace++; At++; }
+	Store->Scores.Insert(S, At); if (Store->Scores.Num() > 50) Store->Scores.SetNum(50);
+	Play(S.bDead ? TEXT("bad") : TEXT("end")); SaveGame();
+}
+void ACtGameMode::SaveKnown() { for (int K : Rules.Known) Store->Known.AddUnique(K); SaveGame(); }
+bool ACtGameMode::HasPlayed() { const bool bWas = Store->bHelped; Store->bHelped = true; return bWas; }
+bool ACtGameMode::PlayedToday() const { const int64 Day = Today(); for (const FCtScore& S : Store->Scores) if (S.Daily == Day) return true; return false; }
 void ACtGameMode::SaveGame()
 {
-	UCtSave* S = Cast<UCtSave>(UGameplayStatics::CreateSaveGameObject(UCtSave::StaticClass()));
-	S->Rules = UTF8_TO_TCHAR(Rules.Save().c_str()); S->Hour = Sky ? Sky->Hour : 16.8f;
-	UGameplayStatics::SaveGameToSlot(S, SaveName, 0);
+	if (!Store) return;
+	if (bLoaded) Store->Rules = UTF8_TO_TCHAR(Rules.Save().c_str());
+	Store->Hour = Sky ? Sky->Hour : 16.8f; UGameplayStatics::SaveGameToSlot(Store, SaveName, 0);
+}
+TArray<FCtLine> ACtGameMode::Headlines() const
+{
+	TArray<FCtLine> L; const auto Add = [&L](const FString& T, int32 Tone) { FCtLine X; X.Text = T; X.Tone = Tone; L.Add(X); };
+	for (const Ct::News& N : Rules.Items) Add(UTF8_TO_TCHAR(N.Text.c_str()), N.Dir > 0 ? -1 : 1);
+	for (const Ct::Tip& T : Rules.Tips) if (T.Day == Rules.Day && T.At != Rules.At) Add(FString(TEXT("Your tip is for today: ")) + UTF8_TO_TCHAR(Rules.TipText(T).c_str()), T.Dir > 0 ? -1 : 1);
+	if (Rules.Classic) return L;
+	for (const Ct::News& N : Rules.StockNews()) if (N.Good < 0 ? !Rules.Port.Empty() : Rules.Port.Has(N.Good)) Add(FString(TEXT("Stocks: ")) + UTF8_TO_TCHAR(N.Text.c_str()), N.Dir);
+	for (int32 C = 0; C < 3; C++) if (const int32 D = Rules.RaidedFor(C, Rules.Day)) Add(FString(UTF8_TO_TCHAR(Ct::Crews[C].Name)) + (D > 1 ? FString::Printf(TEXT(" raided. Their goods cost more for %d days."), D) : FString(TEXT(" raided. Their goods cost more, last day."))), -1);
+	if (Rules.Batch.On && Rules.Day >= Rules.Batch.Ready) Add(TEXT("Your batch is ready in Long Beach."), 1);
+	return L;
+}
+
+/* ---------- sound ---------- */
+USoundBase* ACtGameMode::Sound(const FString& Name)
+{
+	if (const TObjectPtr<USoundBase>* S = Sounds.Find(Name)) return *S;
+	USoundBase* S = LoadObject<USoundBase>(nullptr, *(TEXT("/Game/City/Sounds/S_") + Name)); Sounds.Add(Name, S); return S;
+}
+void ACtGameMode::Play(const TCHAR* Name, const FVector* At, float Volume, float Pitch)
+{
+	USoundBase* S = SoundOn() ? Sound(Name) : nullptr; if (!S) return;
+	if (At) UGameplayStatics::PlaySoundAtLocation(this, S, *At, FRotator::ZeroRotator, Volume, Pitch, 0, Falloff); else UGameplayStatics::PlaySound2D(this, S, Volume, Pitch);
+}
+void ACtGameMode::ToggleSound() { Store->bSound = !Store->bSound; SaveGame(); Play(TEXT("tap")); }
+void ACtGameMode::Ambience(float Dt)
+{
+	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0); if (!P || !City) return;
+	const auto Loop = [this](TObjectPtr<UAudioComponent>& C, const TCHAR* Name) { if (!C) if (USoundBase* S = Sound(Name)) C = UGameplayStatics::SpawnSound2D(this, S, 0.01f, 1, 0, nullptr, false, false); };
+	Loop(Streets, TEXT("city")); Loop(Waves, TEXT("waves")); Loop(Crickets, TEXT("night"));
+	const float On = SoundOn() ? 1.f : 0.f, Night = Sky->Night(); const FVector At = P->GetActorLocation();
+	const float Shore = City->HasBeach() ? FMath::GetMappedRangeValueClamped(FVector2D(-32000, -14000), FVector2D(1, 0), At.X) : City->Place == 7 ? FMath::GetMappedRangeValueClamped(FVector2D(12000, 27500), FVector2D(0, 0.7f), At.Y) : 0;
+	if (Streets) Streets->SetVolumeMultiplier(FMath::Max(0.001f, On * (City->Place == 2 ? 0.12f : 0.4f) * (1 - Shore * 0.6f) * (1 - Night * 0.35f)));
+	if (Waves) Waves->SetVolumeMultiplier(FMath::Max(0.001f, On * Shore * 0.7f));
+	if (Crickets) Crickets->SetVolumeMultiplier(FMath::Max(0.001f, On * Night * (City->Place == 2 ? 0.4f : 0.1f)));
 }
 void ACtGameMode::Say(const FString& Text, float Seconds) { Message = Text; MessageFor = Seconds; }
 
@@ -69,21 +154,22 @@ void ACtGameMode::HurtPlayer(float Damage)
 {
 	if (bEnding) return;
 	Rules.Health = FMath::Max(0, Rules.Health - FMath::RoundToInt32(Damage));
+	Play(TEXT("hurt"), nullptr, 0.6f);
 	if (Rules.Health <= 0) EndScene(false);
 }
 void ACtGameMode::EndScene(bool bBusted)
 {
 	if (bEnding) return;
-	bEnding = true; Banner = bBusted ? TEXT("BUSTED") : TEXT("WASTED"); BannerFor = 4; Arrest = 0;
-	if (ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0))) { C->CloseMenu(); C->bFrozen = true; }
+	bEnding = true; Play(TEXT("bad")); Banner = bBusted ? TEXT("BUSTED") : TEXT("WASTED"); BannerFor = 4; Arrest = 0;
+	if (ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0))) { C->CloseAll(); C->bFrozen = true; }
 }
 void ACtGameMode::GoTo(const TCHAR* Spot)
 {
 	ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0));
-	const FCtSpot* S = City->Spot(Spot);
+	const FCtSpot* S = City->Spot(Spot); if (!S) S = City->Spot(TEXT("start"));
 	if (!C || !S) return;
 	C->LeaveCar(true);
-	if (APawn* P = C->GetPawn()) P->SetActorLocation(S->At + FVector(150, 0, 110), false, nullptr, ETeleportType::TeleportPhysics);
+	if (APawn* P = C->GetPawn()) P->SetActorLocation(S->At + FVector(FString(Spot) == TEXT("start") ? 0 : 150, 0, 110), false, nullptr, ETeleportType::TeleportPhysics);
 	C->bFrozen = false;
 }
 
@@ -107,6 +193,15 @@ static bool OutOfSight(const UWorld* World, const FVector& At, float Near, float
 void ACtGameMode::Tick(float Dt)
 {
 	Super::Tick(Dt);
+	if (Riding > 0)
+	{
+		if (!bMoved && Riding < 2.7f) { bMoved = true; if (City->Place != Rules.At) LoadPlace(Rules.At); else GoTo(TEXT("start")); }
+		Riding -= FMath::Min(Dt, 0.05f); // the frame that builds the city is a long one
+		ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0));
+		if (C) C->bFrozen = Riding > 0;
+		if (Riding <= 0 && C) { Arrived(); C->Flow(); }
+	}
+	Ambience(Dt); NewsFor -= Dt;
 	MessageFor -= Dt; LastSeen += Dt; Arrest = FMath::Max(0.f, Arrest - Dt);
 	if (BannerFor > 0 && (BannerFor -= Dt) <= 0)
 	{

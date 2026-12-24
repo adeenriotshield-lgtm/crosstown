@@ -26,12 +26,12 @@ STROKES = {'H': [((0, 0), (0, 7)), ((5, 0), (5, 7)), ((0, 3.5), (5, 3.5))], 'O':
 m = Mesh(); s = 13.7 / 7
 for k, c in enumerate('HOLLYWOOD'):
     x0, dz = (k - 4.5) * 12.6, 1.6 * math.sin(k * 1.9)
-    for a, b in STROKES[c]:
+    for n, (a, b) in enumerate(STROKES[c]):   # each stroke a hair thicker, so no two faces share a plane
         a, b = V(a, float) * s, V(b, float) * s; d = (b - a) / np.linalg.norm(b - a); w = V([-d[1], d[0]]) * 1.15; a = a - d * 1.15; b = b + d * 1.15; p = [a - w, b - w, b + w, a + w]
-        F = [(x0 + u[0], -.35, 4 + dz + u[1]) for u in p]; B = [(x0 + u[0], .35, 4 + dz + u[1]) for u in p]
+        F = [(x0 + u[0], -.35 - n * .02, 4 + dz + u[1]) for u in p]; B = [(x0 + u[0], .35 + n * .02, 4 + dz + u[1]) for u in p]
         m.poly('SignWhite', F); m.poly('SignWhite', B[::-1])
         for i in range(4): j = (i + 1) % 4; m.quad('SignWhite', F[j], F[i], B[i], B[j])
-    for x in (0, 9.8): m.box('DarkMetal', x0 + x - .2, x0 + x + .2, .35, .7, -9, 4 + dz + 12)
+    for x in (0, 9.8): m.box('DarkMetal', x0 + x - .2, x0 + x + .2, .35, .7, -34, 4 + dz + 12)
 put('SM_HillSign', m, 0)
 def dome(m, mat, x, y, z, r, seg=40, flat=1.): t = np.linspace(0, math.pi / 2, 12); return m.tube(mat, [(x, y, z + r * flat * math.sin(a)) for a in t], [max(.002, r * math.cos(a)) for a in t], seg, False)
 # the observatory: white wings, a big copper dome and two small ones

@@ -39,11 +39,11 @@ UInstancedStaticMeshComponent* ACtCity::Add(const FString& Mesh, const FString& 
 	return C;
 }
 
-bool ACtCity::Build()
+bool ACtCity::Build(int32 InPlace)
 {
-	const FString Folder = FPaths::ProjectContentDir() / TEXT("Data/");
+	Place = InPlace; const FString Folder = FPaths::ProjectContentDir() / FString::Printf(TEXT("Data/place%d"), Place);
 	TArray<uint8> Data; FString Text;
-	if (!FFileHelper::LoadFileToArray(Data, *(Folder + TEXT("downtown.bin"))) || !FFileHelper::LoadFileToString(Text, *(Folder + TEXT("downtown.json")))) return false;
+	if (!FFileHelper::LoadFileToArray(Data, *(Folder + TEXT(".bin"))) || !FFileHelper::LoadFileToString(Text, *(Folder + TEXT(".json")))) return false;
 	TSharedPtr<FJsonObject> Json;
 	if (!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Json) || !Json.IsValid()) return false;
 	Grid.NX = (int)Json->GetNumberField(TEXT("nx")); Grid.NY = (int)Json->GetNumberField(TEXT("ny"));
@@ -53,7 +53,7 @@ bool ACtCity::Build()
 	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("spots")))
 	{
 		const TSharedPtr<FJsonObject> O = V->AsObject(); FCtSpot S;
-		S.Kind = O->GetStringField(TEXT("kind")); S.Name = O->GetStringField(TEXT("name")); S.At = FVector(O->GetNumberField(TEXT("x")), O->GetNumberField(TEXT("y")), Curb);
+		S.Kind = O->GetStringField(TEXT("kind")); S.Name = O->GetStringField(TEXT("name")); S.At = FVector(O->GetNumberField(TEXT("x")), O->GetNumberField(TEXT("y")), O->HasField(TEXT("z")) ? O->GetNumberField(TEXT("z")) : Curb);
 		Spots.Add(S);
 	}
 	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("lamps"))) { const TArray<TSharedPtr<FJsonValue>>& A = V->AsArray(); LampAt.Add(FVector(A[0]->AsNumber(), A[1]->AsNumber(), A[2]->AsNumber())); }
@@ -82,15 +82,15 @@ bool ACtCity::Build()
 			if (Name == TEXT("SM_Signal")) for (const TCHAR* Slot : {TEXT("SignalGreen"), TEXT("SignalAmber"), TEXT("SignalRed")}) Lights.Add(C->CreateDynamicMaterialInstance(C->GetMaterialIndex(Slot)));
 		}
 	}
-	// solid edges, just past the concrete barriers
-	for (int32 S = 0; S < 4; S++)
+	// invisible edges: past the barriers, along the shoreline and round the pier
+	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("walls")))
 	{
+		const TArray<TSharedPtr<FJsonValue>>& A = V->AsArray(); const double X0 = A[0]->AsNumber(), Y0 = A[1]->AsNumber(), X1 = A[2]->AsNumber(), Y1 = A[3]->AsNumber();
 		UBoxComponent* Wall = NewObject<UBoxComponent>(this);
-		const bool bX = S < 2; const float Sign = S % 2 ? 1 : -1;
-		Wall->SetBoxExtent(bX ? FVector(100, LimitY + 400, 3000) : FVector(LimitX + 400, 100, 3000));
-		Wall->SetCollisionProfileName(TEXT("BlockAll"));
+		Wall->SetBoxExtent(FVector((X1 - X0) / 2, (Y1 - Y0) / 2, 3000));
+		Wall->SetCollisionProfileName(TEXT("BlockAll")); Wall->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore); Wall->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 		Wall->SetupAttachment(RootComponent);
-		Wall->SetRelativeLocation(bX ? FVector(Sign * (LimitX + 300), 0, 0) : FVector(0, Sign * (LimitY + 300), 0));
+		Wall->SetRelativeLocation(FVector((X0 + X1) / 2, (Y0 + Y1) / 2, 0));
 		Wall->RegisterComponent();
 	}
 	if (UStaticMesh* Ring = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_Marker"))) for (const FCtSpot& S : Spots) if (S.Name.Len())
@@ -98,6 +98,7 @@ bool ACtCity::Build()
 		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
 		M->SetStaticMesh(Ring); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false);
 		M->SetupAttachment(RootComponent); M->SetWorldLocation(S.At); M->RegisterComponent(); Markers.Add(M);
+		if (UMaterialInstanceDynamic* D = M->CreateDynamicMaterialInstance(0)) D->SetVectorParameterValue(TEXT("Paint"), S.Kind == TEXT("dealer") ? FLinearColor(0.1f, 0.9f, 0.25f) : S.Kind == TEXT("metro") ? FLinearColor(1, 0.06f, 0.05f) : FLinearColor(1, 0.45f, 0.06f));
 	}
 	// a pool of real lights that follows the player; the lamps further away only glow
 	for (int32 I = 0; I < 36; I++)

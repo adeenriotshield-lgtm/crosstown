@@ -1,4 +1,4 @@
-"""Brings the art into Unreal: textures, materials, meshes, people and an empty level. Setup.bat runs it. Safe to run again."""
+"""Brings the art into Unreal: textures, materials, meshes, sounds, people and an empty level. Setup.bat runs it. Safe to run again."""
 import json
 import os
 import traceback
@@ -103,7 +103,10 @@ def material(name, d):
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
     if d.get('tex'):
         if d.get('size'):   # stretched pieces take their pattern from the ground position
-            at = g.code('return Pos.xy / %g;' % (d['tile'] * 100), 2, Pos=g.node(unreal.MaterialExpressionWorldPosition))
+            if d['size'] == 2:   # walls use the two directions that lie in the surface
+                at = g.code('float3 n = abs(Up); float2 p = n.z > 0.7 ? Pos.xy : (n.x > n.y ? Pos.yz : Pos.xz); return p / %g;' % (d['tile'] * 100), 2, Pos=g.node(unreal.MaterialExpressionWorldPosition), Up=g.node(unreal.MaterialExpressionVertexNormalWS))
+            else:
+                at = g.code('return Pos.xy / %g;' % (d['tile'] * 100), 2, Pos=g.node(unreal.MaterialExpressionWorldPosition))
         else:
             at = g.code('return UV / %g;' % d['tile'], 2, UV=uv)
         t = 'T_' + d['tex']
@@ -136,11 +139,14 @@ def material(name, d):
         g.out(g.code('return %s * Inst.rgb;' % tint, 3, Inst=inst), P.MP_BASE_COLOR)
         g.out(g.node(unreal.MaterialExpressionConstant, r=d['rough']), P.MP_ROUGHNESS)
         g.out(g.node(unreal.MaterialExpressionConstant, r=d['metal']), P.MP_METALLIC)
+        if d.get('wave'):    # the sea: seven sets of ripples running in different directions, calmer far away
+            g.out(g.code('float2 p = Pos.xy * 0.01; float2 s = 0; float f = 0.35; float h = 0.085; float a = 0.4; for (int i = 0; i < 7; i++) { float2 w = float2(cos(a), sin(a)); s += w * cos(dot(p, w) * f + T * sqrt(f * 9.8)) * h; f *= 1.73; h *= 0.86; a += 2.1; } return normalize(float3(-s * saturate(9000 / max(Far, 1)), 1));', 3, Pos=g.node(unreal.MaterialExpressionWorldPosition), T=g.node(unreal.MaterialExpressionTime), Far=g.node(unreal.MaterialExpressionPixelDepth)), P.MP_NORMAL)
         if d.get('coat'):
             m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_CLEAR_COAT)
         if 'glow' in d:
             glow = g.node(unreal.MaterialExpressionScalarParameter, parameter_name='Glow', default_value=d['glow'])
-            g.out(g.code('return %s * Glow * %s;' % (tint, 'Night * 0.3' if d.get('night') else 'lerp(1, 0.25, Night)'), 3, Glow=glow, Night=g.night()), P.MP_EMISSIVE_COLOR)
+            paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
+            g.out(g.code('return %s * Paint.rgb * Glow * %s;' % (tint, 'Night * 0.3' if d.get('night') else 'lerp(1, 0.25, Night)'), 3, Glow=glow, Paint=paint, Night=g.night()), P.MP_EMISSIVE_COLOR)
     g.done()
 
 
@@ -162,6 +168,25 @@ def meshes():
         name = os.path.splitext(f)[0]
         if not unreal.CtImport.import_mesh(os.path.join(folder, f), '/Game/City/Meshes', name, '/Game/City/Materials', name not in solid):
             raise RuntimeError('mesh did not import: ' + name)
+
+
+def sounds():
+    folder = os.path.join(ART, 'Sounds')
+    tasks = []
+    for f in sorted(os.listdir(folder)):
+        t = unreal.AssetImportTask()
+        for k, v in dict(filename=os.path.join(folder, f), destination_path='/Game/City/Sounds', automated=True, replace_existing=True, save=False, factory=unreal.SoundFactory()).items():
+            t.set_editor_property(k, v)
+        tasks.append(t)
+    TOOLS.import_asset_tasks(tasks)
+    for f in sorted(os.listdir(folder)):
+        name = os.path.splitext(f)[0]
+        wav = LIB.load_asset('/Game/City/Sounds/' + name)
+        if not wav:
+            raise RuntimeError('sound did not import: ' + name)
+        if name[2:] in ('engine', 'skid', 'siren', 'city', 'waves', 'night'):
+            wav.set_editor_property('looping', True)
+            wav.set_editor_property('virtualization_mode', unreal.VirtualizationMode.PLAY_WHEN_SILENT)
 
 
 def people():
@@ -186,7 +211,7 @@ def level():
 
 
 try:
-    steps = (('textures', textures), ('settings', collection), ('materials', lambda: [material(k, v) for k, v in json.load(open(os.path.join(ART, 'materials.json'))).items()]), ('meshes', meshes), ('people', people), ('level', level))
+    steps = (('textures', textures), ('settings', collection), ('materials', lambda: [material(k, v) for k, v in json.load(open(os.path.join(ART, 'materials.json'))).items()]), ('meshes', meshes), ('sounds', sounds), ('people', people), ('level', level))
     for title, step in steps:
         unreal.log('Crosstown setup: ' + title)
         step()

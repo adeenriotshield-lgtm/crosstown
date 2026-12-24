@@ -1,5 +1,5 @@
 """Places everything in all eight neighborhoods. Metres, seen from above, X east and Y north. Blender previews it and Unreal builds it."""
-import json, math, struct
+import json, math, os, struct
 import numpy as np
 from kit import KIT, STYLE, BX, BY, RW, CURB
 from places import HILL
@@ -161,12 +161,19 @@ def ground(x0, y0, x1, y1, z=-.06): put('SM_Dirt', (x0 + x1) / 2, (y0 + y1) / 2,
 def hills(sides, big=1.):
     for s in sides:
         for k in range(7):
-            t = (k - 3) * 210 + rng.uniform(-30, 30); d = rng.uniform(500, 560); r = rng.uniform(150, 175); h = rng.uniform(45, 95) * big; x, y = {'N': (t, d), 'S': (t, -d), 'W': (-d, t), 'E': (d, t)}[s]; put('SM_Hill', x, y, -2, rng.uniform(0, 6.28), (r, r, h))
+            t = (k - 3) * 210 + rng.uniform(-30, 30); d = rng.uniform(500, 560); r = rng.uniform(150, 175); h = rng.uniform(45, 95) * big; x, y = {'N': (t, d), 'S': (t, -d), 'W': (-d, t), 'E': (d, t)}[s]; hill(x, y, r, r, h, 60)
+_f = None
 def height(x, y, hx, hy, sx, sy, sz):   # of a hill placed without turning
+    global _f
     from scipy.interpolate import LinearNDInterpolator
-    p = HILL[:, :-1].reshape(-1, 3); return LinearNDInterpolator(p[:, :2], p[:, 2])((x - hx) / sx, (y - hy) / sy) * sz
+    if _f is None: p = HILL[:, :-1].reshape(-1, 3); _f = LinearNDInterpolator(p[:, :2], p[:, 2], 0)
+    return _f((np.asarray(x) - hx) / sx, (np.asarray(y) - hy) / sy) * sz
+def hill(x, y, sx, sy, sz, n, clear=None):   # with scrub and trees on the side that can be seen
+    put('SM_Hill', x, y, -2, 0, (sx, sy, sz)); a = rng.uniform(0, 6.28, n * 3); r = rng.uniform(.25, .97, n * 3) ** .5; X, Y = x + sx * r * np.cos(a), y + sy * r * np.sin(a); Z = height(X, Y, x, y, sx, sy, sz) - 2.3; k = 0
+    for px, py, pz in zip(X, Y, Z):
+        if k < n and pz > -1.5 and px * px + py * py < x * x + y * y + 900 and max(abs(px) / (LX + 45), abs(py) / (LY + 45)) > 1 and not (clear and clear(px, py)): k += 1; put('SM_Tree', px, py, pz, rng.uniform(0, 6.28), (rng.uniform(1, 2.1),) * 2 + (rng.uniform(.6, 1.4),), (.8, .9, .7))
 def famous():   # the big hill to the north with the big white letters
-    H = (0, 520, 380, 190, 105); put('SM_Hill', H[0], H[1], -2, 0, H[2:]); y = 430; z = height(np.linspace(-56, 56, 15), y, *H).min() - 2; put('SM_HillSign', 0, y, z - 1.5)
+    H = (-51, 540, 430, 215, 155); hill(*H, 420, lambda x, y: abs(x + 51) < 66 and 392 < y < 446); y = 438; put('SM_HillSign', -51, y, height(np.linspace(-107, 5, 25), y, *H).max() - 3)
 def boyle():
     for i in range(NX):
         for j in range(NY):
@@ -197,7 +204,7 @@ def hollywood():
                 for k in range(8): put('SM_PalmTall', X - 35 + k * 10, Y - 24, CURB, k * 1.3, (rng.uniform(.95, 1.2),) * 3)
             else:
                 lots(X, Y, ['Deco', 'Stucco', 'Deco', 'Brick', 'Slab'], 6.5 - 1.4 * abs(j - 3), 1.8, .05)
-    streets(); ground(-1500, 279, 1500, 1500); hills('N'); famous()
+    streets(); ground(-1500, 279, 1500, 1500); famous()
     spot('pub', 4, 3, 'S', -18, 'The pub', 'pub'); spot('bags', 2, 2, 'N', 12, 'Luggage', 'bags'); spot('dealer', 3, 2, 'N', -26, 'Dealer'); spot('dealer', 5, 3, 'S', -10, 'Dealer'); spot('dealer', 1, 5, 'S', 20, 'Dealer'); spot('crew', 4, 4, 'S', 22, 'Crew')
 def griffith():
     for i in range(NX):
@@ -214,7 +221,7 @@ def griffith():
             else:
                 put('SM_Path', X, Y, CURB + .03, 0, (75, 3, 1)); put('SM_Path', X, Y, CURB + .034, 0, (3, 55, 1)); grove(X, Y, 20, .12, lambda x, y: abs(x) < 3 or abs(y) < 3)
                 for k in range(3): put('SM_Bench', X - 20 + 18 * k, Y + 2.4, CURB, 0)
-    streets(); ground(-1500, -1500, 1500, 1500); hills('NSEW'); famous()
+    streets(); ground(-1500, -1500, 1500, 1500); hills('SEW'); famous()
     SPOTS.append(('track', cx(3) - 24, cy(2) + BY / 2 - 3, 'Hiking trail')); put('SM_Sign_track', cx(3) - 24, cy(2) + BY / 2 - 4.2, CURB); spot('kitchen', 4, 2, 'N', -22, 'Soup kitchen', 'kitchen'); spot('shop', 2, 2, 'N', 18, 'Garden center', 'garden')
     for k in range(9): put('SM_Planter', cx(2) + 21 + k * 1.6, cy(2) + BY / 2 - 3.6, CURB)
     spot('dealer', 3, 4, 'S', 12, 'Dealer'); spot('dealer', 5, 3, 'S', -12, 'Dealer'); spot('dealer', 1, 1, 'N', 10, 'Dealer'); spot('crew', 4, 2, 'N', 20, 'Crew')
@@ -240,7 +247,7 @@ def pier():
     for x in np.arange(x0 + 2, x1, 9): [put('SM_Pile', x, y, z - .3) for y in (y0 + 1, my, y1 - 1)]
     rail(x0, y0, x1, y0, z); rail(x0, y1, x1, y1, z); rail(x0, y0, x0, y1, z); rail(x1, y0, x1, my - 6, z); rail(x1, my + 6, x1, y1, z)
     WALLS.extend([(x0 - 1, y0 - 1, x1, y0), (x0 - 1, y1, x1, y1 + 1), (x0 - 1, y0, x0, y1)])
-    put('SM_Ferris', -384, 6, z); put('SM_Stand', -322, y1 - 4.5, z); SPOTS.append(('burgers', -322, y1 - 9.6, 'Burger stand')); put('SM_Sign_burgers', -327.5, y1 - 6, z)
+    put('SM_Ferris', -384, 6, z); put('SM_Stand', -322, y1 - 4.5, z); SPOTS.append(('burgers', -322, y1 - 9.6, 'Burger stand', z)); put('SM_Sign_burgers', -327.5, y1 - 6, z)
     for k, x in enumerate((-338, -348, -358)): h = 4 + k % 2; put('SM_BoxStucco', x, y1 - 4, z, 0, (8.4, 6, h), [(1, .55, .45), (.5, .85, .95), (1, .85, .45)][k]); put('SM_BoxStucco', x, y1 - 4, z + h, 0, (8.9, 6.6, .3), (1, 1, 1)); [put('SM_Awning', x - 4.2 + u * 2.8, y1 - 7.02, z + 2.6, 0, (.93, 1, 1), [(.75, .1, .08), (.1, .3, .6), (.85, .6, .1)][k]) for u in range(3)]
     for x in np.arange(x0 + 8, x1 - 3, 15):
         put('SM_StreetLamp', x, y0 + 1, z, math.pi); LAMPS.append((x, y0 + 3.5, z + 8)); put('SM_Bench', x + 6, y0 + 1.4, z, math.pi)
@@ -312,8 +319,8 @@ def write(folder):
     for p in range(8): build(p); save(folder)
     build(3)
 def save(folder):
-    f = open(f'{folder}/place{PLACE}.bin', 'wb'); f.write(struct.pack('<4si', b'CTL1', len(INST)))
+    os.makedirs(folder, exist_ok=True); f = open(f'{folder}/place{PLACE}.bin', 'wb'); f.write(struct.pack('<4si', b'CTL1', len(INST)))
     for n, L in sorted(INST.items()):
         a = np.array(L, '<f4'); a[:, :3] *= [100, -100, 100]; a[:, 3] = np.degrees(-a[:, 3]); b = n.encode(); f.write(struct.pack('<i', len(b)) + b + struct.pack('<ii', len(a), KIT[n][1]) + a.tobytes())
     f.close(); U = lambda x, y: [round(x * 100), round(-y * 100)]
-    json.dump({'name': NAMES[PLACE], 'walls': [[round(v * 100) for v in (a, -d, c, -b)] for a, b, c, d in WALLS], 'nx': NX, 'ny': NY, 'blockX': BX * 100, 'blockY': BY * 100, 'road': RW * 100, 'curb': CURB * 100, 'limitX': LX * 100, 'limitY': LY * 100, 'spots': [{'kind': k, 'x': U(x, y)[0], 'y': U(x, y)[1], 'name': n} for k, x, y, n in SPOTS], 'lamps': [[*U(x, y), round(z * 100)] for x, y, z in LAMPS]}, open(f'{folder}/place{PLACE}.json', 'w'))
+    json.dump({'name': NAMES[PLACE], 'walls': [[round(v * 100) for v in (a, -d, c, -b)] for a, b, c, d in WALLS], 'nx': NX, 'ny': NY, 'blockX': BX * 100, 'blockY': BY * 100, 'road': RW * 100, 'curb': CURB * 100, 'limitX': LX * 100, 'limitY': LY * 100, 'spots': [{'kind': k, 'x': U(x, y)[0], 'y': U(x, y)[1], 'name': n, **({'z': round(z[0] * 100)} if z else {})} for k, x, y, n, *z in SPOTS], 'lamps': [[*U(x, y), round(z * 100)] for x, y, z in LAMPS]}, open(f'{folder}/place{PLACE}.json', 'w'))

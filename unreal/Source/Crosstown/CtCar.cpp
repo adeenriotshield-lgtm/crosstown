@@ -3,6 +3,7 @@
 #include "CtNpc.h"
 #include "CtGameMode.h"
 #include "Camera/CameraComponent.h"
+#include "Components/AudioComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -72,8 +73,32 @@ void ACtCar::Tick(float Dt)
 	if (Driver == ECtDriver::Traffic || Driver == ECtDriver::Police) Drive(Dt);
 	if (Driver == ECtDriver::Empty) { Throttle = 0; Steer = 0; bHandbrake = true; }
 	Physics(FMath::Min(Dt, 0.05f));
+	Noise(Dt);
 	HurtTimer -= Dt;
 	if (FMath::Abs(Speed()) > 350 && HurtTimer <= 0) HitPeople();
+}
+
+UAudioComponent* ACtCar::Loop(const TCHAR* Name)
+{
+	ACtGameMode* M = GetWorld()->GetAuthGameMode<ACtGameMode>(); USoundBase* S = M ? M->Sound(Name) : nullptr;
+	return S ? UGameplayStatics::SpawnSoundAttached(S, Body, NAME_None, FVector::ZeroVector, FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, true, 0.01f, 1, 0, M->Near(), nullptr, false) : nullptr;
+}
+void ACtCar::Noise(float Dt)
+{
+	const ACtGameMode* M = GetWorld()->GetAuthGameMode<ACtGameMode>(); if (!M) return;
+	const float On = M->SoundOn() ? 1.f : 0.f, V = FMath::Abs(Speed()); const bool bMine = Driver == ECtDriver::Player;
+	if (Driver != ECtDriver::Empty && !Motor) Motor = Loop(TEXT("engine"));
+	if (Motor)
+	{
+		const float Gear = FMath::Fmod(V, 1100.f) / 1100, Rev = 0.7f + FMath::Min(V / 4000, 0.5f) + Gear * 0.55f * FMath::Min(1.f, V / 400) + FMath::Abs(Throttle) * 0.15f;
+		Motor->SetPitchMultiplier(Rev); Motor->SetVolumeMultiplier(FMath::Max(0.001f, On * (Driver == ECtDriver::Empty ? 0 : bMine ? 0.5f + 0.25f * FMath::Abs(Throttle) : 0.3f)));
+	}
+	if (bMine && !Skid) Skid = Loop(TEXT("skid"));
+	if (Skid) Skid->SetVolumeMultiplier(FMath::Max(0.001f, On * FMath::GetMappedRangeValueClamped(FVector2D(260, 900), FVector2D(0, 0.7f), SlipNow)));
+	if (Driver == ECtDriver::Police && !Siren) Siren = Loop(TEXT("siren"));
+	if (Siren) Siren->SetVolumeMultiplier(FMath::Max(0.001f, On * (Driver == ECtDriver::Police ? 0.55f : 0)));
+	const FVector Now = Body->GetPhysicsLinearVelocity(); const float Hit = (float)(Now - LastV).Size(); LastV = Now;
+	if (Hit > 420 && Dt < 0.1f) { const FVector At = GetActorLocation(); const_cast<ACtGameMode*>(M)->Play(TEXT("crash"), &At, FMath::Min(1.f, Hit / 1500)); if (bMine) Hurt(Hit * 0.012f); }
 }
 
 void ACtCar::Physics(float Dt)
@@ -85,7 +110,7 @@ void ACtCar::Physics(float Dt)
 	SteerNow = FMath::FInterpTo(SteerNow, Steer * Lock, Dt, 7);
 	Spin = FMath::Fmod(Spin + V * Dt / WheelRadius * 180 / PI, 360.f);
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(CtWheel), false, this);
-	const float Quarter = 1500 / 4.f;
+	const float Quarter = 1500 / 4.f; SlipNow = 0;
 	for (int32 I = 0; I < 4; I++)
 	{
 		const bool bFront = I < 2; const float Side = I % 2 ? 1 : -1;
@@ -104,7 +129,7 @@ void ACtCar::Physics(float Dt)
 			FVector Fwd = FVector::VectorPlaneProject(T.TransformVectorNoScale(Yaw.Vector()), H.ImpactNormal).GetSafeNormal();
 			const FVector Right = FVector::CrossProduct(H.ImpactNormal, Fwd);
 			const float Slip = FVector::DotProduct(Vel, Right), Along = FVector::DotProduct(Vel, Fwd);
-			const bool bLocked = bHandbrake && !bFront;
+			const bool bLocked = bHandbrake && !bFront; SlipNow = FMath::Max(SlipNow, FMath::Abs(Slip) + (bLocked ? FMath::Abs(Along) * 0.5f : 0));
 			const float Grip = Load * (bLocked ? 0.55f : 1.25f);
 			float Side2 = FMath::Clamp(-Slip * Quarter / Dt * 0.35f, -Grip, Grip), Drive2 = -Along * 6.f; // rolling drag
 			const bool bBraking = Throttle * V < 0 && FMath::Abs(V) > 60;

@@ -2,13 +2,32 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Core/CtRules.h"
 #include "CtController.generated.h"
 
 class ACtCar;
 class ACtCharacter;
 class ACtGameMode;
 
-struct FCtRow { FString Label, Value; TFunction<void()> Go; TFunction<void(int32)> Change; bool bOn = true; };
+/** One line of a menu. */
+struct FCtRow
+{
+	FString Label, Value, Note;       // Note shows under the menu while the row is picked
+	TFunction<void()> Go;
+	TFunction<void(int32)> Change;    // A and D
+	bool bOn = true, bText = false, bAmount = false; // bText rows are only for reading
+	float Bar = -1;                   // 0 to 1 draws a meter
+	int32 Tone = 0;                   // 1 good, -1 bad
+	TArray<float> Spark;
+};
+struct FCtPage
+{
+	FString Title, Body, Note;
+	TArray<FCtRow> Rows;
+	TArray<float> Chart; float ChartLine = 0; FString ChartFrom, ChartTo;
+	FLinearColor Color = FLinearColor(0.67f, 0.02f, 0.02f), Face = FLinearColor(0, 0, 0, 0);
+	bool bForced = false, bFull = false; // bForced: no way back without choosing. bFull: covers the whole screen
+};
 
 UCLASS()
 class CROSSTOWN_API ACtController : public APlayerController
@@ -21,9 +40,14 @@ public:
 	void LeaveCar(bool bForce);
 	bool InCar() const;
 
-	bool bFrozen = false, bMenu = false;
-	FString Title, Note, Prompt;
-	TArray<FCtRow> Rows;
+	bool bFrozen = false, bMenu = false, bTitle = false;
+	bool HasBack() const { return !Page.bForced; }
+	/** Shows whatever the game wants answered next; otherwise the open menu, or the street. */
+	void Flow();
+	void OpenTitle();
+	void CloseAll();
+	FCtPage Page;
+	FString Prompt;
 	int32 Pick = 0;
 private:
 	ACtGameMode* Mode() const;
@@ -34,18 +58,60 @@ private:
 	void MenuKeys(float Dt);
 	void EnterCar();
 	void Use();
-	void Open(const FString& InTitle, TArray<FCtRow>&& InRows, TFunction<void()> InBack = nullptr);
-	void MenuTrade();
-	void MenuGood(int32 G, bool bSell);
-	void MenuMetro();
-	void MenuPlatform();
-	void MenuMoney(int32 Kind); // 0 deposit, 1 withdraw, 2 repay, 3 borrow
-	void MenuDoctor();
-	void MenuGuns();
-	void MenuPause();
-	void Ride(int32 To);
-	TFunction<void()> Back;
-	int64 Amount = 1;
+	void Talk(class ACtNpc* To);
+	// menus: CtMenus.cpp. A page is a function that fills in Page; the open ones are stacked
+	struct FLayer { TFunction<void()> Draw; int32 Pick = 0; };
+	TArray<FLayer> Open;
+	void Show(TFunction<void()> Draw);
+	void Back();
+	void Redraw();
+	void Begin(const FString& Title, const FString& Body = FString());
+	FCtRow& Row(const FString& Label, const FString& Value, TFunction<void()> Go, bool bOn = true, const FString& Note = FString());
+	FCtRow& Info(const FString& Label, const FString& Value = FString());
+	FCtRow& AmountRow(const FString& Label, int64 Most, bool bMoney, TFunction<void(int64)> Go);
+	bool Do(const Ct::Action& A, const TCHAR* Sound = TEXT("tap"));
+	void Energy();
+	void SkillInfo(int32 K);
+	void KarmaInfo();
+	void TrainRow(const TCHAR* At, int32 K, const TCHAR* What);
+	void PageEvent();
+	void PageFight();
+	void PageEnd();
+	void PageTitle();
+	void PageScores();
+	void PageHow();
+	void PageTrade();
+	void PageGood(int32 G, bool bSell);
+	void PageMetro();
+	void PageBank(bool bIn);
+	void PageShark(bool bRepay);
+	void PageStash();
+	void PageStashGood(int32 G, bool bIn);
+	void PageTrain(const FString& Kind);
+	void PagePub();
+	void PageBags();
+	void PageKitchen();
+	void PageShop();
+	void PageOffice(bool bBurgers);
+	void PageDoctor();
+	void PageCasino();
+	void PageGuns();
+	void PageHomes();
+	void PageAlley();
+	void PageLab();
+	void PageCrew();
+	void PageDeal();
+	void PageStocks();
+	void PageStock(int32 I, bool bBuy);
+	void PageYou();
+	void PagePause();
+	void PageFinish();
+	int64 Amount = MAX_int64, Most = 0, Unit = 1;
+	float TypeTimer = 0;
+	int32 LabBase = 0, LabHow = 1, Colour = 0;
+	std::vector<int> LabMix;
+	FString Result;
 	float HoldTimer = 0, LookIdle = 0;
+	int32 HeldSteps = 0;
 	UPROPERTY() TObjectPtr<ACtCharacter> Walker; // the player's body while they are driving
 };
