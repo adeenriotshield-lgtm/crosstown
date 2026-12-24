@@ -79,11 +79,14 @@
     dog: path('M10 40q4-22 26-20l10-10 6 14 18 8-4 12-16 2v26H18V56z', '#5a4330') + path('M10 40q-4-14 4-18l8 8z', '#3b2a1c') + circ(48, 28, 3, '#fff') + circ(48, 28, 1.5, '#111') + rect(22, 50, 26, 6, '#1f5fbf'),
     stash: rect(12, 22, 56, 50, '#6c7683', 'rx="4"') + rect(52, 22, 16, 50, '#525b67') + circ(38, 47, 12, '#cfd5dc') + line('M38 47l6-7', '#33303a', 3),
     train: rect(14, 8, 52, 58, '#dfe3e6', 'rx="10"') + rect(20, 16, 18, 20, '#26323a') + rect(42, 16, 18, 20, '#26323a') + rect(14, 42, 52, 7, '#d62828') + circ(24, 57, 4, '#ffe7ad') + circ(56, 57, 4, '#ffe7ad') + rect(10, 68, 60, 5, '#33303a'),
+    halo: '<ellipse cx="40" cy="14" rx="22" ry="7" fill="none" stroke="#f2b72e" stroke-width="5"/>' + path('M40 70Q10 50 16 36q8-12 24 2 16-14 24-2 6 14-24 34z', '#d62828') + path('M40 70V38q16-14 24-2 6 14-24 34z', '#a81f2b'),
+    horns: path('M20 34Q6 26 10 6q8 14 22 14zM60 34q14-8 10-28-8 14-22 14z', '#a81f2b') + circ(40, 46, 25, '#d62828') + path('M40 21a25 25 0 0 1 0 50z', '#b4202a') + path('M26 38l12 6-10 4zM54 38l-12 6 10 4z', '#fff') + line('M28 58q12 8 24 0', '#fff', 3),
+    wallet: rect(10, 22, 60, 42, '#7d4e2d', 'rx="6"') + rect(44, 22, 26, 42, '#5f3920', 'rx="6"') + rect(16, 15, 44, 12, '#8fc29a') + rect(48, 36, 22, 14, '#a3673c', 'rx="4"') + circ(56, 43, 3, '#f2c75c'),
     doctor: path('M12 26h56v44H12z', '#7b3b2a') + rect(52, 26, 16, 44, '#5e2a1d') + path('M30 26v-8h20v8', 'none', 'stroke="#3d1a11" stroke-width="5"') + rect(35, 34, 10, 28, '#fff') + rect(26, 43, 28, 10, '#fff')
   };
   const icon = k => ICON[k] ? `<svg class="ico" viewBox="0 0 80 80" aria-hidden="true">${ICON[k]}</svg>` : '';
   // You: the coat gets wider with strength, and each start has its own prop.
-  function me(k) {
+  function me(k, karma = 0) {
     const w = 15 + (k.str || 0) * 1.1, r = 40 + w, l = 40 - w, best = ['str', 'agi', 'smarts', 'charm'].sort((a, b) => (k[b] || 0) - (k[a] || 0))[0], any = k[best];
     let o = rect(31, 76, 7, 20, '#22262a') + rect(42, 76, 7, 20, '#22262a') + rect(28, 94, 11, 5, '#111') + rect(42, 94, 11, 5, '#111');
     o += path(`M40 34Q${l} 34 ${l - 2} 46L${l - 5} 66l7 2 3-10V84H${r - 5}V58l3 10 7-2-3-20Q${r} 34 40 34z`, '#c79a5b') + path(`M42 34Q${r} 34 ${r + 2} 46L${r + 5} 66l-7 2-3-10V84H42z`, '#a67b41') + path('M33 34l7 14 7-14z', '#d62828') + rect(l + 5, 58, 2 * w - 10, 4, '#6b4b25');
@@ -93,7 +96,9 @@
     else if (any && best === 'smarts') o += path('M31 18q0-10 9-10t9 10z', '#3b2a1c') + line('M33 24.500h5M42 24.500h5M38 24.500h4', '#111', 1) + circ(36, 24.5, 3.6, 'none', 'stroke="#111" stroke-width="1.4"') + circ(44.5, 24.5, 3.6, 'none', 'stroke="#111" stroke-width="1.4"');
     else o += path('M24 17h32l-6-3-2-9H33l-2 9z', '#33303a') + rect(31, 11, 18, 3, '#d62828');
     if (any && best === 'charm') o += line('M36 29q4 4 9 0', '#fff', 2);
-    return `<svg class="me" viewBox="6 0 68 100" aria-hidden="true">${o}</svg>`;
+    if (karma >= 20) o += '<ellipse cx="40" cy="1" rx="11" ry="3" fill="none" stroke="#f2b72e" stroke-width="2.4"/>';
+    if (karma <= -20) o += path('M31 12q-7-3-6-12 3 6 11 6zM49 12q7-3 6-12-3 6-11 6z', '#d62828');
+    return `<svg class="me" viewBox="6 -5 68 105" aria-hidden="true">${o}</svg>`;
   }
   function wheel(hit, spin) {
     let o = '';

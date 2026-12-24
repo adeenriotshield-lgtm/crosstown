@@ -6,12 +6,12 @@
   const PLACES = [
     { id: 'bronx', name: 'Bronx', b: 'B', color: '#d62828', cops: 10, min: 7, max: 12, sv: ['shark', 'bank', 'stash', 'courts'] },
     { id: 'les', name: 'Lower East Side', b: 'L', color: '#7d4e2d', cops: 5, min: 8, max: 12, sv: ['pub'] },
-    { id: 'park', name: 'Central Park', b: 'P', color: '#2f8f4e', cops: 15, min: 6, max: 12, sv: ['track'] },
+    { id: 'park', name: 'Central Park', b: 'P', color: '#2f8f4e', cops: 15, min: 6, max: 12, sv: ['track', 'kitchen'] },
     { id: 'manhattan', name: 'Manhattan', b: 'M', color: '#1f5fbf', cops: 90, min: 4, max: 10, sv: ['office', 'doctor'] },
     { id: 'coney', name: 'Coney Island', b: 'C', color: '#e8590c', cops: 20, min: 6, max: 12, sv: ['casino', 'burgers'] },
     { id: 'brooklyn', name: 'Brooklyn', b: 'K', color: '#8a3ab9', cops: 70, min: 4, max: 11, sv: ['gym', 'guns'] },
     { id: 'queens', name: 'Queens', b: 'Q', color: '#0f8b8d', cops: 50, min: 6, max: 12, sv: ['college', 'doctor'] },
-    { id: 'staten', name: 'Staten Island', b: 'S', color: '#5c677d', cops: 20, min: 6, max: 12, sv: ['homes'] }
+    { id: 'staten', name: 'Staten Island', b: 'S', color: '#5c677d', cops: 20, min: 6, max: 12, sv: ['homes', 'alley'] }
   ];
 
   // lo/hi: normal price range. up/down: which special markets the good can have.
@@ -81,12 +81,22 @@
   const job = s => JOBS.filter(j => lv(s, 'smarts') >= j.need).pop();
   const wrestleStake = s => Math.max(200, Math.min(BET, Math.round(Math.max(0, net(s)) * 0.02 / 100) * 100));
   const wrestleOdds = s => 0.3 + lv(s, 'str') * 0.06;
+  /* Karma runs from -100 to 100. Kindness brings luck and quiet police; cruelty brings fear, bigger scores and more police. */
+  const KARMA = [[60, 'Saint'], [20, 'Good egg'], [-19, 'Neutral'], [-59, 'Shady'], [-100, 'Menace']];
+  const kar = s => s.karma || 0;
+  const karmaName = s => KARMA.find(k => kar(s) >= k[0])[1];
+  const karma = (s, n) => { if (s.sk) s.karma = Math.max(-100, Math.min(100, kar(s) + n)); };
+  const scaled = (s, pct, min) => Math.max(min, Math.min(BET, Math.round(Math.max(0, net(s)) * pct / 100) * 100));
+  const donation = s => scaled(s, 0.02, 500);
+  const robOdds = s => 0.4 + lv(s, 'str') * 0.05;
+  const gunPrice = (s, i) => Math.round(GUNS[i].price * (kar(s) <= -20 ? 0.7 : 1));
   // Gives a character to new Modern games and to ones saved before skills existed.
   function upgrade(s) {
     if (s.mode === 'modern' && !s.sk) {
       s.sk = {}; for (const k in SKILLS) s.sk[k] = { lv: 0, xp: 0 };
       s.home = 0; s.energy = maxEnergy(s);
     }
+    if (s.sk && s.karma === undefined) s.karma = 0;
     return s;
   }
   const COPS = [
@@ -234,7 +244,13 @@
     const h = Object.keys(s.inv).filter(g => s.inv[g] >= min);
     return h.length ? h[int(f, 0, h.length - 1)] : null;
   }
-  function die(s, how) { s.hp = Math.max(0, s.hp); s.over = { how, dead: true, net: net(s) }; s.fight = null; s.q = []; s.hist.push(net(s)); }
+  function die(s, how, final) {
+    if (!final && kar(s) >= 60) { // a saint gets one more chance, and it costs the halo
+      karma(s, -60); s.hp = Math.ceil(maxHp(s) / 2); s.fight = null; s.q = [];
+      say(s, 'Somebody pulls you out', 'You wake up on a kitchen table in a stranger\'s apartment. "You helped my brother once," she says. You lose 60 karma, but you are alive.', 'good', 'halo');
+      return;
+    }
+    s.hp = Math.max(0, s.hp); s.over = { how, dead: true, net: net(s) }; s.fight = null; s.q = []; s.hist.push(net(s)); }
 
   /* ---------- travelling ---------- */
   function travel(s, to) {
@@ -278,7 +294,7 @@
     // The loan shark's patience
     if (s.debt > 0 && s.day >= 12) {
       if (!s.warned) { s.warned = true; say(s, 'A message from the shark', 'He would like his money. After today he sends people instead of messages.', 'bad', 'shark'); return; }
-      if (f() < 0.2) {
+      if (f() < (kar(s) <= -20 ? 0.1 : 0.2)) { // even collectors are careful around a menace
         const grab = Math.min(Math.floor(s.cash * 0.25), s.debt);
         s.cash -= grab; s.debt -= grab; s.hp -= 15;
         if (s.hp <= 0) return die(s, 'The loan shark collected.');
@@ -291,6 +307,7 @@
     let cops = 0.02 + s.heat * 0.005 * (0.5 + P.cops / 100);
     if (load < 10) cops *= 0.25;
     if (laylow) cops *= 0.3;
+    cops *= 1 - kar(s) * 0.004; // 40% fewer at the top, 40% more at the bottom
     if (f() < cops) {
       const lvl = Math.min(2, s.cop), c = COPS[lvl];
       return startFight(s, lvl, int(f, c.min, c.max));
@@ -299,16 +316,24 @@
       for (const g in s.stash) { s.stash[g] = Math.floor(s.stash[g] / 2); if (!s.stash[g]) { delete s.stash[g]; delete s.stashCost[g]; } }
       return say(s, 'Stash raided', 'Somebody found your spot in the Bronx. Half of everything there is gone.', 'bad', 'stash');
     }
+    if (Math.abs(kar(s)) >= 40 && f() < 0.12) {
+      const n = scaled(s, 0.03, 500), $n = '$' + n.toLocaleString('en-US');
+      if (kar(s) < 0) { s.cash += n; return say(s, 'They pay without being asked', `A shop owner sees you coming and hands over ${$n}. He does not look you in the eye.`, 'good', 'horns'); }
+      if (f() < 0.5 && s.coat < 200) { s.coat += 10; return say(s, 'A gift from the tailor', 'You fed his kids once. He sews ten more pockets into your coat and won\'t take a cent.', 'good', 'coat'); }
+      s.cash += n; return say(s, 'What goes around', `An envelope under your door: ${$n}, and a note that says "thank you".`, 'good', 'halo');
+    }
+    if (f() < 0.13) return moral(s, f);
     if (f() > 0.5) { if (f() < 0.25) say(s, 'On the train', CHATTER[int(f, 0, CHATTER.length - 1)], 'plain', 'train'); return; }
 
     const r = f() * 100;
     if (r < 12) {
       const lost = Math.floor(s.cash * int(f, 5, 20) / 100);
-      if (f() < lv(s, 'str') * 0.08) say(s, 'Wrong passenger', 'A mugger picks you, takes a look at your arms, and apologizes.', 'good', 'mug');
+      if (kar(s) <= -20) say(s, 'Wrong passenger', 'A mugger picks you, sees who you are, and gets off at the next stop. It is not a station.', 'good', 'mug');
+      else if (f() < lv(s, 'str') * 0.08 + Math.max(0, kar(s)) * 0.005) say(s, 'Wrong passenger', 'A mugger picks you, takes a better look, and apologizes.', 'good', 'mug');
       else if (lost > 0) { s.cash -= lost; say(s, 'Mugged in the subway', `They got $${lost.toLocaleString('en-US')} before the doors closed.`, 'bad', 'mug'); }
     } else if (r < 26) {
       const n = int(f, 3, 7), g = randomHeld(s, f, n);
-      if (g && f() < 0.5) { take(s, g, n); say(s, 'You run into a friend', `They are having a rough week. You hand over ${n} ${G[g].name.toLowerCase()}.`, 'plain', 'friend'); }
+      if (g && f() < 0.5 - kar(s) * 0.005) { take(s, g, n); say(s, 'You run into a friend', `They are having a rough week. You hand over ${n} ${G[g].name.toLowerCase()}.`, 'plain', 'friend'); }
       else if (free(s) >= n) { const h = Object.keys(G)[int(f, 0, 11)]; add(s, h, n, 0); say(s, 'You run into a friend', `They owed you one. You get ${n} ${G[h].name.toLowerCase()}.`, 'good', 'friend'); }
     } else if (r < 36) {
       const n = int(f, 3, 7), g = randomHeld(s, f, n);
@@ -332,6 +357,26 @@
       const t = findTip(s, f);
       if (t) { s.tips.push(t); say(s, 'Overheard on the train', tipText(s, t), 'good', 'train'); }
     }
+  }
+
+  /* ---------- choices that move karma ---------- */
+  function moral(s, f) {
+    const m = n => '$' + n.toLocaleString('en-US'), k = int(f, 0, 3), n = scaled(s, 0.005, 20);
+    if (k === 0 && s.cash >= n) return ask(s, 'beggar', 'Spare anything?', `A man on the platform with a cardboard sign and a very old dog. ${m(n)} would sort them out for a while.`, `Give ${m(n)}`, 'Walk past', { n }, 'dog');
+    if (k === 1) { const w = scaled(s, 0.03, 300); return ask(s, 'wallet', 'A lost wallet', `Fat, brown, on the seat beside you. ${m(w)} inside, and an address.`, 'Return it', `Keep the ${m(w)}`, { n: w }, 'wallet'); }
+    if (k === 2) return ask(s, 'kid', 'Someone is being followed', 'Two men are trailing a kid through the car. Nobody else looks up.', 'Step in', 'Look away', {}, 'mug');
+    return ask(s, 'rent', 'Wrong envelope', 'A courier hands you $400 in cash and hurries off. It is somebody\'s rent. It is not yours.', 'Run after him', 'Take the $400', {}, 'wallet');
+  }
+  function choose(s, e, yes) {
+    const f = R(s), n = e.data.n, up = (k, t, x) => { karma(s, k); say(s, t, `${x} Karma ${k > 0 ? 'up' : 'down'} ${Math.abs(k)}.`, k > 0 ? 'good' : 'bad', k > 0 ? 'halo' : 'horns'); };
+    if (e.id === 'beggar') { if (yes) { s.cash -= n; up(8, 'You gave', 'The dog wags. It seems to take real effort.'); } else up(-2, 'You walked past', 'The dog watches you all the way to the stairs.'); }
+    if (e.id === 'wallet') { if (yes) up(12, 'You returned it', 'A grandmother opens the door and will not let you leave without soup.'); else { s.cash += n; up(-12, 'You kept it', 'There was a photo in there too. You try not to think about it.'); } }
+    if (e.id === 'kid') {
+      if (!yes) up(-6, 'You looked away', 'The kid gets off at the next stop. So do they.');
+      else if (f() < 0.5 + lv(s, 'str') * 0.05) up(12, 'You stepped in', 'They look at you, look at each other, and remember they are late for something.');
+      else { s.hp = Math.max(1, s.hp - 12); up(15, 'You stepped in', 'You take a few punches, but the kid gets away. Health down.'); }
+    }
+    if (e.id === 'rent') { if (yes) up(8, 'You caught up with him', 'Three blocks and a flight of stairs. He nearly cries.'); else { s.cash += 400; up(-8, 'You took the money', 'Somewhere uptown, a landlord is knocking on a door.'); } }
   }
 
   /* ---------- tips ---------- */
@@ -395,10 +440,10 @@
       }
     }
     if (hit && kill) {
-      if (F.deputies > 0) { F.deputies--; F.log.push(`You hit one. ${F.deputies ? F.deputies + ' ' + (F.deputies === 1 ? c.dep : c.deps) + ' left.' : 'Just ' + c.name + ' now.'}`); }
+      if (F.deputies > 0) { F.deputies--; karma(s, -3); F.log.push(`You hit one. ${F.deputies ? F.deputies + ' ' + (F.deputies === 1 ? c.dep : c.deps) + ' left.' : 'Just ' + c.name + ' now.'}`); }
       else {
         const loot = s.mode === 'classic' ? int(f, 750, 1999) : int(f, 750, 1999) * (F.lvl + 1) * 4;
-        s.cash += loot; s.stats.wins++; s.cop++; F.done = 'won'; heat(s, 25);
+        karma(s, -10); s.cash += loot; s.stats.wins++; s.cop++; F.done = 'won'; heat(s, 25);
         F.log.push(`${c.name} is down. You find $${loot.toLocaleString('en-US')} on the body.`);
         return;
       }
@@ -433,13 +478,14 @@
         for (const k in c.sk) s.sk[k].lv = c.sk[k];
         s.who = c.name; s.hp = maxHp(s); return true;
       }
+      if (e.k === 'ask') choose(s, e, !!a.yes);
       if (e.k === 'ask' && a.yes) {
         const d = e.data;
         if (e.id === 'coat') { s.cash -= d.price; s.coat += d.n; }
         if (e.id === 'cgun') { s.cash -= 400; s.coat -= 5; s.guns[0] = (s.guns[0] || 0) + 1; }
         if (e.id === 'gun') { s.cash -= d.price; s.guns[d.i] = (s.guns[d.i] || 0) + 1; }
         if (e.id === 'doctor') { s.cash -= doctorPrice(s); s.hp = maxHp(s); }
-        if (e.id === 'smoke') die(s, 'It was weedkiller. You saw some wonderful things, briefly.');
+        if (e.id === 'smoke') die(s, 'It was weedkiller. You saw some wonderful things, briefly.', true);
       }
       return true;
     }
@@ -481,10 +527,10 @@
         add(s, a.g, n, s.stashCost[a.g] || 0); s.stash[a.g] -= n; if (!s.stash[a.g]) { delete s.stash[a.g]; delete s.stashCost[a.g]; } return true;
       case 'gun': {
         const g = GUNS[a.i];
-        if (!sv.includes('guns') || !g || s.cash < g.price || free(s) < GUN_SPACE || gunCount(s) >= s.crew + 2) return false;
-        s.cash -= g.price; s.guns[a.i] = (s.guns[a.i] || 0) + 1; return true;
+        if (!sv.includes('guns') || !g || s.cash < gunPrice(s, a.i) || free(s) < GUN_SPACE || gunCount(s) >= s.crew + 2) return false;
+        s.cash -= gunPrice(s, a.i); s.guns[a.i] = (s.guns[a.i] || 0) + 1; return true;
       }
-      case 'sellgun': if (!sv.includes('guns') || !s.guns[a.i]) return false; s.cash += Math.floor(GUNS[a.i].price / 2); if (!--s.guns[a.i]) delete s.guns[a.i]; return true;
+      case 'sellgun': if (!sv.includes('guns') || !s.guns[a.i]) return false; s.cash += Math.floor(gunPrice(s, a.i) / 2); if (!--s.guns[a.i]) delete s.guns[a.i]; return true;
       case 'hire': { const p = crewPrice(s); if (!sv.includes('pub') || s.cash < p || s.crew >= 10) return false; s.cash -= p; s.crew++; return true; }
       case 'tip': {
         const p = tipPrice(s); if (!sv.includes('pub') || s.cash < p) return false;
@@ -503,6 +549,10 @@
       if (!sv.includes('homes') || !h || a.i <= s.home || s.cash < h.price) return false;
       s.energy += h.energy - maxEnergy(s); s.cash -= h.price; s.home = a.i; return true;
     }
+    if (a.t === 'donate') {
+      const n = donation(s); if (!sv.includes('kitchen') || s.cash < n || s.gave === s.day) return false;
+      s.cash -= n; s.gave = s.day; karma(s, 10); s.last = { n }; return true;
+    }
     if (s.energy < 1) return false;
     const f = R(s);
     if (a.t === 'train') {
@@ -516,7 +566,18 @@
     if (a.t === 'work') {
       if (!['office', 'burgers'].includes(a.at) || !sv.includes(a.at)) return false;
       const pay = a.at === 'office' ? job(s).pay : 150 + 50 * lv(s, 'charm');
-      s.energy--; s.cash += pay; heat(s, -4); s.last = { pay }; return true;
+      s.energy--; s.cash += pay; heat(s, -4); karma(s, 1); s.last = { pay }; return true;
+    }
+    if (a.t === 'volunteer') {
+      if (!sv.includes('kitchen')) return false;
+      s.energy--; karma(s, 6); heat(s, -3); s.last = {}; return true;
+    }
+    if (a.t === 'rob') {
+      if (!sv.includes('alley') || s.hp <= 15) return false;
+      s.energy--; karma(s, -12); heat(s, 5);
+      const win = f() < robOdds(s), n = win ? Math.round(scaled(s, 0.03, 300) * (0.5 + f()) * (1 + Math.max(0, -kar(s)) / 100)) : 0;
+      if (win) s.cash += n; else s.hp -= 15;
+      s.last = { win, n }; return true;
     }
     if (a.t === 'wrestle') {
       const n = wrestleStake(s); if (!sv.includes('pub') || s.cash < n) return false;
@@ -532,6 +593,6 @@
   const maxBuy = (s, g) => s.prices[g] ? Math.min(free(s), Math.floor(s.cash / s.prices[g])) : 0;
   const maxBorrow = s => s.borrowed ? 0 : s.mode === 'classic' ? 5000 : Math.max(0, Math.min(5000, 25000 - s.debt));
 
-  root.Game = { PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade };
+  root.Game = { PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, donation, robOdds, gunPrice };
   if (typeof module !== 'undefined') module.exports = root.Game;
 })(typeof window !== 'undefined' ? window : globalThis);
