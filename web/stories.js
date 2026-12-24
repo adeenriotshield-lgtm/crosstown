@@ -82,14 +82,14 @@
       kazoo: { x: 'He plays "Round Midnight" on a kazoo. A man across the platform starts crying. You are not completely fine either.', c: [
         { t: 'Give him $n', pay: 1, go: 'gave' }, { t: 'Clap, and go', go: 'luck' }] },
       gave: { x: 'He holds the money with both hands. "I will find you," he says, and for once it is not a threat.', karma: 12, flag: 'sax' },
-      ticket: { x: 'He is broke enough to take it. You sell the horn uptown before lunch. It had his name inside the case.', cash: 1.5, karma: -15 },
+      ticket: { x: 'He is broke enough to take it. You sell the horn across town before lunch. It had his name inside the case.', cash: 1.5, karma: -15 },
       luck: { x: '"Luck," he says, trying it out. "Sure."' }
     } },
     sax2: { who: 'reggie', after: ['sax', 4], pct: 0.04, min: 250, nodes: {
       start: { x: 'New hat, same grin. "I got it! House band, five nights a week. I told you I would find you." He has an envelope with $n in it, several times over.', c: [
         { t: 'Take what he owes', go: 'take' }, { t: '"Keep it. Play something."', go: 'keep' }, { t: '"Know anyone who needs work?"', go: 'crew' }] },
       take: { x: '"With interest," he says, and counts it twice so you can see it is all there.', cash: 4 },
-      keep: { x: 'He plays for ten minutes on a subway platform. Three trains come and nobody gets on.', karma: 15, hp: 25 },
+      keep: { x: 'He plays for ten minutes on a Metro platform. Three trains come and nobody gets on.', karma: 15, hp: 25 },
       crew: { x: '"My cousin. Very quiet, very large." The cousin nods. You have a runner.', crew: 1 }
     } },
     corner: { who: 'marcus', nodes: {
@@ -172,7 +172,7 @@
       no: { x: '"Smart. Ugly, but smart," says Sal, who is one of those.' }
     } },
     ferry: { who: 'captain', at: [7], pct: 0.04, min: 400, nodes: {
-      start: { x: '"I am one hand short and I have forty crates. They are not on any list, so do not ask me for one." The ferry leans, politely.', c: [
+      start: { x: '"I am one hand short and I have forty crates. They are not on any list, so do not ask me for one." The Catalina boat leans, politely.', c: [
         { t: 'Load the crates', go: 'load' }, { t: '"What is in them?"', go: 'ask' }, { t: 'Watch the water', go: 'water' }] },
       load: { x: 'Forty crates. You feel every one. She pays in cash, and calls you "sailor" as if it had been decided.', cash: 1, xp: 'str', hp: -5 },
       ask: { x: 'She thinks about it, then opens one. Library books. "The city was going to pulp them. My sister runs a school." She waits to see what you will do.', c: [
@@ -204,7 +204,7 @@
       share: { x: 'He has your cut in a folder, with a chart. You feel something unfamiliar. It may be pride.', cash: 4, karma: 3 },
       riders: { x: 'He looks at his shoes for a while. "Two," he says. "And I do not want to know."', crew: 2, karma: -6 }
     } },
-    pigeon: { who: 'pigeon', at: [2, 0, 6], nodes: {
+    pigeon: { who: 'pigeon', at: [2, 3, 4], nodes: {
       start: { x: 'He is entirely covered in pigeons, and seems to be expecting you. "They have been talking about you," he says.', c: [
         { t: '"What are they saying?"', go: 'say' }, { t: 'Hold out your arms', go: 'arms' }, { t: 'Back away slowly', go: 'away' }] },
       say: { x: '"That one says you are kinder than you pretend. That one says you are worse." He listens. "That one just wants the sandwich."', c: [
@@ -214,11 +214,11 @@
       arms: { x: 'Eleven pigeons. You stand there for quite a long time. Two policemen walk past, and very clearly decide not to.', heat: -15, hp: 5 },
       away: { x: 'One of them follows you for six blocks. On foot.' }
     } },
-    tourists: { who: 'tourists', at: [3, 2, 4, 5], pct: 0.03, min: 300, nodes: {
-      start: { x: '"Hello! We look for the famous bridge. Also we would like to know, is it for sale? This is a joke that we have read about."', c: [
+    tourists: { who: 'tourists', at: [1, 2, 3, 4], pct: 0.03, min: 300, nodes: {
+      start: { x: '"Hello! We look for the famous sign on the hill. Also we would like to know, is it for sale? This is a joke that we have read about."', c: [
         { t: 'Show them the way', go: 'way' }, { t: '"Funny you should ask."', roll: { k: 'charm', base: 0.25, per: 0.07, ok: 'sold', no: 'joke' } }, { t: 'Offer to take their photo', go: 'photo' }] },
-      way: { x: 'You walk them there. They cannot get over it. After a minute, looking at it with them, neither can you.', karma: 7 },
-      sold: { x: 'They wanted the certificate for their kitchen wall. You drew it on a napkin. They paid like it was the deed.', cash: 2, karma: -7, xp: 'charm' },
+      way: { x: 'You take them up the good trail, at sunset. They cannot get over it. After a minute, looking at it with them, neither can you.', karma: 7 },
+      sold: { x: 'You sell them the second L. You draw the deed on a napkin, and they pay like it is one.', cash: 2, karma: -7, xp: 'charm' },
       joke: { x: 'They laugh for a very long time, tell you it is just like in the book, and leave without paying you anything.' },
       photo: { x: 'It is a very good camera.', c: [{ t: 'Take the photo and hand it back', go: 'back' }, { t: 'Take the camera', roll: { k: 'agi', base: 0.55, per: 0.05, ok: 'stole', no: 'trip' } }] },
       back: { x: 'They insist you are in the next one. Somewhere in Norway, you are on a mantelpiece.', karma: 6 },
@@ -234,7 +234,7 @@
       no: { x: '"I did," she says. She is already asking somebody else.', karma: -6 }
     } },
     wedding: { who: 'bride', at: [5, 6, 1, 7], nodes: {
-      start: { x: 'You ducked into a hall to get out of the rain. There is a band. The bride grabs your arm. "You are Denny\'s side, right? You are doing the toast."', c: [
+      start: { x: 'You ducked into a hall to get out of the heat. There is a band. The bride grabs your arm. "You are Denny\'s side, right? You are doing the toast."', c: [
         { t: 'Give the toast', roll: { k: 'charm', base: 0.4, per: 0.06, ok: 'toast', no: 'wrong' } }, { t: '"I have never met Denny."', go: 'honest' }, { t: 'Work the coat check', go: 'coats' }] },
       toast: { x: 'You talk about love for three minutes, and find you have opinions. An uncle weeps. An uncle always weeps. Six people slip you an envelope.', cash: 1, hp: 15, xp: 'charm' },
       wrong: { x: 'You call him Danny. Then David. Somebody turns off the microphone. Somebody else turns off the lights.', hp: -5, karma: -1 },

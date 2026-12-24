@@ -5,14 +5,14 @@
   const { STORIES } = typeof module !== 'undefined' ? require('./stories.js') : root.Stories;
 
   const PLACES = [
-    { id: 'bronx', name: 'Bronx', b: 'B', color: '#d62828', cops: 10, min: 7, max: 12, sv: ['shark', 'bank', 'stash', 'courts'] },
-    { id: 'les', name: 'Lower East Side', b: 'L', color: '#7d4e2d', cops: 5, min: 8, max: 12, sv: ['pub'] },
-    { id: 'park', name: 'Central Park', b: 'P', color: '#2f8f4e', cops: 15, min: 6, max: 12, sv: ['track', 'kitchen'] },
-    { id: 'manhattan', name: 'Manhattan', b: 'M', color: '#1f5fbf', cops: 90, min: 4, max: 10, sv: ['office', 'doctor'] },
-    { id: 'coney', name: 'Coney Island', b: 'C', color: '#e8590c', cops: 20, min: 6, max: 12, sv: ['casino', 'burgers'] },
-    { id: 'brooklyn', name: 'Brooklyn', b: 'K', color: '#8a3ab9', cops: 70, min: 4, max: 11, sv: ['gym', 'guns'] },
-    { id: 'queens', name: 'Queens', b: 'Q', color: '#0f8b8d', cops: 50, min: 6, max: 12, sv: ['college', 'doctor'] },
-    { id: 'staten', name: 'Staten Island', b: 'S', color: '#5c677d', cops: 20, min: 6, max: 12, sv: ['homes', 'alley'] }
+    { id: 'boyle', name: 'Boyle Heights', b: 'B', color: '#d62828', cops: 10, min: 7, max: 12, sv: ['shark', 'bank', 'stash', 'courts'] },
+    { id: 'hollywood', name: 'Hollywood', b: 'H', color: '#a8327e', cops: 5, min: 8, max: 12, sv: ['pub'] },
+    { id: 'griffith', name: 'Griffith Park', b: 'G', color: '#2f8f4e', cops: 15, min: 6, max: 12, sv: ['track', 'kitchen'] },
+    { id: 'downtown', name: 'Downtown', b: 'D', color: '#1f5fbf', cops: 90, min: 4, max: 10, sv: ['office', 'doctor'] },
+    { id: 'monica', name: 'Santa Monica', b: 'S', color: '#e8590c', cops: 20, min: 6, max: 12, sv: ['casino', 'burgers'] },
+    { id: 'venice', name: 'Venice', b: 'V', color: '#8a3ab9', cops: 70, min: 4, max: 11, sv: ['gym', 'guns'] },
+    { id: 'westwood', name: 'Westwood', b: 'W', color: '#0f8b8d', cops: 50, min: 6, max: 12, sv: ['college', 'doctor'] },
+    { id: 'longbeach', name: 'Long Beach', b: 'L', color: '#5c677d', cops: 20, min: 6, max: 12, sv: ['homes', 'alley'] }
   ];
 
   // lo/hi: normal price range. up/down: which special markets the good can have.
@@ -98,6 +98,7 @@
       s.home = 0; s.energy = maxEnergy(s);
     }
     if (s.sk && s.karma === undefined) s.karma = 0;
+    if (s.sk && !s.port) { s.port = {}; s.portCost = {}; }
     if (s.sk && !s.told) { s.told = []; s.flags = {}; }
     return s;
   }
@@ -107,19 +108,66 @@
     { name: 'Agent Smith', dep: 'agent', deps: 'agents', armor: 50, darmor: 6, atk: 20, def: 20, min: 6, max: 12, dmg: 9 }
   ];
   const CHATTER = [
-    'The lady next to you says, "This is a local? This was always a local."',
+    'The lady next to you says, "Nobody takes the Metro. That is why I like it."',
     'Somebody is playing "Take Five" on a bucket. He is on six.',
     'The lady next to you says, "You look like my nephew. He is also no good."',
-    'A pigeon rides two stops and gets off like it had a meeting.',
+    'A seagull rides two stops and gets off like it had a meeting.',
+    'A man hands you his screenplay. It is about a man handing out his screenplay.',
+    'Everybody on the train is looking at the traffic below, and smiling.',
     'The lady next to you says, "Nice coat. Roomy."',
     'The announcement says something. Nobody will ever know what.',
     'A man sells you a battery. You did not need a battery.',
     'The lady next to you says, "I would never carry that much in one trip."'
   ];
   const RANKS = [
-    [10000000, 'King of New York'], [3000000, 'Kingpin'], [1000000, 'Millionaire'], [400000, 'Heavy hitter'],
+    [10000000, 'King of Los Angeles'], [3000000, 'Kingpin'], [1000000, 'Millionaire'], [400000, 'Heavy hitter'],
     [100000, 'Connected'], [25000, 'Hustler'], [1, 'Small time'], [-Infinity, 'Broke']
   ];
+
+  /* ---------- stocks (Modern and Long haul). One price a day, the same all over the city ---------- */
+  const STOCKS = [
+    { id: 'WATR', name: 'Mulholland Water', p: 120, drift: 0.054, vol: 0.03, risk: 'Steady', up: 'wins the reservoir contract', down: 'has a pipe burst under a freeway' },
+    { id: 'PALM', name: 'Palmview Realty', p: 240, drift: 0.058, vol: 0.05, risk: 'Steady', up: 'sells a whole hillside', down: 'finds out the hillside moves' },
+    { id: 'TACO', name: 'Taco Meridian', p: 85, drift: 0.065, vol: 0.08, risk: 'Medium', up: 'opens its two hundredth truck', down: 'recalls the green sauce' },
+    { id: 'MEDS', name: 'Cedar Labs', p: 160, drift: 0.072, vol: 0.1, risk: 'Medium', up: 'gets its pill approved', down: 'learns what the pill does' },
+    { id: 'SURF', name: 'Swellco Surf', p: 70, drift: 0.075, vol: 0.12, risk: 'Medium', up: 'signs the world champion', down: 'loses a warehouse to the tide' },
+    { id: 'STAR', name: 'Starlot Pictures', p: 95, drift: 0.083, vol: 0.15, risk: 'Risky', up: 'has the number one movie', down: 'releases the sequel' },
+    { id: 'VOLT', name: 'Voltera Motors', p: 210, drift: 0.095, vol: 0.18, risk: 'Risky', up: 'shows a car that parks itself', down: 'cannot find a car that parked itself' },
+    { id: 'HYPE', name: 'Hypehouse Media', p: 60, drift: 0.11, vol: 0.24, risk: 'Wild', up: 'goes viral on purpose', down: 'goes viral by accident' }
+  ];
+  const walks = new Map();
+  // The whole price history from the seed alone: index 0 is ten days before the game starts.
+  function walk(seed, i) {
+    const key = seed + ':' + i; if (walks.has(key)) return walks.get(key);
+    if (walks.size > 400) walks.clear();
+    const K = STOCKS[i], f = stream(hash(seed, i, 901)), out = [];
+    let p = K.p * Math.pow(1 + K.drift, -11);
+    for (let day = -9; day <= 61; day++) {
+      const g = (f() + f() + f() - 1.5) * 2, e = f(), size = f(), city = stream(hash(seed, day, 902)), c = city(), cs = city();
+      let r = K.drift + K.vol * g, news = 0;
+      if (day > 1 && e < 0.07) { news = e < 0.035 ? 1 : -1; r = news * (0.12 + K.vol * (1 + 1.5 * size)); }
+      if (day > 1 && c < 0.04) { const d = c < 0.02 ? 1 : -1; r = d * (0.08 + 0.14 * cs) * (0.6 + 3 * K.vol); news = d * 2; }
+      p = Math.max(5, p * (1 + Math.max(-0.6, r)));
+      out.push({ p: Math.round(p), news });
+    }
+    walks.set(key, out); return out;
+  }
+  const quote = (s, i, day = s.day) => walk(s.seed, i)[day + 9];
+  const stockPrice = (s, i) => quote(s, i).p;
+  const stockMove = (s, i) => stockPrice(s, i) / quote(s, i, s.day - 1).p - 1;
+  const stockValue = s => Object.keys(s.port || {}).reduce((a, i) => a + s.port[i] * stockPrice(s, i), 0);
+  const stockNews = s => {
+    const city = quote(s, 0).news;
+    if (Math.abs(city) === 2) return [{ dir: Math.sign(city), text: city > 0 ? 'The whole market is rallying. Nobody is sure why, and nobody is asking.' : 'The whole market is falling. Everybody says they saw it coming.' }];
+    return STOCKS.map((k, i) => ({ i, dir: quote(s, i).news, text: `${k.name} ${quote(s, i).news > 0 ? k.up : k.down}.` })).filter(n => n.dir);
+  };
+  // Smarts gives you an opinion about tomorrow that is right more often than not
+  const readOdds = s => 0.5 + lv(s, 'smarts') * 0.03;
+  function read(s, i) {
+    if (!lv(s, 'smarts') || s.day >= s.days) return 0;
+    const real = quote(s, i, s.day + 1).p >= stockPrice(s, i) ? 1 : -1;
+    return stream(hash(s.seed, s.day, i, 903))() < readOdds(s) ? real : -real;
+  }
 
   /* ---------- random numbers ---------- */
   function hash(...n) {
@@ -149,7 +197,7 @@
   const capacity = s => s.coat + s.crew * 10 + lv(s, 'str') * 3;
   const used = s => carried(s) + (s.mode === 'classic' ? 0 : gunCount(s) * GUN_SPACE); // classic guns shrink the coat itself
   const free = s => Math.max(0, capacity(s) - used(s));
-  const net = s => s.cash + s.bank - s.debt;
+  const net = s => s.cash + s.bank - s.debt + stockValue(s);
   const atCost = (o, c) => Object.keys(o).reduce((a, g) => a + o[g] * (c[g] || 0), 0);
   const worth = s => Math.round(net(s) + atCost(s.inv, s.cost) + atCost(s.stash, s.stashCost)); // goods valued at what they cost
   const rank = n => RANKS.find(r => n >= r[0])[1];
@@ -273,7 +321,7 @@
 
   function classicEvent(s, d) {
     const f = R(s);
-    if (d === 8) { const lost = s.cash - 2 * Math.floor(s.cash / 3); s.cash -= lost; say(s, 'Mugged in the subway', `They got $${lost.toLocaleString('en-US')} before the doors closed.`, 'bad', 'mug'); }
+    if (d === 8) { const lost = s.cash - 2 * Math.floor(s.cash / 3); s.cash -= lost; say(s, 'Mugged on the Metro', `They got $${lost.toLocaleString('en-US')} before the doors closed.`, 'bad', 'mug'); }
     if (d >= 9 && d <= 11 && carried(s) >= 50) startFight(s, 0, [1, 3, 4][int(f, 0, 2)]);
     if ((d === 12 || d === 13) && s.cash >= 500 && free(s) >= 5) {
       const n = ['Beretta', 'Saturday Night Special', '.44 Magnum'][int(f, 0, 2)];
@@ -316,7 +364,7 @@
     }
     if (sum(s.stash) > 0 && f() < 0.02) {
       for (const g in s.stash) { s.stash[g] = Math.floor(s.stash[g] / 2); if (!s.stash[g]) { delete s.stash[g]; delete s.stashCost[g]; } }
-      return say(s, 'Stash raided', 'Somebody found your spot in the Bronx. Half of everything there is gone.', 'bad', 'stash');
+      return say(s, 'Stash raided', 'Somebody found your spot in Boyle Heights. Half of everything there is gone.', 'bad', 'stash');
     }
     if (Math.abs(kar(s)) >= 40 && f() < 0.12) {
       const n = scaled(s, 0.03, 500), $n = '$' + n.toLocaleString('en-US');
@@ -333,7 +381,7 @@
       const lost = Math.floor(s.cash * int(f, 5, 20) / 100);
       if (kar(s) <= -20) say(s, 'Wrong passenger', 'A mugger picks you, sees who you are, and gets off at the next stop. It is not a station.', 'good', 'mug');
       else if (f() < lv(s, 'str') * 0.08 + Math.max(0, kar(s)) * 0.005) say(s, 'Wrong passenger', 'A mugger picks you, takes a better look, and apologizes.', 'good', 'mug');
-      else if (lost > 0) { s.cash -= lost; say(s, 'Mugged in the subway', `They got $${lost.toLocaleString('en-US')} before the doors closed.`, 'bad', 'mug'); }
+      else if (lost > 0) { s.cash -= lost; say(s, 'Mugged on the Metro', `They got $${lost.toLocaleString('en-US')} before the doors closed.`, 'bad', 'mug'); }
     } else if (r < 26) {
       const n = int(f, 3, 7), g = randomHeld(s, f, n);
       if (g && f() < 0.5 - kar(s) * 0.005) { take(s, g, n); say(s, 'You run into a friend', `They are having a rough week. You hand over ${n} ${G[g].name.toLowerCase()}.`, 'plain', 'friend'); }
@@ -379,7 +427,7 @@
       else if (f() < 0.5 + lv(s, 'str') * 0.05) up(12, 'You stepped in', 'They look at you, look at each other, and remember they are late for something.');
       else { s.hp = Math.max(1, s.hp - 12); up(15, 'You stepped in', 'You take a few punches, but the kid gets away. Health down.'); }
     }
-    if (e.id === 'rent') { if (yes) up(8, 'You caught up with him', 'Three blocks and a flight of stairs. He nearly cries.'); else { s.cash += 400; up(-8, 'You took the money', 'Somewhere uptown, a landlord is knocking on a door.'); } }
+    if (e.id === 'rent') { if (yes) up(8, 'You caught up with him', 'Three blocks and a flight of stairs. He nearly cries.'); else { s.cash += 400; up(-8, 'You took the money', 'Somewhere across town, a landlord is knocking on a door.'); } }
   }
 
   /* ---------- conversations (written in stories.js) ---------- */
@@ -601,6 +649,17 @@
   }
   /* Things that spend the day's energy. s.last tells the screen how it went. */
   function daily(s, a, sv) {
+    if (a.t === 'sbuy' || a.t === 'ssell') {
+      const i = a.i, n = a.n; if (!STOCKS[i] || !whole(n)) return false;
+      const p = stockPrice(s, i), have = s.port[i] || 0;
+      if (a.t === 'sbuy') {
+        if (n > Math.floor(s.cash / p)) return false;
+        s.cash -= n * p; s.portCost[i] = ((s.portCost[i] || 0) * have + n * p) / (have + n); s.port[i] = have + n; return true;
+      }
+      if (n > have) return false;
+      s.stats.stocks = (s.stats.stocks || 0) + Math.round((p - s.portCost[i]) * n); s.cash += n * p; s.port[i] -= n;
+      if (!s.port[i]) { delete s.port[i]; delete s.portCost[i]; } return true;
+    }
     if (a.t === 'home') {
       const h = HOMES[a.i];
       if (!sv.includes('homes') || !h || a.i <= s.home || s.cash < h.price) return false;
@@ -650,6 +709,6 @@
   const maxBuy = (s, g) => s.prices[g] ? Math.min(free(s), Math.floor(s.cash / s.prices[g])) : 0;
   const maxBorrow = s => s.borrowed ? 0 : s.mode === 'classic' ? 5000 : Math.max(0, Math.min(5000, 25000 - s.debt));
 
-  root.Game = { PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, donation, robOdds, gunPrice };
+  root.Game = { PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, STOCKS, walk, quote, stockPrice, stockMove, stockValue, stockNews, readOdds, read, donation, robOdds, gunPrice };
   if (typeof module !== 'undefined') module.exports = root.Game;
 })(typeof window !== 'undefined' ? window : globalThis);

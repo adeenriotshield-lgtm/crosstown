@@ -51,8 +51,8 @@ main{flex:1 1 0;min-height:150px;overflow-y:auto;-webkit-overflow-scrolling:touc
 footer{flex:none;display:flex;gap:10px;padding:10px 16px calc(env(safe-area-inset-bottom,0px) + 10px);border-top:1px solid var(--line);background:var(--bg)}
 .btn{min-height:50px;border-radius:8px;font-weight:700;font-size:17px;padding:0 16px;background:var(--soft);flex:1}
 .btn.go{background:var(--red);color:#fff}.btn.blk{background:var(--ink);color:var(--bg)}
-footer .btn{padding:0 10px;white-space:nowrap}footer .go{flex:2}
-@media(max-width:350px){.stats>div{padding-left:12px}.meters{gap:10px;padding-inline:12px}.stats b{font-size:17px}}
+footer .btn{padding:0 8px;white-space:nowrap}footer .go{flex:2}
+@media(max-width:350px){footer{gap:8px;padding-inline:12px}footer .btn{font-size:15px}.sign h1.long{font-size:16px}.stats>div{padding-left:12px}.meters{gap:10px;padding-inline:12px}.stats b{font-size:17px}}
 
 /* sheets */
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:640px;max-height:92%;background:var(--bg);color:var(--ink);border-radius:16px 16px 0 0;overflow:auto;overscroll-behavior:contain;user-select:none;-webkit-user-select:none}
@@ -92,6 +92,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;heigh
 .karma{height:10px;border-radius:5px;position:relative;background:linear-gradient(90deg,var(--red),var(--line) 45% 55%,#e8a317);margin:4px 0}.karma::after{content:"";position:absolute;left:clamp(10px,var(--x),calc(100% - 10px));top:-5px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
 .note{font-weight:700;font-size:18px;min-height:1.4em}.note:empty{display:none}.wheel{width:150px;height:150px;margin:auto}
 .spin{transform-origin:60px 60px;animation:spin 1.1s cubic-bezier(.1,.7,.2,1)}@keyframes spin{from{transform:rotate(-900deg)}}
+
+/* stocks and tour */
+.spark{width:72px;height:30px;display:block}.chart{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+.stl{margin:0 -16px;border-top:1px solid var(--line)}.stl .pr small{font-weight:400}.stl .good{min-height:60px}
+#coach{position:fixed;inset:0;z-index:5}.spot{position:absolute;border-radius:10px;box-shadow:0 0 0 200vmax #0d090bc8;outline:3px solid #fff}
+.tipbox{position:absolute;background:var(--bg);color:var(--ink);border-radius:14px;padding:16px;display:grid;gap:10px}.tipbox>b{font-size:21px;line-height:1.15}
 
 /* police */
 .fight{background:#1b2747;color:#fff;margin:-18px -16px 0;padding:18px 16px 0;overflow:hidden}

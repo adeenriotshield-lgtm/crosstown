@@ -5,7 +5,7 @@
   const KEY = 'crosstown.v1';
   const usd = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
   const short = n => { const a = Math.abs(n), g = n < 0 ? '-$' : '$'; const cut = (x, u) => g + (Math.floor(x * 100) / 100).toFixed(x < 100 ? 2 : 1).replace(/\.?0+$/, '') + u; return a >= 1e9 ? cut(a / 1e9, 'B') : a >= 1e7 ? cut(a / 1e6, 'M') : usd(n); };
-  const SV = { shark: 'Loan shark', bank: 'Bank', stash: 'Stash', pub: 'Pub', guns: 'Gun shop', doctor: 'Doctor', gym: 'Gym', courts: 'Handball courts', track: 'Running track', college: 'College', office: 'Office job', burgers: 'Burger stand', casino: 'Casino', homes: 'Apartments', kitchen: 'Soup kitchen', alley: 'Dark alley', talk: 'Talk to someone' };
+  const SV = { shark: 'Loan shark', bank: 'Bank', stash: 'Stash', pub: 'Pub', guns: 'Gun shop', doctor: 'Doctor', gym: 'Gym', courts: 'Handball courts', track: 'Hiking trail', college: 'College', office: 'Office job', burgers: 'Burger stand', casino: 'Casino', homes: 'Apartments', kitchen: 'Soup kitchen', alley: 'Dark alley', talk: 'Talk to someone' };
   const localDay = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
 
   /* ---------- saving: the native app hands us its copy, a browser uses localStorage ---------- */
@@ -45,7 +45,7 @@
   /* ---------- playing ---------- */
   function start(daily) {
     S = daily ? G.create({ pick: true, mode: 'modern', seed: G.hash(localDay(), 3), daily: localDay() }) : G.create({ pick: true, mode: preset === 'classic' ? 'classic' : 'modern', days: preset === 'long' ? 60 : 30 });
-    D.mode = preset; home = false; V = null; save(); sfx('ride'); draw();
+    D.mode = preset; home = false; V = null; offer(); save(); sfx('ride'); draw();
   }
   function act(a, snd) {
     if (!G.act(S, a)) return false;
@@ -64,7 +64,7 @@
     app.innerHTML = S && S.over ? endScreen() : home || !S ? titleScreen() : gameScreen();
     sheet();
   }
-  const sign = (P, right) => `<header class="sign"><span class="bul" style="background:${P.color}">${P.b}</span><h1 ${P.name.length > 13 ? 'class="long"' : ''}>${P.name}</h1>${right}</header>`;
+  const sign = (P, right) => `<header class="sign"><span class="bul" style="background:${P.color}">${P.b}</span><h1 ${P.name.length > 12 ? 'class="long"' : ''}>${P.name}</h1>${right}</header>`;
   function gameScreen() {
     const P = G.PLACES[S.at], goods = G.goods(S), sv = G.services(S), last = S.day === S.days, modern = S.mode === 'modern';
     const tips = S.tips.filter(t => t.day === S.day && t.at !== S.at);
@@ -74,10 +74,11 @@
       <section class="stats" aria-label="Money"><div><span>Cash</span><b>${short(S.cash)}</b></div><div><span>Bank</span><b>${short(S.bank)}</b></div><div><span>Debt</span><b class="${S.debt ? 'owe' : ''}">${short(S.debt)}</b></div></section>
       <section class="meters"><div>Pockets <b>${G.used(S)}/${G.capacity(S)}</b><i style="--w:${Math.min(100, G.used(S) / Math.max(1, G.capacity(S)) * 100)}%;--c:var(--ink)"></i></div><div>Health <b>${S.hp}</b><i style="--w:${S.hp / G.maxHp(S) * 100}%;--c:#2f8f4e"></i></div>${modern ? `<div>Heat <b>${Math.round(S.heat)}</b><i style="--w:${S.heat}%;--c:var(--red)"></i></div><div>Energy <b>${S.energy}/${G.maxEnergy(S)}</b><i style="--w:${S.energy / G.maxEnergy(S) * 100}%;--c:#e8a317"></i></div>` : ''}</section>
       <main>${S.news.map(n => `<div class="news ${n.dir < 0 ? 'lo' : ''}">${n.text}</div>`).join('')}${tips.map(t => `<div class="news ${t.dir < 0 ? 'lo' : ''}">Your tip is for today: ${G.tipText(S, t).replace(/ on day.*/, '.')}</div>`).join('')}
+      ${S.sk ? G.stockNews(S).filter(n => n.i === undefined ? Object.keys(S.port).length : S.port[n.i]).map(n => `<div class="news ${n.dir > 0 ? 'lo' : ''}">Stocks: ${n.text}</div>`).join('') : ''}
       ${sv.length ? `<div class="sv">${sv.map(x => `<button data-a="${x === 'talk' ? 'talk' : 'sv'}" data-k="${x}" ${x === 'talk' && (!S.energy || S.talked === S.day) ? 'disabled' : ''}>${SV[x]}</button>`).join('')}</div>` : ''}
       ${list.map(g => goodRow(g, goods[g])).join('')}
       ${gone.map(g => `<button class="good" data-a="trade" data-g="${g}"><span><b>${goods[g].name}</b><small>You hold ${S.inv[g]}</small></span><span></span><small>No buyers here</small></button>`).join('')}</main>
-      <footer><button class="btn" data-a="coat">${S.sk ? 'You' : 'Your coat'}</button>${last ? '<button class="btn go" data-a="finish">Cash out</button>' : '<button class="btn go" data-a="ride">Ride the subway</button>'}</footer>`;
+      <footer>${S.sk ? '<button class="btn" data-a="stocks">Stocks</button>' : ''}<button class="btn" data-a="coat">${S.sk ? 'You' : 'Your coat'}</button>${last ? '<button class="btn go" data-a="finish">Cash out</button>' : '<button class="btn go" data-a="ride">Take the Metro</button>'}</footer>`;
   }
   function goodRow(g, m) {
     const p = S.prices[g], have = S.inv[g], x = Math.max(4, Math.min(96, (p - m.lo) / (m.hi - m.lo) * 100)), hot = p > m.hi, cold = p < m.lo;
@@ -133,6 +134,7 @@
     if (V.k === 'trade') return V.side === 'buy' ? G.maxBuy(S, V.g) : S.inv[V.g] || 0;
     if (V.k === 'bank') return V.side === 'in' ? S.cash : S.bank;
     if (V.k === 'shark') return V.side === 'repay' ? Math.min(S.cash, S.debt) : G.maxBorrow(S);
+    if (V.k === 'stock') return V.side === 'sbuy' ? Math.floor(S.cash / G.stockPrice(S, V.i)) : S.port[V.i] || 0;
     if (V.k === 'casino') return S.energy ? Math.min(S.cash, G.BET) : 0;
     if (V.k === 'stash') return V.side === 'in' ? S.inv[V.g] || 0 : Math.min(S.stash[V.g] || 0, G.free(S));
     return 0;
@@ -143,12 +145,14 @@
       if (!p) return `Throw away ${V.n}`;
       return V.side === 'buy' ? `Buy ${V.n} for ${usd(t)}` : `Sell ${V.n} for ${usd(t)}`;
     }
+    if (V.k === 'stock') return `${V.side === 'sbuy' ? 'Buy' : 'Sell'} ${V.n.toLocaleString('en-US')} for ${usd(V.n * G.stockPrice(S, V.i))}`;
     if (V.k === 'casino') return `Bet ${usd(V.n)} on ${V.side}`;
     if (V.k === 'bank') return `${V.side === 'in' ? 'Deposit' : 'Withdraw'} ${usd(V.n)}`;
     if (V.k === 'shark') return `${V.side === 'repay' ? 'Pay back' : 'Borrow'} ${usd(V.n)}`;
     return `${V.side === 'in' ? 'Leave' : 'Take'} ${V.n}`;
   }
   function hint() {
+    if (V.k === 'stock') { const p = G.stockPrice(S, V.i); if (V.side === 'sbuy') return `Leaves ${usd(S.cash - p * V.n)} cash.`; const d = Math.round((p - (S.portCost[V.i] || 0)) * V.n); return `${d >= 0 ? 'Profit' : 'Loss'} ${usd(Math.abs(d))}.`; }
     if (V.k === 'trade' && S.prices[V.g]) {
       if (V.side === 'sell') { const d = Math.round((G.sellPrice(S, V.g) - (S.cost[V.g] || 0)) * V.n), c = G.sellPrice(S, V.g) - S.prices[V.g]; return `${c ? `Your charm adds ${usd(c)} each. ` : ''}${d >= 0 ? 'Profit' : 'Loss'} ${usd(Math.abs(d))}. You paid ${usd(S.cost[V.g] || 0)} each on average.`; }
       return `Leaves ${usd(S.cash - S.prices[V.g] * V.n)} cash and ${G.free(S) - V.n} pockets.`;
@@ -171,14 +175,30 @@
   const note = () => `<p class="note" role="status">${V.note || ''}</p>`;
   const bar = k => { const x = S.sk[k]; return `<div class="sk"><div class="kv" style="border:0;padding:0"><b>${G.SKILLS[k].name}</b><b>${x.lv}</b></div><div class="pips">${Array.from({ length: G.MAX_SKILL }, (_, i) => `<i style="--w:${i < x.lv ? 100 : i === x.lv ? x.xp / G.need(x.lv) * 100 : 0}%"></i>`).join('')}</div><p class="dim">${G.SKILLS[k].does(x.lv)}</p></div>`; };
   const kbar = () => `<div class="sk"><div class="kv" style="border:0;padding:0"><b>Karma</b><b>${G.karmaName(S)}, ${S.karma > 0 ? '+' : ''}${S.karma}</b></div><div class="karma" style="--x:${(S.karma + 100) / 2}%"></div><p class="dim">${S.karma >= 60 ? 'Police mostly leave you alone, strangers help you, and someone will save your life once.' : S.karma >= 20 ? 'Fewer police and muggers, and friends share more.' : S.karma > -20 ? 'Kindness brings luck and quiet police. Cruelty brings fear and money.' : 'Muggers avoid you, collectors hesitate, guns cost 30% less and robberies pay more. But police come more often.'}</p></div>`;
-  const DO = { gym: { str: 'Lift weights', tough: 'Spar' }, courts: { agi: 'Play handball' }, track: { tough: 'Run laps' }, college: { smarts: 'Take a class' }, pub: { charm: 'Work the room' } };
+  const DO = { gym: { str: 'Lift weights', tough: 'Spar' }, courts: { agi: 'Play handball' }, track: { tough: 'Run the hill' }, college: { smarts: 'Take a class' }, pub: { charm: 'Work the room' } };
   const train = at => Object.keys(G.TRAIN[at]).map(k => { const p = G.trainPrice(S, at, k), x = S.sk[k], max = x.lv >= G.MAX_SKILL, left = G.need(x.lv) - x.xp; return bar(k) + `<button class="btn blk" data-a="train" data-at="${at}" data-k="${k}" ${max || !S.energy || S.cash < p ? 'disabled' : ''}>${max ? 'Nothing left to learn' : `${DO[at][k]}, ${p ? usd(p) : 'free'}`}</button>${max ? '' : `<p class="dim" style="margin-top:-8px">${left} more ${left > 1 ? 'sessions' : 'session'} to level ${x.lv + 1}</p>`}`; }).join('');
   const place = (at, text) => () => head(SV[at]) + `<p>${text}</p>` + energy() + note() + train(at);
 
+  const move = x => `<span class="${x >= 0 ? 'up' : 'dn'}">${x >= 0 ? '▲' : '▼'} ${Math.abs(x * 100).toFixed(1)}%</span>`;
+  const past = (i, n) => Array.from({ length: n }, (_, k) => G.quote(S, i, S.day - n + 1 + k).p);
   const SHEETS = {
+    tour() { return head('First time here?') + '<p>Five taps and you will know how everything works.</p><div class="row"><button class="btn" data-a="skip">Skip</button><button class="btn go" data-a="tour">Show me</button></div>'; },
+    stocks() {
+      const v = G.stockValue(S), paid = Object.keys(S.port).reduce((a, i) => a + S.port[i] * S.portCost[i], 0), news = G.stockNews(S);
+      return head('Stocks') + (v ? `<p>Your shares are worth <b>${usd(v)}</b>, ${v >= paid ? 'up' : 'down'} ${usd(Math.abs(v - paid))}.</p>` : '<p>Prices change every day, the same all over town. Shares take no pockets and nobody can mug you for them.</p>') +
+        (news.length ? `<div>${news.map(n => `<p class="${n.dir > 0 ? 'up' : 'dn'}">${n.text}</p>`).join('')}</div>` : '') +
+        `<div class="stl">${G.STOCKS.map((k, i) => `<button class="good" data-a="stock" data-i="${i}"><span><b>${k.name}</b><small>${S.port[i] ? `${S.port[i].toLocaleString('en-US')} shares, ${short(S.port[i] * G.stockPrice(S, i))}` : k.risk}</small></span>${A.spark(past(i, 10))}<span class="pr">${usd(G.stockPrice(S, i))}<small>${move(G.stockMove(S, i))}</small></span></button>`).join('')}</div>`;
+    },
+    stock() {
+      const k = G.STOCKS[V.i], have = S.port[V.i] || 0, n = Math.min(S.day + 9, 20), v = past(V.i, n), r = G.read(S, V.i), first = S.day - n + 1;
+      return head(k.name) + `<div class="kv" style="border:0;padding:0"><b class="big" style="font-size:34px">${usd(G.stockPrice(S, V.i))}</b><span id="tip" style="text-align:right">Today<br>${move(G.stockMove(S, V.i))}</span></div>` + A.chart(v, first, S.portCost[V.i]) +
+        `<p class="dim">${n} days, ${usd(Math.min(...v))} to ${usd(Math.max(...v))}. Touch the line to read a day.</p>` + note() +
+        (r ? `<p>Your read: <b>${r > 0 ? 'up' : 'down'} tomorrow</b>. Right about ${Math.round(G.readOdds(S) * 100)}% of the time.</p>` : S.sk.smarts.lv ? '' : '<p class="dim">Train Smarts to get a read on tomorrow.</p>') +
+        seg([['sbuy', 'Buy'], ['ssell', `Sell (${have.toLocaleString('en-US')})`]]) + picker(limit(), 'Shares') + `<p id="hint" class="dim">${hint()}</p>` + confirm() + '<button class="btn" data-a="stocks">All stocks</button>';
+    },
     gym: place('gym', 'Iron, chalk and a heavy bag held together with tape.'),
     courts: place('courts', 'Old men with bad knees will run you off the wall. Free, if you can take it.'),
-    track: place('track', 'Once around the reservoir. Then again. Free.'),
+    track: place('track', 'Up to the observatory and back. Then again. Free.'),
     college: place('college', 'Night classes. Accounting, mostly. It turns out to be useful.'),
     kitchen() {
       const n = G.donation(S), given = S.gave === S.day;
@@ -218,7 +238,7 @@
     },
     coat() {
       const goods = G.goods(S), inv = Object.keys(S.inv), guns = Object.keys(S.guns), n = G.net(S);
-      return head(S.sk ? S.who || 'You' : 'Your coat') + (S.sk ? `<div class="self">${A.me(Object.fromEntries(Object.keys(S.sk).map(k => [k, S.sk[k].lv])), S.karma)}<p>${G.HOMES[S.home].name}. ${G.job(S).name} material.<br><span class="dim">Train at the gym (Brooklyn), courts (Bronx), track (Central Park), college (Queens) and pub (Lower East Side).</span></p></div>${kbar()}${Object.keys(G.SKILLS).map(bar).join('')}<h2 style="font-size:20px">In your coat</h2>` : '') + `<div>${inv.length ? inv.map(g => kv(`${S.inv[g]} ${goods[g].name}`, `paid ${usd(S.cost[g])} each`)).join('') : '<p class="dim">Nothing to sell in your pockets.</p>'}${S.mode === 'classic' && G.gunCount(S) ? kv('Guns', G.gunCount(S)) : guns.map(i => kv(G.GUNS[i].name, S.guns[i])).join('')}${S.crew ? kv('Runners', `${S.crew}, carrying ${S.crew * 10} more`) : ''}${Object.keys(S.stash).map(g => kv(`${goods[g].name} in the Bronx stash`, S.stash[g])).join('')}</div>
+      return head(S.sk ? S.who || 'You' : 'Your coat') + (S.sk ? `<div class="self">${A.me(Object.fromEntries(Object.keys(S.sk).map(k => [k, S.sk[k].lv])), S.karma)}<p>${G.HOMES[S.home].name}. ${G.job(S).name} material.<br><span class="dim">Train at the gym (Venice), courts (Boyle Heights), trail (Griffith Park), college (Westwood) and pub (Hollywood).</span></p></div>${kbar()}${Object.keys(G.SKILLS).map(bar).join('')}<h2 style="font-size:20px">In your coat</h2>` : '') + `<div>${inv.length ? inv.map(g => kv(`${S.inv[g]} ${goods[g].name}`, `paid ${usd(S.cost[g])} each`)).join('') : '<p class="dim">Nothing to sell in your pockets.</p>'}${S.mode === 'classic' && G.gunCount(S) ? kv('Guns', G.gunCount(S)) : guns.map(i => kv(G.GUNS[i].name, S.guns[i])).join('')}${S.crew ? kv('Runners', `${S.crew}, carrying ${S.crew * 10} more`) : ''}${S.sk && G.stockValue(S) ? kv('Shares', usd(G.stockValue(S))) : ''}${Object.keys(S.stash).map(g => kv(`${goods[g].name} in the Boyle Heights stash`, S.stash[g])).join('')}</div>
         ${S.tips.length ? `<div>${S.tips.map(t => `<p>Tip: ${G.tipText(S, t)}</p>`).join('')}</div>` : ''}
         <div>${kv('Net worth, not counting goods', usd(n))}${kv('Standing', G.rank(n))}${kv('Trading profit so far', usd(S.stats.profit))}</div>`;
     },
@@ -247,7 +267,7 @@
       return head('Doctor') + (S.hp >= G.maxHp(S) ? '<p>You are in perfect health. The doctor is almost disappointed.</p>' : `<p>Health ${S.hp} of ${G.maxHp(S)}. No questions, no paperwork.</p><button class="btn blk" data-a="do" data-t="doctor" ${S.cash < p ? 'disabled' : ''}>Full health for ${usd(p)}</button>`);
     },
     menu() {
-      return head('Menu') + `<button class="btn" data-a="how">How to play</button><button class="btn" data-a="scores">High scores</button><button class="btn" data-a="sound">Sound: ${D.sound ? 'on' : 'off'}</button>${S && !home ? '<button class="btn" data-a="home">Save and go to title</button><button class="btn go" data-a="quit">Abandon this run</button>' : ''}`;
+      return head('Menu') + `<button class="btn" data-a="how">How to play</button>${S && !home ? '<button class="btn" data-a="tour">Take the quick tour</button>' : ''}<button class="btn" data-a="scores">High scores</button><button class="btn" data-a="sound">Sound: ${D.sound ? 'on' : 'off'}</button>${S && !home ? '<button class="btn" data-a="home">Save and go to title</button><button class="btn go" data-a="quit">Abandon this run</button>' : ''}`;
     },
     quit() { return head('Abandon this run?') + `<p>You are on day ${S.day}. This run won't be scored.</p><div class="row"><button class="btn" data-a="close">Keep playing</button><button class="btn go" data-a="drop">Abandon</button></div>`; },
     finish() {
@@ -255,7 +275,7 @@
       return head('Cash out?') + `<p>${left ? `You still hold ${left} goods. They count for nothing.` : 'Your pockets are empty.'}${hid ? ' So does whatever is in the stash.' : ''}</p>${kv('Final net worth', usd(G.net(S)))}<div class="row"><button class="btn" data-a="close">Not yet</button><button class="btn go" data-a="end">Cash out</button></div>`;
     },
     how() {
-      return head('How to play') + `<div class="how"><p><b>Buy low, ride, sell high.</b> Every subway ride costs a day and every market is different. The dot beside each price shows where it sits in its usual range.</p><p><b>Pay the shark.</b> You start with $2,000 and a debt that grows 10% a day. He, the bank and your stash are all in the Bronx.</p><p><b>Watch the news.</b> Red means a price has gone through the roof. Green means it has crashed.</p><p><b>Mind the heat.</b> In Modern, big sales draw police. Lie low by staying put for a day. Runners and guns help; so does running.</p><p><b>Build yourself up.</b> In Modern you get energy each day to train, work or gamble. Strength, toughness, agility, smarts and charm each change how the game plays. A better apartment gives you more energy.</p><p><b>Talk to people.</b> Strangers stop you on the train, and once a day you can spend energy to find somebody yourself. Your skills change your odds, and some people come back days later.</p><p><b>Karma remembers.</b> Help people and the city looks after you. Rob, shoot and look away, and it fears you, but the police take an interest. See yours under You.</p><p><b>Only money counts.</b> On the last day, sell everything, then cash out. Your score is cash plus bank minus debt.</p><p><b>Classic '84</b> has six goods, six stops, no heat, no skills and the old odds, including the weed you really shouldn't smoke.</p></div>`;
+      return head('How to play') + `<div class="how"><p><b>Buy low, ride, sell high.</b> Every ride costs a day and every market is different. The dot beside each price shows where it sits in its usual range.</p><p><b>Pay the shark.</b> You start with $2,000 and a debt that grows 10% a day. He, the bank and your stash are all in Boyle Heights.</p><p><b>Watch the news.</b> Red means a price has gone through the roof. Green means it has crashed.</p><p><b>Mind the heat.</b> In Modern, big sales draw police. Lie low by staying put for a day. Runners and guns help; so does running.</p><p><b>Build yourself up.</b> In Modern you get energy each day to train, work or gamble. Strength, toughness, agility, smarts and charm each change how the game plays. A better apartment gives you more energy.</p><p><b>Talk to people.</b> Strangers stop you on the train, and once a day you can spend energy to find somebody yourself. Your skills change your odds, and some people come back days later.</p><p><b>Karma remembers.</b> Help people and the city looks after you. Rob, shoot and look away, and it fears you, but the police take an interest. See yours under You.</p><p><b>Only money counts.</b> On the last day, sell everything, then cash out. Your score is cash, bank and shares, minus debt.</p><p><b>Stocks</b> trade once a day in Modern, from anywhere. Water is steady. Hypehouse is not. Smarts gives you a read on tomorrow.</p><p><b>Classic '84</b> has six goods, six stops, no heat, no skills and the old odds, including the weed you really shouldn't smoke.</p></div>`;
     },
     scores() {
       const r = D.scores.slice(0, 10), name = x => x.daily ? 'Daily' : x.mode === 'classic' ? "Classic '84" : x.days > 30 ? 'Long haul' : 'Modern';
@@ -265,9 +285,9 @@
 
   /* ---------- title and end ---------- */
   function titleScreen() {
-    const modes = [['modern', 'Modern', '30 days, 12 goods, 8 stops. Skills, jobs, karma and people to meet.'], ['classic', "Classic '84", '30 days, 6 goods, 6 stops. The old rules and the old odds.'], ['long', 'Long haul', 'Modern rules over 60 days.']];
+    const modes = [['modern', 'Modern', '30 days, 12 goods, 8 stops. Stocks, skills, karma and people to meet.'], ['classic', "Classic '84", '30 days, 6 goods, 6 stops. The old rules and the old odds.'], ['long', 'Long haul', 'Modern rules over 60 days.']];
     const best = D.scores[0], done = D.scores.find(x => x.daily === localDay());
-    return `<div class="title"><div style="height:env(safe-area-inset-top,0px);flex:none"></div><div class="scene">${A.scene(3, { name: 'Manhattan skyline', color: '#d62828', b: 'X' }, true)}</div><div class="pad"><h1>Crosstown</h1><p class="lede">Thirty days, $2,000 and a loan shark who can count. Buy low, ride the subway, sell high.${best ? ` Your best is ${usd(best.n)}.` : ''}</p>
+    return `<div class="title"><div style="height:env(safe-area-inset-top,0px);flex:none"></div><div class="scene">${A.scene(3, { name: 'Downtown Los Angeles', color: '#d62828', b: 'X' }, true)}</div><div class="pad"><h1>Crosstown</h1><p class="lede">Thirty days, $2,000 and a loan shark who can count. Buy low, ride the Metro, sell high.${best ? ` Your best is ${usd(best.n)}.` : ''}</p>
       ${S && !S.over ? `<button class="btn go" data-a="resume">Continue, day ${S.day} of ${S.days}</button>` : ''}
       <div class="mode" role="group" aria-label="Rules">${modes.map(m => `<button data-a="mode" data-m="${m[0]}" aria-pressed="${preset === m[0]}">${m[1]}</button>`).join('')}</div><p class="about">${modes.find(m => m[0] === preset)[2]}</p>
       <button class="btn ${S && !S.over ? '' : 'go'}" data-a="new">${S && !S.over ? 'Start over with these rules' : 'Start'}</button>
@@ -279,9 +299,39 @@
     return `<div class="title"><div class="pad" style="padding-top:calc(env(safe-area-inset-top,0px) + 28px);gap:16px"><p class="lede">${S.over.how}${S.over.dead ? ` You made it to day ${S.day}.` : ''}</p><h1>${G.rank(n)}</h1><p class="big">${usd(n)}</p>
       <svg viewBox="0 0 360 116" role="img" aria-label="Net worth by day"><path d="M4 ${y(0)}H356" stroke="#5c5156" stroke-dasharray="3 5"/><path d="M${h.map((v, i) => `${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('L')}" fill="none" stroke="#ff6b61" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${x(h.length - 1)}" cy="${y(h[h.length - 1])}" r="6" fill="#fff"/></svg>
       <p style="font-size:14px;color:#cbc0c4;margin-top:-8px">Net worth by day, counting goods at what you paid</p>
-      <div style="--line:#40363b">${kv("Score, by the 1984 scale", `${sc} of 100`)}${place ? kv('Your ranking for these rules', `${place} of ${mine.length}`) : ''}${kv('Trades', S.stats.trades)}${S.stats.best ? kv('Best sale', `${usd(S.stats.best)}<br><span style="font-weight:400;font-size:14px">${S.stats.bestText}</span>`) : ''}${S.stats.wins ? kv('Shootouts won', S.stats.wins) : ''}${S.sk ? kv('Karma', `${G.karmaName(S)}, ${S.karma > 0 ? '+' : ''}${S.karma}`) : ''}</div>
+      <div style="--line:#40363b">${kv("Score, by the 1984 scale", `${sc} of 100`)}${place ? kv('Your ranking for these rules', `${place} of ${mine.length}`) : ''}${kv('Trades', S.stats.trades)}${S.stats.stocks ? kv('Stock profit', usd(S.stats.stocks)) : ''}${S.stats.best ? kv('Best sale', `${usd(S.stats.best)}<br><span style="font-weight:400;font-size:14px">${S.stats.bestText}</span>`) : ''}${S.stats.wins ? kv('Shootouts won', S.stats.wins) : ''}${S.sk ? kv('Karma', `${G.karmaName(S)}, ${S.karma > 0 ? '+' : ''}${S.karma}`) : ''}</div>
       <button class="btn go" data-a="again">Play again</button><div class="row"><button class="btn" data-a="copy">Copy result</button><button class="btn" data-a="home">Title</button></div></div></div>`;
   }
+
+  /* ---------- the quick tour: a spotlight on the real screen ---------- */
+  let at = -1;
+  const TOUR = [
+    ['main .good', 'This is the market', 'Tap a price to buy or sell. The dot shows if it is cheap (left) or expensive (right) for that item. Buy left, sell right.'],
+    ['.sv', 'Places in this neighborhood', 'You owe a loan shark, and it grows every day. Pay him back in Boyle Heights. Other stops have a gym, a casino, a college and more.'],
+    ['.meters', 'Keep an eye on these', 'Pockets limit what you can carry.', ' Big sales raise heat, which brings police. Energy is for training, work and talking to people.'],
+    ['[data-a=stocks]', 'Stocks', 'Have spare cash? Buy shares from anywhere. They change price every day.'],
+    ['[data-a=ride]', 'Then take the Metro', 'Each ride uses up a day and every stop has its own prices. Sell everything before the last day. Good luck.']
+  ];
+  const offer = () => { if (!D.tour && !S.q.length && !S.over && S.day === 1) V = { k: 'tour' }; };
+  function coach() {
+    const old = $('#coach'); if (old) old.remove();
+    const steps = TOUR.filter(t => $(t[0])), t = steps[at];
+    app.inert = !!t; if (!t) { at = -1; return; }
+    const el = $(t[0]), box = app.getBoundingClientRect(), r = el.getBoundingClientRect(), low = r.top > innerHeight / 2, d = document.createElement('div');
+    d.id = 'coach';
+    d.innerHTML = `<div class="spot" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div><div class="tipbox" role="dialog" aria-labelledby="tour-t" style="left:${box.left + 16}px;width:${box.width - 32}px;${low ? `bottom:${innerHeight - r.top + 18}px` : `top:${r.bottom + 18}px`}"><b id="tour-t">${t[1]}</b><p>${t[2]}${S.sk && t[3] ? t[3] : ''}</p><div class="row"><button class="btn" data-a="stop">${at + 1 < steps.length ? 'Skip' : 'Close'}</button><button class="btn go" data-a="${at + 1 < steps.length ? 'next' : 'stop'}">${at + 1 < steps.length ? `Next (${at + 1} of ${steps.length})` : 'Start playing'}</button></div></div>`;
+    document.body.append(d); d.querySelector('.go').focus({ preventScroll: true });
+  }
+  addEventListener('resize', () => { if (at >= 0) coach(); });
+  // Touch or hover a stock line to read any day
+  function inspect(e) {
+    const c = e.target.closest && e.target.closest('.chart'); if (!c || !V || V.k !== 'stock') return;
+    const v = c.dataset.v.split(','), p = c.dataset.p.split(',').map(x => x.split(' ')), b = c.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 358;
+    const i = Math.max(0, Math.min(v.length - 1, Math.round((x - 10) / 338 * (v.length - 1)))), g = c.querySelector('.cross'), day = +c.dataset.first + i;
+    g.setAttribute('transform', `translate(${p[i][0]} 0)`); g.firstChild.setAttribute('opacity', 1); g.lastChild.setAttribute('cy', p[i][1]);
+    $('#tip').textContent = `${day === S.day ? 'Today' : day > 0 ? `Day ${day}` : `${S.day - day} days ago`}: ${usd(+v[i])}`;
+  }
+  document.addEventListener('pointermove', inspect); document.addEventListener('pointerdown', inspect);
 
   /* ---------- input ---------- */
   function open(k, more = {}) { V = Object.assign({ k, n: 0 }, more); sheet(); }
@@ -292,12 +342,17 @@
     trade(d) { const side = S.inv[d.g] ? 'sell' : 'buy'; open('trade', { g: d.g, side }); V.n = limit(); sheet(); },
     sv(d) { const side = { shark: 'repay', bank: 'in', casino: 'red', stash: Object.keys(S.inv).length ? 'in' : 'out' }[d.k]; open(d.k, { side }); if (d.k === 'shark') { V.n = limit(); sheet(); } },
     ride() { open('ride', { to: null }); },
-    side(d) { const bet = V.n; V.side = d.s; V.n = V.k === 'casino' ? bet : 0; if (V.k !== 'bank' && V.k !== 'casino' && !(V.k === 'shark' && d.s === 'borrow')) V.n = limit(); sheet(); },
+    side(d) { const bet = V.n; V.side = d.s; V.n = V.k === 'casino' ? bet : 0; if (V.k !== 'bank' && V.k !== 'casino' && d.s !== 'sbuy' && !(V.k === 'shark' && d.s === 'borrow')) V.n = limit(); sheet(); },
     pick(d) { V.g = d.g; V.n = limit(); sheet(); },
     step(d) { const unit = ['bank', 'shark', 'casino'].includes(V.k) ? 100 : 1; setN(V.n + unit * d.d); },
     part(d) { setN(limit() * d.f); },
     train(d) { if (act({ t: 'train', at: d.at, k: d.k }, 'buy')) { const x = S.sk[d.k]; V.note = S.last.up ? `${G.SKILLS[d.k].name} is now ${x.lv}.` : 'Good session. Getting there.'; if (S.last.up) sfx('good'); redraw(); } },
     work(d) { if (act({ t: 'work', at: d.at }, 'sell')) { V.note = `Shift done. ${usd(S.last.pay)} earned.`; redraw(); } },
+    stocks() { open('stocks'); },
+    stock(d) { open('stock', { i: +d.i, side: S.port[d.i] ? 'ssell' : 'sbuy' }); },
+    skip() { D.tour = true; save(); V = null; draw(); },
+    tour() { D.tour = true; save(); V = null; draw(); at = 0; coach(); },
+    next() { at++; coach(); }, stop() { at = -1; coach(); },
     talk() { if (act({ t: 'talk' }, 'tap')) draw(); },
     deed(d) {
       if (!act({ t: d.t }, 'tap')) return;
@@ -308,6 +363,10 @@
     wrestle() { if (act({ t: 'wrestle' })) { V.note = S.last.win ? `You win ${usd(S.last.n)}.` : `Your arm hits the table. ${usd(S.last.n)} gone.`; sfx(S.last.win ? 'good' : 'bad'); redraw(); } },
     confirm() {
       const n = V.n; let a, snd = 'tap';
+      if (V.k === 'stock') {
+        const b = V.side === 'sbuy'; if (act({ t: V.side, i: V.i, n }, b ? 'buy' : 'sell')) { V.note = `${b ? 'Bought' : 'Sold'} ${n.toLocaleString('en-US')} ${n > 1 ? 'shares' : 'share'}.`; V.n = 0; redraw(); }
+        return;
+      }
       if (V.k === 'casino') {
         if (act({ t: 'bet', on: V.side, n })) { const l = S.last; V.hit = l.hit; V.spin = true; V.note = `${l.hit[0].toUpperCase() + l.hit.slice(1)}. ${l.win ? `You win ${usd(l.n)}.` : `You lose ${usd(l.n)}.`}`; V.n = Math.min(V.n, limit()); sfx(l.win ? 'good' : 'bad'); redraw(); V.spin = false; }
         return;
@@ -320,7 +379,7 @@
     },
     do(d) { const a = { t: d.t }; if (d.i !== undefined) a.i = +d.i; if (act(a, 'buy')) { if (d.t === 'doctor') V = null; draw(); } },
     go() { const to = V.to; if (act({ t: 'travel', to }, 'ride')) { V = null; ride(); } },
-    ans(d) { if (act({ t: 'answer', yes: !!d.y, i: +d.i || 0 }, 'tap')) draw(); },
+    ans(d) { if (act({ t: 'answer', yes: !!d.y, i: +d.i || 0 }, 'tap')) { offer(); draw(); } },
     fight(d) { const hp = S.hp; if (act({ t: 'fight', how: d.h }, d.h === 'shoot' ? 'shot' : 'tap')) { if (!S.over && S.hp < hp) sfx('bad'); draw(); } },
     end() { if (act({ t: 'finish' })) { V = null; draw(); } },
     home() { home = true; if (S && S.over) S = null; V = null; draw(); },

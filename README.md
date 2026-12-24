@@ -22,4 +22,5 @@ A free Apple ID works; the app then needs reinstalling every 7 days.
 
 - **Classic '84** follows the TI-82/83 port (gist mattmanning/1002653): price ranges, the 20-sided event roll, $5,000 debt at 10% a day, 6% bank interest, 50% hit and run chances, the 0 to 100 score. The stash and the one-loan-per-visit limit are additions.
 - **Modern** follows dopewars (github.com/benmwebb/dopewars): 12 goods, price ranges, ×4 and ÷4 markets, 5% bank interest, guns, police ratings, hired help, a doctor. New here: heat, lying low, true tips, collectors, price memory, the daily run, long games.
-- **Skills** (Modern and Long haul) are modelled on Stick RPG: daily energy, five trainable skills, jobs, a casino, arm wrestling, apartments and karma.
+- **Skills** (Modern and Long haul) are modelled on Stick RPG: daily energy, five trainable skills, jobs, a casino, arm wrestling, apartments and karma. Eight fictional companies trade on a daily stock market.
+- The city is Los Angeles; the 1984 original was set in New York.

@@ -8,7 +8,7 @@ const clear = s => { let n = 0; while (!s.over && (s.q.length || s.fight)) { if 
 const check = s => {
   for (const k of ['cash', 'bank', 'debt']) assert(Number.isSafeInteger(s[k]) && s[k] >= 0, k + ' ' + s[k]);
   assert(G.used(s) <= G.capacity(s), 'over capacity');
-  for (const o of [s.inv, s.stash, s.guns]) for (const g in o) assert(Number.isInteger(o[g]) && o[g] > 0, g);
+  for (const o of [s.inv, s.stash, s.guns, s.port || {}]) for (const g in o) assert(Number.isInteger(o[g]) && o[g] > 0, g);
   assert(s.hp >= 0 && s.hp <= G.maxHp(s) && s.day <= s.days);
   if (s.sk) { assert(s.energy >= 0 && s.energy <= G.maxEnergy(s)); for (const k in s.sk) assert(s.sk[k].lv <= 10); assert(Number.isInteger(s.karma) && Math.abs(s.karma) <= 100); }
   for (const g in s.inv) assert(s.cost[g] >= 0);
@@ -66,6 +66,16 @@ const check = s => {
   const s = G.create({ seed: 1 }); s.flags = { dolores: 1 }; s.day = 5; G.act(s, { t: 'talk' }); assert.equal(s.q[0].id, 'dolores2'); // friends come back
   console.log(Object.keys(T).length, 'conversations,', ends, 'ways to end one');
 }
+{ // stocks: integers, fixed by the seed, counted in net worth, tradeable, absent from classic
+  const s = G.create({ seed: 4 }), p = G.stockPrice(s, 2), n0 = G.net(s);
+  assert(G.act(s, { t: 'sbuy', i: 2, n: 5 })); assert.equal(s.cash, 2000 - 5 * p); assert.equal(G.net(s), n0); assert(!G.act(s, { t: 'ssell', i: 2, n: 6 })); assert(!G.act(s, { t: 'sbuy', i: 99, n: 1 })); assert(!G.act(s, { t: 'sbuy', i: 2, n: 1e9 }));
+  assert(G.act(s, { t: 'ssell', i: 2, n: 5 })); assert.equal(s.cash, 2000); assert.deepEqual(s.port, {});
+  assert(!G.act(G.create({ mode: 'classic', seed: 4 }), { t: 'sbuy', i: 2, n: 1 }));
+  const old = G.create({ seed: 4 }); delete old.port; delete old.portCost; delete old.told; delete old.flags; G.upgrade(old); assert.deepEqual(old.port, {});
+  const grow = G.STOCKS.map(() => []); let right = 0, all = 0;
+  for (let seed = 0; seed < 1500; seed++) G.STOCKS.forEach((k, i) => { const w = G.walk(seed * 77, i); assert(w.length === 71 && w.every(d => Number.isSafeInteger(d.p) && d.p >= 5)); grow[i].push(w[39].p / w[10].p); const x = G.create({ seed: seed * 77 }); if (seed < 300) { x.sk.smarts.lv = 10; all++; if (G.read(x, i) === (G.quote(x, i, 2).p >= G.stockPrice(x, i) ? 1 : -1)) right++; } });
+  console.log('30-day stock growth, p10/median/p90:', G.STOCKS.map((k, i) => { const g = grow[i].sort((a, b) => a - b); return `${k.id} ${[150, 750, 1350].map(j => g[j].toFixed(1)).join('/')}`; }).join('  ')); assert(right / all > 0.75 && right / all < 0.85);
+}
 { // tips are true
   let n = 0;
   for (let i = 0; i < 300; i++) { const s = G.create({ seed: i }); s.at = 1; if (G.act(s, { t: 'tip' })) { n++; const t = s.tips[0]; assert(G.market(s, t.day, t.at).news.some(x => x.g === t.g && x.dir === t.dir)); } }
@@ -83,13 +93,13 @@ for (let i = 0; i < 4000; i++) {
   for (let j = 0; j < 600 && !s.over; j++) {
     const g = ids[rnd(ids.length)], n = rnd(40) + 1;
     const a = [{ t: 'buy', g, n: G.maxBuy(s, g) }, { t: 'sell', g, n }, { t: 'travel', to: rnd(8) }, { t: 'finish' }, { t: 'deposit', n: n * 50 }, { t: 'withdraw', n: n * 50 }, { t: 'borrow', n: 5000 }, { t: 'repay', n: n * 100 }, { t: 'stash', g, n }, { t: 'unstash', g, n }, { t: 'gun', i: rnd(4) }, { t: 'sellgun', i: rnd(4) }, { t: 'hire' }, { t: 'tip' }, { t: 'doctor' }, { t: 'dump', g, n }, { t: 'train', at: ['gym', 'courts', 'track', 'college', 'pub'][rnd(5)], k: ['str', 'tough', 'agi', 'smarts', 'charm'][rnd(5)] }, { t: 'work', at: rnd(2) ? 'office' : 'burgers' }, { t: 'wrestle' }, { t: 'rob' }, { t: 'volunteer' }, { t: 'donate' }, { t: 'bet', on: ['red', 'black', 'green'][rnd(3)], n: n * 100 }, { t: 'home', i: rnd(5) },
-      { t: 'answer', yes: rnd(2) > 0, i: rnd(4) }, { t: 'answer', i: 0 }, { t: 'talk' }, { t: 'fight', how: ['run', 'shoot', 'drop', 'leave'][rnd(4)] }][rnd(28)];
+      { t: 'answer', yes: rnd(2) > 0, i: rnd(4) }, { t: 'answer', i: 0 }, { t: 'talk' }, { t: 'sbuy', i: rnd(9), n }, { t: 'ssell', i: rnd(9), n }, { t: 'fight', how: ['run', 'shoot', 'drop', 'leave'][rnd(4)] }][rnd(30)];
     if (G.act(s, a)) k++; check(s);
   }
 }
 console.log('rules ok,', k, 'random moves checked');
 // balance: a sensible player who remembers normal ranges, runs from cops, pays the shark early
-for (const [mode, train, lean] of [['classic'], ['modern'], ['modern', true], ['modern', true, 1], ['modern', true, -1]]) {
+for (const [mode, train, lean, invest] of [['classic'], ['modern'], ['modern', false, 0, true], ['modern', true], ['modern', true, 1], ['modern', true, -1]]) {
   const nets = []; let dead = 0, fights = 0;
   for (let i = 0; i < 2000; i++) {
     const s = G.create({ mode, seed: 9000 + i }); s.lean = lean; const D = G.goods(s), mid = g => (D[g].lo + D[g].hi) / 2;
@@ -99,8 +109,10 @@ for (const [mode, train, lean] of [['classic'], ['modern'], ['modern', true], ['
       for (const g of Object.keys(s.inv)) if (s.prices[g] && (last || s.prices[g] > Math.max(s.cost[g] * 1.05, mid(g)))) G.act(s, { t: 'sell', g, n: s.inv[g] });
       if (s.at === 0 && s.debt && s.cash > s.debt * 1.3) G.act(s, { t: 'repay', n: s.debt });
       if (last) { G.act(s, { t: 'finish' }); break; }
+      if (invest) for (const i in s.port) G.act(s, { t: 'ssell', i: +i, n: s.port[i] });
       const best = Object.keys(s.prices).filter(g => s.prices[g] < mid(g) * 0.9 && G.maxBuy(s, g)).sort((a, b) => (mid(b) - s.prices[b]) * G.maxBuy(s, b) - (mid(a) - s.prices[a]) * G.maxBuy(s, a))[0];
       if (best) G.act(s, { t: 'buy', g: best, n: G.maxBuy(s, best) });
+      if (invest && !(s.debt && s.cash > s.debt)) { const i = s.day % 8, n = Math.floor(s.cash * 0.8 / G.stockPrice(s, i)); if (n) G.act(s, { t: 'sbuy', i, n }); }
       let to; if (s.debt && s.cash > s.debt * 1.5 && s.at) to = 0; else do to = rnd(mode === 'classic' ? 6 : 8); while (to === s.at);
       for (const at of G.services(s)) for (const k in G.TRAIN[at] || {}) while (train && s.cash > 5 * G.trainPrice(s, at, k) && G.act(s, { t: 'train', at, k }));
       if (lean > 0) { G.act(s, { t: 'donate' }); while (G.act(s, { t: 'volunteer' })); }
@@ -110,5 +122,5 @@ for (const [mode, train, lean] of [['classic'], ['modern'], ['modern', true], ['
     nets.push(s.over.net); if (s.over.dead) dead++;
   }
   nets.sort((a, b) => a - b);
-  console.log(mode, train ? 'trained' : '', lean ? (lean > 0 ? 'kind' : 'cruel') : '', 'median', nets[1000], 'p10', nets[200], 'p90', nets[1800], 'died', (dead / 20).toFixed(1) + '%', 'fights/game', (fights / 2000).toFixed(2));
+  console.log(mode, train ? 'trained' : '', invest ? 'invests' : '', lean ? (lean > 0 ? 'kind' : 'cruel') : '', 'median', nets[1000], 'p10', nets[200], 'p90', nets[1800], 'died', (dead / 20).toFixed(1) + '%', 'fights/game', (fights / 2000).toFixed(2));
 }
