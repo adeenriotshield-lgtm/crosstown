@@ -1,31 +1,61 @@
 {
  "Asphalt": {
   "tex": "Asphalt",
-  "tile": 5
+  "tile": 4,
+  "tint": [
+   0.42,
+   0.42,
+   0.44
+  ]
  },
  "Pavement": {
   "tex": "Pavement",
-  "tile": 3
+  "tile": 3,
+  "tint": [
+   0.95,
+   0.97,
+   1.02
+  ]
  },
  "Concrete": {
   "tex": "Concrete",
-  "tile": 6,
-  "inst": 1
+  "tile": 3.2,
+  "inst": 1,
+  "tint": [
+   1.35,
+   1.3,
+   1.22
+  ]
  },
  "Brick": {
   "tex": "Brick",
-  "tile": 2,
-  "inst": 1
+  "tile": 1.5,
+  "inst": 1,
+  "tint": [
+   1.02,
+   0.78,
+   0.68
+  ]
  },
  "Limestone": {
   "tex": "Limestone",
-  "tile": 4.8,
-  "inst": 1
+  "tile": 3,
+  "inst": 1,
+  "tint": [
+   1.12,
+   1.22,
+   1.42
+  ]
  },
  "Stucco": {
   "tex": "Stucco",
-  "tile": 3,
-  "inst": 1
+  "tile": 2,
+  "inst": 1,
+  "tint": [
+   0.95,
+   0.93,
+   0.9
+  ]
  },
  "Metal": {
   "tex": "Metal",
@@ -34,17 +64,32 @@
  },
  "Roof": {
   "tex": "Roof",
-  "tile": 3,
-  "size": 1
+  "tile": 2.2,
+  "size": 1,
+  "tint": [
+   0.7,
+   0.78,
+   0.88
+  ]
  },
  "Grass": {
   "tex": "Grass",
-  "tile": 3,
-  "size": 1
+  "tile": 2,
+  "size": 1,
+  "tint": [
+   0.62,
+   0.95,
+   0.5
+  ]
  },
  "Bark": {
   "tex": "Bark",
-  "tile": 1.5
+  "tile": 1.3,
+  "tint": [
+   0.8,
+   0.72,
+   0.62
+  ]
  },
  "Leaf": {
   "tex": "Leaf",
@@ -76,11 +121,11 @@
  },
  "Wood": {
   "tex": "Bark",
-  "tile": 1.5,
+  "tile": 1.3,
   "tint": [
-   1.1,
-   0.7,
-   0.45
+   0.75,
+   0.42,
+   0.24
   ]
  },
  "Fabric": {

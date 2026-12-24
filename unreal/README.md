@@ -34,7 +34,7 @@ Not in it yet: sound, gun poses, skills, gangs, stocks, the lab, conversations, 
 
 ## How it is made
 
-- `ArtTools/`: Python that makes every texture, model and the city layout. `textures.py`, `preview.py rooms` and `export.py` write `Art/` and `Content/Data/`. `preview.py` renders a picture with Blender.
+- `ArtTools/`: Python that makes every texture, model and the city layout. `textures.py`, `scans.py` (real scanned surfaces from Poly Haven, CC0), `preview.py rooms` and `export.py`, run in that order, write `Art/` and `Content/Data/`. `preview.py` renders a picture with Blender.
 - `Source/Crosstown/Core/`: rules and traffic logic with no Unreal code. `Tests/run.sh` checks it against the original game.
 - `Source/Crosstown/`: the game. `CtCity` builds the streets at start, `CtGameMode` runs traffic, people and police.
 - `Content/Python/setup_crosstown.py`: brings the art into Unreal.
