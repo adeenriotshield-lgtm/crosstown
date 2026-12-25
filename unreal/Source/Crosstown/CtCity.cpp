@@ -194,6 +194,25 @@ bool ACtCity::FindParked(const FVector& P, float Range, FCtParked& Out) const
 	}
 	return Out.Index >= 0;
 }
+bool ACtCity::ShopWindow(const FVector& P, int32 Nth, FVector& Stand, FVector& Glass) const
+{
+	TArray<TPair<double, FTransform>> Found;
+	for (const auto& Pair : Placed) for (const TCHAR* K : { TEXT("SM_Brick_G"), TEXT("SM_Stucco_G"), TEXT("SM_Deco_G") })
+		if (Pair.Value && Pair.Key.ToString().StartsWith(K)) for (int32 I = 0; I < Pair.Value->GetInstanceCount(); I++)
+		{
+			FTransform T; if (!Pair.Value->GetInstanceTransform(I, T, true)) break;
+			const double D = FVector::Dist2D(T.GetLocation(), P); if (D < 12000 && FMath::Abs(T.GetLocation().Z - P.Z) < 400) Found.Add(TPair<double, FTransform>(D, T));
+		}
+	Found.Sort([](const TPair<double, FTransform>& A, const TPair<double, FTransform>& B) { return A.Key < B.Key; });
+	if (!Found.IsValidIndex(Nth)) return false;
+	const FTransform& T = Found[Nth].Value; Glass = T.TransformPosition(FVector(160, 0, 200));
+	for (const double Side : { -1.0, 1.0 })   // the street side is the one with no roof over it
+	{
+		Stand = Glass + T.GetRotation().GetRightVector() * Side * 330; FHitResult H;
+		if (GetWorld()->LineTraceSingleByChannel(H, Stand + FVector(0, 0, 25000), Stand - FVector(0, 0, 500), ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(CtRoof), true, nullptr)) && H.ImpactPoint.Z < Glass.Z) return true;
+	}
+	return false;
+}
 void ACtCity::TakeParked(const FCtParked& Car)
 {
 	if (Car.Mesh.StartsWith(TEXT("veh")))

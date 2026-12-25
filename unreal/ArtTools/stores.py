@@ -10,28 +10,40 @@ def model(n):   # a finished scan, as a Mesh
 # kind: board text, board colours, inside wall, floor, awning colour
 STORES = {'shark': ('QUICK LOANS', (150, 26, 26), 'white'), 'bank': ('CITY BANK', (14, 60, 46), 'white'), 'stash': ('U-STORE', (222, 120, 24), 'white'), 'smoke': ('SMOKE SHOP', (22, 92, 48), (240, 236, 200)), 'pub': ('THE PUB', (42, 26, 20), (240, 196, 96)), 'bags': ('LUGGAGE', (96, 52, 28), 'white'),
           'kitchen': ('SOUP KITCHEN', (236, 228, 208), (120, 36, 24)), 'garden': ('GARDEN CENTER', (32, 104, 52), 'white'), 'corner': ('CORNER STORE', (240, 188, 40), (30, 30, 30)), 'doctor': ('WALK-IN DOCTOR', (244, 246, 246), (190, 24, 30)), 'guns': ('GUN SHOP', (58, 62, 54), 'white'), 'pharmacy': ('PHARMACY', (238, 246, 240), (16, 120, 66))}
-COLS, ROWS = 8, 4
+COLS, ROWS = 8, 8
 def pack(m, x, y, z, a, b, h, k=None, back=False, turn=0):   # a printed box standing at x, y with its label on the front
     k = int(rng.integers(COLS * ROWS)) if k is None else k; u, v = k % COLS / COLS, k // COLS / ROWS; U = [[u + .003, v + 1 / ROWS - .003], [u + 1 / COLS - .003, v + 1 / ROWS - .003], [u + 1 / COLS - .003, v + .003], [u + .003, v + .003]]; q = Mesh(); a /= 2; b /= 2
     for p in (((-a, -b), (a, -b)), ((a, -b), (a, b)), ((a, b), (-a, b)), ((-a, b), (-a, -b))): q.quad('Products', (*p[0], 0), (*p[1], 0), (*p[1], h), (*p[0], h), uv=U)
     q.quad('Products', (-a, -b, h), (a, -b, h), (a, b, h), (-a, b, h), uv=[U[3]] * 4); m.add(q, (x, y, z), turn)
+def can(m, x, y, z, r, h, k):   # a tin with its label wrapped round it
+    u, v = k % COLS / COLS, k // COLS / ROWS; n = 14; a = np.linspace(0, math.tau, n + 1) - math.pi / 2; P = np.stack([np.cos(a), np.sin(a), a * 0], 1); s = (np.arange(n + 1) / n * 2 + .5) % 1
+    for i in range(n): e, f = s[i], s[i + 1] or 1.; m.raw('Products', [P[i] * r + (x, y, z + .004), P[i + 1] * r + (x, y, z + .004), P[i + 1] * r + (x, y, z + h - .004), P[i] * r + (x, y, z + h - .004)], P[[i, i + 1, i + 1, i]], [[u + (.02 + .96 * q) / COLS, v + p / ROWS] for q, p in ((e, .97), (f if f > e else 1, .97), (f if f > e else 1, .03), (e, .03))], [[0, 1, 2], [0, 2, 3]])
+    m.cyl('Metal', x, y, z, z + h, r * .985, seg=14)
 def shelf(m, x, y, L, yaw=0., high=2.1, step=.42, fill=True):   # against a wall, front facing -Y before turning
     q = Mesh(); q.box('DarkMetal', -L / 2, L / 2, .38, .42, 0, high)
     for s in (-L / 2, L / 2): q.box('DarkMetal', s - .02, s + .02, 0, .42, 0, high)
     for z in np.arange(.12, high - .2, step):
-        q.box('SignWhite', -L / 2, L / 2, 0, .4, z, z + .03); q.box('YellowPaint', -L / 2, L / 2, -.012, 0, z - .01, z + .035, 'Y'); t = -L / 2 + .08
+        q.box('SignWhite', -L / 2, L / 2, 0, .4, z, z + .03); q.box('Metal', -L / 2, L / 2, -.012, 0, z - .012, z + .034, 'Y'); [q.box(('SignWhite', 'SignWhite', 'YellowPaint')[rng.integers(3)], p - .034, p + .034, -.015, -.012, z - .008, z + .03, 'Y') for p in np.arange(-L / 2 + .16, L / 2 - .1, .3)]; t = -L / 2 + .08
         while fill and t < L / 2 - .3:
             k = int(rng.integers(COLS * ROWS)); a = rng.uniform(.12, .24); h = rng.uniform(.16, step - .12); n = int(rng.integers(2, 5))
+            if rng.random() < .3:
+                for _ in range(n + 1):
+                    if t + .09 > L / 2 - .05: break
+                    [can(q, t + .042, .07 + .09 * j, z + .03 + e, .04, .115, k) for j in range(2) for e in ((0, .118) if step > .4 and j == 0 else (0,))]; t += .09
+                continue
             for _ in range(n):
                 if t + a > L / 2 - .05: break
                 pack(q, t + a / 2, .14, z + .03, a, .2, h, k); t += a + .012
     m.add(q, (x, y, 0), yaw)
-def counter(m, x0, x1, y, mat='Wood', deep=.7): m.box(mat, x0, x1, y, y + deep, 0, .95); m.box('Limestone', x0 - .04, x1 + .04, y - .05, y + deep + .04, .95, 1.0)
+def counter(m, x0, x1, y, mat='Wood', deep=.7): m.box(mat, x0, x1, y, y + deep, .1, .95); m.box('Black', x0 + .03, x1 - .03, y + .05, y + deep, 0, .1); n = max(1, round((x1 - x0) / .8)); [m.box(mat, x0 + (x1 - x0) * (i + q) / n - (.05 if q else 0), x0 + (x1 - x0) * (i + q) / n + (0 if q else .05), y - .018, y, .2, .85, 'zZY') for i in range(n) for q in (0, 1)]; [m.box(mat, x0, x1, y - .018, y, a, b, 'Y') for a, b in ((.1, .2), (.85, .95))]; m.box('Limestone', x0 - .04, x1 + .04, y - .05, y + deep + .04, .95, 1.0)
 def shell(kind, wall='Stucco', floor='Limestone', open_front=False):
     m = Mesh(); f = .025; m.quad(floor, (-w, 0, f), (w, 0, f), (w, D, f), (-w, D, f)); m.quad('Stucco', (-w, D, TOP - .6), (w, D, TOP - .6), (w, 0, TOP - .6), (-w, 0, TOP - .6))
     m.quad(wall, (-w + .15, 0, 0), (-w + .15, D, 0), (-w + .15, D, TOP), (-w + .15, 0, TOP)); m.quad(wall, (w - .15, D, 0), (w - .15, 0, 0), (w - .15, 0, TOP), (w - .15, D, TOP)); m.quad(wall, (-w, D - .1, 0), (w, D - .1, 0), (w, D - .1, TOP), (-w, D - .1, TOP)); m.box('Concrete', -w, w, D, D + .1, 0, TOP)
     for s in (-1, 1): a, b = sorted((s * w, s * (w - .3))); m.box('Concrete', a, b, -.1, .3, 0, TOP); a, b = sorted((s * (w - .3), s * 1.35)); m.box('Limestone', a, b, 0, .22, 0, .5); m.box('DarkMetal', a, b, .06, .14, .5, .56); m.box('DarkMetal', a, b, .06, .14, 2.86, 2.95); m.box('DarkMetal', s * 1.35 - .05, s * 1.35 + .05, .02, .2, 0, 3); m.box('DarkMetal', s * 2.85 - .03, s * 2.85 + .03, .06, .14, .5, 2.9)
     m.box('Concrete', -w, w, -.1, .3, 2.95, TOP); k = list(STORES).index(kind) / len(STORES); e = 1 / len(STORES); m.box('DarkMetal', -w + .35, w - .35, -.24, -.1, 3.08, 4.1); m.quad('StoreSign', (-w + .42, -.25, 3.13), (w - .42, -.25, 3.13), (w - .42, -.25, 4.05), (-w + .42, -.25, 4.05), uv=[[0, k + e], [1, k + e], [1, k], [0, k]])
+    [m.box('Metal', x - .012, x + .012, .3, D - .1, TOP - .606, TOP - .598, 'Z') for x in np.arange(-w + .5, w - .2, .6)]; [m.box('Metal', -w + .15, w - .15, y - .012, y + .012, TOP - .606, TOP - .598, 'Z') for y in np.arange(.6, D - .1, .6)]
+    for s, k2 in ((-1, k * 12 % 8), (1, (k * 12 + 3) % 8)):   # framed posters over the shelves
+        for i, y in enumerate((1.7, 4.2)): j = int(k2 + i * 5) % 8; u, v = j % 2 / 2, j // 2 / 4; x = s * (w - .19); a, b = (y - .75, y + .75) if s < 0 else (y + .75, y - .75); m.box('DarkMetal', *sorted((s * (w - .15), s * (w - .185))), y - .78, y + .78, 2.77, 3.38); m.quad('Poster', (x, a, 2.8), (x, b, 2.8), (x, b, 3.35), (x, a, 3.35), uv=[[u, v + .25], [u + .5, v + .25], [u + .5, v], [u, v]])
     for x in (-2.6, 0, 2.6):
         for y in (1.9, 4.9): m.box('ShopLight', x - .6, x + .6, y - .14, y + .14, TOP - .66, TOP - .62)
     m.add(model('SM_Camera'), (w - .5, -.12, 2.72)); m.box('Black', -1.2, 1.2, .3, 1.5, .03, .045); return m
@@ -107,12 +119,8 @@ def pictures(folder):
         x, y = k % 4 * 1024, k // 4 * 256; bg, fg = hues[(k * 5 + k // 8) % 8]; q.rectangle((x, y, x + 1023, y + 255), bg); s = 210
         while q.textlength(t, big(s)) > 900: s -= 6
         q.text((x + 512, y + 134), t, fg, big(s), anchor='mm'); k % 3 == 0 and q.rectangle((x + 12, y + 12, x + 1011, y + 243), outline=fg, width=6)
-    B.save(folder + '/T_ShopNames.jpg', quality=92); A.save(folder + '/T_Stores.jpg', quality=93); A = Image.new('RGB', (2048, 1024)); d = ImageDraw.Draw(A); r = np.random.default_rng(2)
-    for k, t in enumerate('OAT RINGS,SUNNY CRISPS,MESA COLA,EL PATO SAUCE,DAWN SOAP,LUNA MILK,PALM JUICE,RICE,CACTUS TEA,HOT CHIPS,CANELA,BEANS,VOLT,FROSTY,NOODLES,HONEY,COFFEE,SALT,PEACHES,TUNA,CORN,MINTS,GUM,BATTERIES,PAPERS,LIGHTERS,INCENSE,CANDLES,SPARK,COCOA,PASTA,TOMATO'.split(',')):
-        x, y = k % 8 * 256, k // 8 * 256; c = tuple(int(v) for v in np.array(__import__('colorsys').hsv_to_rgb((k * .381) % 1, r.uniform(.55, .9), r.uniform(.55, .95))) * 255); e = tuple(int(v * .55) for v in c); d.rectangle((x, y, x + 255, y + 255), c); d.rectangle((x, y + 190, x + 255, y + 255), e); d.ellipse((x + 58, y + 88, x + 198, y + 210), (250, 244, 226)); d.ellipse((x + 84, y + 106, x + 172, y + 192), e); s = 84
-        while d.textlength(t, big(s)) > 232: s -= 3
-        d.text((x + 128, y + 50), t, 'white', big(s), anchor='mm'); d.text((x + 128, y + 226), ('NET WT 12 OZ', 'FAMILY SIZE', 'NEW LOOK', '2 FOR 1')[k % 4], 'white', big(30), anchor='mm')
-    A.save(folder + '/T_Products.jpg', quality=92); G = (0, 104, 66); A = Image.new('RGB', (2048, 640), G); d = ImageDraw.Draw(A); d.rounded_rectangle((14, 14, 2033, 625), 40, outline='white', width=10)
+    B.save(folder + '/T_ShopNames.jpg', quality=92); A.save(folder + '/T_Stores.jpg', quality=93)
+    G = (0, 104, 66); A = Image.new('RGB', (2048, 640), G); d = ImageDraw.Draw(A); d.rounded_rectangle((14, 14, 2033, 625), 40, outline='white', width=10)
     d.text((1024, 190), 'FREEWAY   ALL AREAS', 'white', big(220), anchor='mm'); d.text((1024, 420), 'DRIVE THROUGH TO CHOOSE WHERE TO GO', 'white', big(112), anchor='mm'); [d.polygon([(x, 500), (x - 46, 550), (x - 16, 550), (x - 16, 604), (x + 16, 604), (x + 16, 550), (x + 46, 550)], 'white') for x in (400, 1024, 1648)]; A.save(folder + '/T_Exit.jpg', quality=93)
 # the sign over every road out of a neighborhood: drive under it. Centre of the road at x = 0, read from -Y
 m = Mesh()

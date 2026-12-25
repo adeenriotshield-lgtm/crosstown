@@ -9,9 +9,9 @@ def put(name, m, col=2): KIT[name] = (m, col); return m
 # ---------------------------------------------------------------- facades
 # Each style has a bay width W, floor height H, a street level bay, a typical bay, a top bay and a corner post.
 STYLE = {}
-def pane(m, x0, x1, z0, z1, y, frame='DarkMetal', rows=2, cols=1, f=.05, glass='Window'):
+def pane(m, x0, x1, z0, z1, y, frame='DarkMetal', rows=2, cols=1, f=.05, glass='Window', of=None):
     """A glazed opening with real frames. Each pane's glass UV covers one room picture (0..1)."""
-    m.quad(glass, (x0, y + .05, z0), (x1, y + .05, z0), (x1, y + .05, z1), (x0, y + .05, z1), uv=[[0, 1], [1, 1], [1, 0], [0, 0]])
+    m.quad(glass, (x0, y + .05, z0), (x1, y + .05, z0), (x1, y + .05, z1), (x0, y + .05, z1), uv=[[0, 1], [1, 1], [1, 0], [0, 0]] if not of else [[2 + (x - of[0]) / (of[1] - of[0]), (of[3] - z) / (of[3] - of[2])] for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))])   # of: the part of a wider window that a door shows
     for a, b in ((x0, x0 + f), (x1 - f, x1)): m.box(frame, a, b, y, y + .06, z0, z1, 'zZY')
     for a, b in ((z0, z0 + f), (z1 - f, z1)): m.box(frame, x0, x1, y, y + .06, a, b, 'xXY')
     for i in range(1, cols): x = x0 + (x1 - x0) * i / cols; m.box(frame, x - f / 2, x + f / 2, y + .005, y + .06, z0, z1, 'zZY')
@@ -32,7 +32,7 @@ def style(name, W, H, G, ground, mid, top, post, wall):
 def shop(W, G, wall, door=False):
     m = Mesh(); z = G - 1.25
     if door:   # the bay with the way in: a set-back door with a step, a pull and a light over it
-        a, b = W / 2 - .62, W / 2 + .62; hole(m, wall, W, G, a, b, .1, z, .75, 'Concrete'); pane(m, a, b, .12, 2.35, .62, rows=1, cols=1, f=.1, glass='Shop'); pane(m, a, b, 2.4, z, .62, rows=1, cols=1, glass='Shop'); m.box('DarkMetal', a, b, .58, .7, 2.33, 2.42); m.box('Metal', b - .2, b - .16, .5, .56, .85, 1.5); m.box('Metal', a + .1, b - .1, .6, .62, .14, .36); m.box('Black', a + .08, b - .08, .1, .6, .1, .115)
+        a, b = W / 2 - .62, W / 2 + .62; hole(m, wall, W, G, a, b, .1, z, .75, 'Concrete'); pane(m, a, b, .12, 2.35, .62, rows=1, cols=1, f=.1, glass='Shop', of=(.22, W - .22, .1, z)); pane(m, a, b, 2.4, z, .62, rows=1, cols=1, glass='Shop', of=(.22, W - .22, .1, z)); m.box('DarkMetal', a, b, .58, .7, 2.33, 2.42); m.box('Metal', b - .2, b - .16, .5, .56, .85, 1.5); m.box('Metal', a + .1, b - .1, .6, .62, .14, .36); m.box('Black', a + .08, b - .08, .1, .6, .1, .115)
         for u in (a - .42, b + .42): m.box(wall, u - .2, u + .2, -.05, 0, .3, z, 'Y'); m.box('DarkMetal', u - .05, u + .05, -.2, -.05, 2.3, 2.62); m.box('LampGlow', u - .035, u + .035, -.18, -.08, 2.26, 2.3)
     else:
         hole(m, wall, W, G, .22, W - .22, .45, z, .35, 'Concrete'); pane(m, .22, W - .22, .45, z, .3, rows=1, cols=2, glass='Shop'); m.box('DarkMetal', .22, W - .22, .27, .3, z - .62, z - .56); m.box('Concrete', .16, W - .16, -.08, .02, .38, .47, 'Y')
@@ -92,7 +92,7 @@ m = Mesh().box('Metal', -1.3, 1.3, -.9, .9, .25, 1.7); [m.box('DarkMetal', -1.2,
 m = Mesh(); [m.cyl('DarkMetal', x, y, 0, 3, .09, seg=8) for x in (-1.2, 1.2) for y in (-1.2, 1.2)]; m.cyl('Wood', 0, 0, 3, 6.4, 1.75, 1.7, 28); m.cyl('DarkMetal', 0, 0, 6.4, 7.6, 1.85, .05, 28); [m.cyl('DarkMetal', 0, 0, z, z + .06, 1.79, seg=28) for z in (3.3, 4, 4.7, 5.4, 6.1)]; put('SM_WaterTank', m, 1)
 m = Mesh().box('Stucco', -2.2, 2.2, -1.8, 1.8, 0, 3.1); m.box('Stucco', -2.35, 2.35, -1.95, 1.95, 3.1, 3.3); m.box('DarkMetal', -.5, .5, -1.85, -1.8, 0, 2.2); put('SM_RoofHut', m, 1)
 m = Mesh(); m.cyl('Metal', 0, 0, 0, 12, .3, .16, 12); m.cyl('Metal', 0, 0, 12, 26, .14, .04, 10); m.cyl('Beacon', 0, 0, 26, 26.4, .2, seg=10); put('SM_Mast', m, 0)
-m = Mesh(); [m.box(a, -6, 6, y, y + .05, 2.2, 6.6) for a, y in (('Billboard', -.2),)]; m.box('DarkMetal', -6.15, 6.15, -.15, .1, 2.05, 6.75); [m.box('DarkMetal', x - .1, x + .1, -.05, .15, 0, 2.2) for x in (-5, -1.7, 1.7, 5)]; [m.box('LampGlow', x - .3, x + .3, -1.1, -.9, 1.8, 1.9) for x in (-3.5, 0, 3.5)]; put('SM_Billboard', m, 1)
+m = Mesh(); m.quad('Billboard', (-6, -.2, 2.2), (6, -.2, 2.2), (6, -.2, 6.6), (-6, -.2, 6.6), uv=[[0, 1], [1, 1], [1, 0], [0, 0]]); m.box('DarkMetal', -6.15, 6.15, -.15, .1, 2.05, 6.75); [m.box('DarkMetal', x - .1, x + .1, -.05, .15, 0, 2.2) for x in (-5, -1.7, 1.7, 5)]; [m.box('LampGlow', x - .3, x + .3, -1.1, -.9, 1.8, 1.9) for x in (-3.5, 0, 3.5)]; put('SM_Billboard', m, 1)
 m = Mesh(); w = 9.; z = 0  # stepped pyramid crown for the civic tower, 18 m square
 for k in range(9): s = w * (1 - k / 9.5); m.box('Limestone', -s, s, -s, s, z, z + 1.35, 'z'); z += 1.35
 m.cyl('Limestone', 0, 0, z, z + 3, .7, .5, 12); m.cyl('Beacon', 0, 0, z + 3, z + 4, .45, .1, 12); put('SM_CivicCrown', m, 1)
@@ -119,13 +119,12 @@ def road(L):   # runs along X, centred, with parking lines, dashes and a double 
         for x in np.arange(-L / 2 + 3, L / 2 - 3, 6): q('Paint', x, x + 2.4, s * 3.4 - .05, s * 3.4 + .05)
         for x in np.arange(-L / 2 + 12, L / 2 - 11, 6): y = s * 7.9; q('Paint', x - .05, x + .05, y - 1.1, y + 1.1)
         q('Paint', *((-L / 2 + .6, -L / 2 + 1) if s > 0 else (L / 2 - 1, L / 2 - .6)), *((.3, 8.6) if s > 0 else (-8.6, -.3)))
-        for x in np.arange(-L / 2 + 20, L / 2, 40): m.cyl('DarkMetal', x, s * 1.7, 0, .008, .34, seg=24)
     return m
 put('SM_RoadX', road(BX)); put('SM_RoadY', road(BY))
 m = Mesh(); m.quad('Asphalt', (-RW / 2, -RW / 2, 0), (RW / 2, -RW / 2, 0), (RW / 2, RW / 2, 0), (-RW / 2, RW / 2, 0))
 for a in range(4):
     c = Mesh(); [c.quad('Paint', (x, -RW / 2 - .1, .007), (x + .5, -RW / 2 - .1, .007), (x + .5, -RW / 2 + 2.9, .007), (x, -RW / 2 + 2.9, .007)) for x in np.arange(-RW / 2 + 3.4, RW / 2 - 3.4, 1.02)]; m.add(c, yaw=a * math.pi / 2)
-m.cyl('DarkMetal', 1.8, 1.2, 0, .008, .38, seg=24); put('SM_Cross', m)
+put('SM_Cross', m)
 m = Mesh(); m.quad('Grass', (-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)); put('SM_Lawn', m)
 def turf(n=2300):   # two metres of lawn: single blades, mown to about seven centimetres
     r = np.random.default_rng(8); x, y = r.uniform(-1, 1, (2, n)); a = r.uniform(0, math.tau, n); h = r.uniform(.035, .085, n); w = r.uniform(.0035, .006, n); lean = r.uniform(.1, .7, n) * h; b = r.uniform(0, math.tau, n); u = r.random(n)
@@ -161,7 +160,7 @@ put('SM_Bench', m, 1)
 m = Mesh(); m.cyl('DarkMetal', 0, 0, .05, .9, .27, .3, 20); [m.tube('Metal', [(.31 * math.cos(t), .31 * math.sin(t), .08), (.33 * math.cos(t), .33 * math.sin(t), .88)], .012, 5) for t in np.linspace(0, 6.28, 20)[:-1]]; m.cyl('DarkMetal', 0, 0, .9, .97, .35, .33, 20); put('SM_Bin', m, 1)
 m = Mesh(); m.cyl('RedPaint', 0, 0, 0, .08, .2, seg=16); m.cyl('RedPaint', 0, 0, .08, .62, .12, seg=16); m.tube('RedPaint', [(0, 0, .62), (0, 0, .7), (0, 0, .76), (0, 0, .79)], [.15, .14, .08, .01], 16); m.tube('RedPaint', [(-.24, 0, .47), (.24, 0, .47)], .055, 12); m.tube('RedPaint', [(0, 0, .45), (0, -.23, .45)], .075, 12); put('SM_Hydrant', m, 1)
 m = Mesh(); m.box('BluePaint', -.25, .25, -.22, .22, .12, 1.15); m.box('Window', -.2, .2, -.225, -.22, .55, 1.05, 'Y'); m.box('DarkMetal', -.05, .05, -.05, .05, 0, .12); put('SM_NewsBox', m, 1)
-m = Mesh(); m.box('DarkMetal', -2, 2, .55, .61, .1, 2.5); m.quad('Window', (-1.9, .54, .5), (1.9, .54, .5), (1.9, .54, 2.4), (-1.9, .54, 2.4)); m.box('Metal', -2.2, 2.2, -.9, .75, 2.5, 2.62); [m.cyl('DarkMetal', x, -.7, 0, 2.5, .05, seg=10) for x in (-1.95, 1.95)]; m.box('Wood', -1.4, 1.4, .05, .45, .45, .52); [m.box('DarkMetal', x - .04, x + .04, .1, .4, 0, .45) for x in (-1.1, 1.1)]; m.quad('Billboard', (2.02, -.7, .4), (2.02, .5, .4), (2.02, .5, 2.2), (2.02, -.7, 2.2)); m.quad('LampGlow', (-2, .5, 2.49), (2, .5, 2.49), (2, .2, 2.49), (-2, .2, 2.49)); put('SM_BusStop', m, 1)
+m = Mesh(); m.box('DarkMetal', -2, 2, .55, .61, .1, 2.5); m.quad('Window', (-1.9, .54, .5), (1.9, .54, .5), (1.9, .54, 2.4), (-1.9, .54, 2.4)); m.box('Metal', -2.2, 2.2, -.9, .75, 2.5, 2.62); [m.cyl('DarkMetal', x, -.7, 0, 2.5, .05, seg=10) for x in (-1.95, 1.95)]; m.box('Wood', -1.4, 1.4, .05, .45, .45, .52); [m.box('DarkMetal', x - .04, x + .04, .1, .4, 0, .45) for x in (-1.1, 1.1)]; m.quad('Billboard', (2.02, -.7, .4), (2.02, .5, .4), (2.02, .5, 2.2), (2.02, -.7, 2.2), uv=[[.5, 1], [.99, 1], [.99, 0], [.5, 0]]); m.quad('LampGlow', (-2, .5, 2.49), (2, .5, 2.49), (2, .2, 2.49), (-2, .2, 2.49)); put('SM_BusStop', m, 1)
 m = Mesh()  # Metro entrance: canopy over stairs, with the pylon
 m.box('Limestone', -2.3, -2, -4, 4, 0, 1.1); m.box('Limestone', 2, 2.3, -4, 4, 0, 1.1); m.box('Limestone', -2.3, 2.3, 3.7, 4, 0, 1.1)
 for k in range(14): m.box('Concrete', -2, 2, -3.7 + k * .5, -3.2 + k * .5, .02, .03 + .001 * k)

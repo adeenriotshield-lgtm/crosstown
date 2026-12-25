@@ -176,6 +176,9 @@ LX, LY = 2 * PX + BX / 2 + RW, 2 * PY + BY / 2 + RW   # the playable area is the
 def spot(kind, i, j, face, t, name, sign=None):   # on the pavement at the south or north face of a block
     x = cx(i) + t; s = 1 if face == 'S' else -1; y = cy(j) - s * (BY / 2 - 2.6); SPOTS.append((kind, x, y, name))
     if sign: put('SM_Sign_' + sign, x, y + s, CURB)
+def covers(X, Y, dx, dy, L):   # iron covers in both lanes, never quite in line
+    for s in (-1, 1):
+        for t in np.arange(-L / 2 + 20, L / 2, 40): e = s * 1.7 + .25 * math.sin(t + X + Y); put('SM_Manhole', X + dx * t - dy * e, Y + dy * t + dx * e, .012, t * 1.7 + s)
 def streets(beach=False, port=False):
     for i in range(NX):
         for j in range(NY):
@@ -184,10 +187,10 @@ def streets(beach=False, port=False):
             if not quay: side(X + hx, Y - hy, 0, 1, BY)
             if not sand: side(X + hx, Y + hy, -1, 0, BX)
             if not (sand or quay): side(X - hx, Y + hy, 0, -1, BY)
-            if j < NY - 1 and not sand: put('SM_RoadX', X, Y + PY / 2)
-            if i < NX - 1 and not quay: put('SM_RoadY', X + PX / 2, Y, 0, math.pi / 2)
+            if j < NY - 1 and not sand: put('SM_RoadX', X, Y + PY / 2); covers(X, Y + PY / 2, 1, 0, BX)
+            if i < NX - 1 and not quay: put('SM_RoadY', X + PX / 2, Y, 0, math.pi / 2); covers(X + PX / 2, Y, 0, 1, BY)
             if i < NX - 1 and j < NY - 1:
-                x, y = X + PX / 2, Y + PY / 2; put('SM_Cross', x, y); put('SM_Tar', x, y, -.012, 0, (RW + 9, RW + 9, 1)); e = RW / 2 + .9
+                x, y = X + PX / 2, Y + PY / 2; put('SM_Cross', x, y); put('SM_Manhole', x + 1.8, y + 1.2, .012, .7 + i + j * 2); put('SM_Tar', x, y, -.012, 0, (RW + 9, RW + 9, 1)); e = RW / 2 + .9
                 for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))): put('SM_Signal', x + sx * e, y + sy * e, CURB, k * math.pi / 2)
     ends = {(0, 1): [], (0, -1): [], (1, 0): [], (-1, 0): []}   # which way is out: where along that edge the roads leave
     for i in range(NX - 1):

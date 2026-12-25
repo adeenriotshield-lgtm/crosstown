@@ -43,17 +43,20 @@ float fade = saturate((2200 - Far) / 900); if (fade <= 0 || v.z < 0.08) return U
 float2 go = -v.xy / max(v.z, 0.28) * %(deep)g * fade; float mip = max(0, log2(max(1e-3, Far * 0.00125 / %(texel)g)));
 float was = 0; float gap = 0; float at = 0; [loop] for (int i = 1; i <= 14; i++) { at = i / 14.0; float down = 1 - Texture2DSampleLevel(Tex, TexSampler, UV + go * at, mip).r; float now = at - down; if (now >= 0) { at -= (1 / 14.0) * now / max(1e-4, now - gap); break; } gap = now; }
 return UV + go * saturate(at);'''
-ROOM = '''float3 v = TransformWorldVectorToTangent(Parameters.TangentToWorld, Parameters.CameraVector);
-float3 d = float3(-v.xy, max(v.z, 0.05)); float turn = frac(Rnd * 77.7) > 0.5 ? 1 : -1;
-float2 box = float2(%(w)g, 1.5); float2 p = (UV - 0.5) * 2 * %(half)g; p.x += (frac(Rnd * 41.3) - 0.5) * (box.x - %(half)g);
+ROOM = '''float3 v = TransformWorldVectorToTangent(Parameters.TangentToWorld, Parameters.CameraVector); float door = step(1.5, UV.x); UV.x -= 2 * door;
+float3 d = float3(-v.xy, max(v.z, 0.05)); float2 box = float2(%(w)g, 1.5); float2 half_ = float2(%(half)g, %(high)g); float2 p = (UV - 0.5) * 2 * half_; p.x += (frac(Rnd * 41.3) - 0.5) * (box.x - half_.x);
 d.xy += 0.00013; float2 side = (sign(d.xy) * box - p) / d.xy; float t = min(min(side.x, side.y), %(deep)g / d.z);
-float3 hit = float3(p + d.xy * t, d.z * t); float2 s = hit.xy * %(cam)g / (%(cam)g + hit.z) / box; s.x *= turn; s = clamp(s * 0.5 + 0.5, 0.004, 0.996);
-float k = floor(Rnd * %(n)g); return float2((s.x + fmod(k, %(c)d)) / %(c)d, (s.y + floor(k / %(c)d)) / %(r)d);'''
+float k = floor(Rnd * %(n)g); %(pick)s float turn = k < %(flip)d && frac(Rnd * 77.7) > 0.5 ? -1 : 1; float2 at = float2(fmod(k, %(c)d), floor(k / %(c)d));'''
+FAR = ROOM + '''
+float3 hit = float3(p + d.xy * t, d.z * t); float2 s = hit.xy * %(cam)g / (%(cam)g + hit.z) / box; s.x *= turn; s = clamp(s * 0.5 + 0.5, 0.004, 0.996); return (s + at) / float2(%(c)d, %(r)d);'''
+# what stands just behind the glass is a second picture with gaps in it, on a plane of its own. The third number says whether the ray gets that far
+CLOSE = ROOM + '''
+float2 q = p + d.xy * 0.34 / d.z; float2 s = q * %(cam)g / (%(cam)g + 0.34) / box; s.x *= turn; float2 e = saturate((1 - abs(s)) * 60); s = clamp(s * 0.5 + 0.5, 0.004, 0.996); return float3((s + at) / float2(%(c)d, %(r)d), (1 - door) * e.x * e.y);'''
 BLIND = '''float kind = frac(Rnd * 191.7); float drop = frac(Rnd * 23.9) * 0.75; float3 cloth = lerp(float3(0.62, 0.58, 0.5), float3(0.42, 0.45, 0.5), frac(Rnd * 11.3)); float lamp = dot(Room, 0.333);
-float day = lerp(0.16, 0.012, Night);
-if (kind < 0.4 && UV.y < drop) { float slat = frac(UV.y * 34); return cloth * (day * (0.45 + 0.75 * slat) + lamp * 0.55 * slat); }
-float wide = 0.1 + 0.2 * frac(Rnd * 67.1); float edge = min(UV.x, 1 - UV.x) + 0.012 * sin(UV.y * 9 + Rnd * 40);
-if (kind > 0.6 && edge < wide) { float fold = 0.55 + 0.45 * sin(edge * 130 + sin(UV.y * 5) * 0.7); return cloth * (day + lamp * 0.6) * fold; }
+float day = lerp(0.16, 0.012, Night); float soft = saturate((Far - 700) / 1500);
+if (kind < 0.4 && UV.y < drop) { float slat = lerp(smoothstep(0, 0.25, frac(UV.y * 30)) * (1.1 - 0.5 * frac(UV.y * 30)), 0.75, soft); return cloth * (day * (0.45 + 0.6 * slat) + lamp * 0.5 * slat); }
+float wide = 0.1 + 0.2 * frac(Rnd * 67.1); float edge = min(UV.x, 1 - UV.x) + 0.012 * sin(UV.y * 5 + Rnd * 40);
+if (kind > 0.6 && edge < wide) { float at = edge * 70 + 0.6 * sin(UV.y * 2.3 + Rnd * 9); float fold = 0.74 + (0.16 * sin(at) + 0.07 * sin(at * 2.7 + 1) + 0.05 * sin(at * 0.43 + Rnd * 20)) * (1 - 0.7 * soft); return cloth * (day + lamp * 0.6) * fold * smoothstep(0, 0.012, wide - edge + 0.004); }
 return Room;'''
 
 
@@ -101,12 +104,16 @@ class Graph:
         if not MEL.connect_material_property(e, out, prop):
             raise RuntimeError('%s: cannot connect %s' % (self.m.get_name(), prop))
 
-    def code(self, code, size, **inputs):
+    def pins(self, *names):
         pins = []
-        for n in inputs:
+        for n in names:
             i = unreal.CustomInput()
             i.set_editor_property('input_name', n)
             pins.append(i)
+        return pins
+
+    def code(self, code, size, **inputs):
+        pins = self.pins(*inputs)
         kind = {1: unreal.CustomMaterialOutputType.CMOT_FLOAT1, 2: unreal.CustomMaterialOutputType.CMOT_FLOAT2, 3: unreal.CustomMaterialOutputType.CMOT_FLOAT3}[size]
         e = self.node(unreal.MaterialExpressionCustom, code=code, output_type=kind, inputs=pins)
         for n, src in inputs.items():
@@ -133,33 +140,68 @@ class Graph:
         MEL.recompile_material(self.m)
 
 
+# the same two eyes sit in the same corner of every face texture
+EYE = 'float eye = smoothstep(0.0572, 0.052, length(UV - float2(0.263, 0.932)));'
+FLESH = 'lerp(dot(Tex.rgb, float3(0.3, 0.59, 0.11)).xxx, Tex.rgb, 0.86) * 0.88'
+PORES = EYE + ''' float2 p = UV * 620; float near = saturate((260 - Far) / 160); float2 b = 0; for (int i = 0; i < 2; i++) { float2 c = floor(p); float2 f = frac(p); f = f * f * (3 - 2 * f); float4 h = frac(sin(float4(dot(c, float2(12.99, 78.23)), dot(c + float2(1, 0), float2(12.99, 78.23)), dot(c + float2(0, 1), float2(12.99, 78.23)), dot(c + 1, float2(12.99, 78.23)))) * 43758.5);
+b += float2(lerp(h.y - h.x, h.w - h.z, f.y), lerp(h.z - h.x, h.w - h.y, f.x)); p = p * 1.9 + 7; } return normalize(lerp(float3(Nor.xy + b * 0.055 * near, Nor.z), float3(0, 0, 1), eye));'''
+WEAVE = 'float near = saturate((220 - Far) / 140); float2 p = UV * 3100; float2 b = float2(cos(p.x), cos(p.y)) * 0.1 * near * (1 - Mask.b); return normalize(float3(Nor.xy + b, Nor.z));'
+DYE = '''float lum = dot(Tex.rgb, float3(0.3, 0.59, 0.11)); float3 c = lerp(Tex.rgb, Paint.rgb * clamp(lum / %g, 0.15, 1.9), Mask.r * Paint.a); c = lerp(c, Trousers.rgb * clamp(lum / %g, 0.15, 1.9), Mask.g * Trousers.a); return lerp(c, FLESH, Mask.b);'''.replace('FLESH', FLESH)
+STRANDS = 'float n = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8); return saturate(A * 1.25) > 0.06 + n * 0.86 ? 1 : 0;'
+
+
 def person(name, d):
-    """Skin, clothes, eyes and hair. 'Paint' recolours the cloth where the mask is white."""
+    """Skin, wet eyes, hair and clothes. 'Paint' dyes the top and 'Trousers' the trousers; their alpha is how much."""
     g = Graph(name)
     m = g.m
     kind = d['person']
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    far = g.node(unreal.MaterialExpressionPixelDepth)
     t = 'T_' + d['tex']
     tex = g.sample(t + '_BC', uv)
-    if kind == 'hair':
+    bump = g.sample(t + '_N', uv, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL) if d.get('normal') else None
+    number = lambda v: g.node(unreal.MaterialExpressionConstant, r=v)
+    if kind == 'hair':   # each strand fades out softly instead of being cut
         m.set_editor_property('two_sided', True)
         m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
         m.set_editor_property('opacity_mask_clip_value', 0.4)
-        g.out(tex, P.MP_OPACITY_MASK, 'A')
-    if kind == 'cloth':
-        m.set_editor_property('two_sided', True)
-    if d.get('mask'):
-        paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
-        g.out(g.code('return Tex.rgb * lerp(float3(1, 1, 1), Paint.rgb, Mask.r);', 3, Tex=tex, Paint=paint, Mask=g.sample(t + '_M', uv, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)), P.MP_BASE_COLOR)
-    else:
-        g.out(g.code('return lerp(dot(Tex.rgb, float3(0.3, 0.59, 0.11)).xxx, Tex.rgb, 0.8) * 0.85;', 3, Tex=tex) if kind == 'skin' else tex, P.MP_BASE_COLOR, '' if kind == 'skin' else 'RGB')
-    if d.get('normal'):
-        g.out(g.sample(t + '_N', uv, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
-    if kind == 'skin':   # light passes a little way into skin
+        m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
+        e = g.node(unreal.MaterialExpressionCustom, code=STRANDS, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, inputs=g.pins('A'))
+        g.link(tex, e, 'A', out='A')
+        g.out(e, P.MP_OPACITY_MASK)
+        g.out(tex, P.MP_BASE_COLOR, 'RGB')
+        g.out(g.code('return Tex.rgb * 0.45;', 3, Tex=tex), P.MP_SUBSURFACE_COLOR)
+        g.out(number(.44), P.MP_ROUGHNESS)
+        g.out(number(.35), P.MP_SPECULAR)
+    elif kind == 'skin':   # light passes a little way into skin, and eyes are smooth and wet
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_PREINTEGRATED_SKIN)
-        g.out(g.code('return Tex.rgb * float3(0.22, 0.07, 0.045);', 3, Tex=tex), P.MP_SUBSURFACE_COLOR)
-        g.out(g.node(unreal.MaterialExpressionConstant, r=.35), P.MP_OPACITY)
-    g.out(g.node(unreal.MaterialExpressionConstant, r=d['rough']), P.MP_ROUGHNESS)
+        g.out(g.code('return %s;' % FLESH, 3, Tex=tex), P.MP_BASE_COLOR)
+        g.out(g.code(EYE + ' return Tex.rgb * float3(0.24, 0.07, 0.045) * (1 - eye);', 3, Tex=tex, UV=uv), P.MP_SUBSURFACE_COLOR)
+        g.out(number(.35), P.MP_OPACITY)
+        g.out(g.code(EYE + ' float g = dot(Tex.rgb, float3(0.3, 0.59, 0.11)); return lerp(lerp(0.6, 0.43, saturate(Worn)) + 0.12 * saturate(0.12 - g) / 0.12, 0.04, eye);', 1, Tex=tex, UV=uv, Worn=g.worn(uv, 14)), P.MP_ROUGHNESS)
+        g.out(g.code(EYE + ' return lerp(0.42, 0.6, eye);', 1, UV=uv), P.MP_SPECULAR)
+        if bump:
+            g.out(g.code(PORES, 3, Nor=bump, UV=uv, Far=far), P.MP_NORMAL)
+    else:
+        m.set_editor_property('two_sided', True)
+        if d.get('mask'):
+            mask = g.sample(t + '_M', uv, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+            dye = [g.node(unreal.MaterialExpressionVectorParameter, parameter_name=n, default_value=unreal.LinearColor(1, 1, 1, 0)) for n in ('Paint', 'Trousers')]
+            e = g.node(unreal.MaterialExpressionCustom, code=DYE % tuple(max(.01, v) for v in d['usual']), output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, inputs=g.pins('Tex', 'Mask', 'Paint', 'Trousers'))
+            for n, src, o in (('Tex', tex, ''), ('Mask', mask, ''), ('Paint', dye[0], 'RGBA'), ('Trousers', dye[1], 'RGBA')):
+                g.link(src, e, n, out=o)
+            m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_CLOTH)   # a soft light edge, as threads give
+            g.out(e, P.MP_BASE_COLOR)
+            g.out(g.code('return Col * 0.6 + 0.012;', 3, Col=e), P.MP_SUBSURFACE_COLOR)
+            g.out(g.code('return (1 - Mask.b) * 0.55;', 1, Mask=mask), P.MP_CUSTOM_DATA0)
+            g.out(g.code('return lerp(%g, 0.52, Mask.b);' % d['rough'], 1, Mask=mask), P.MP_ROUGHNESS)
+            if bump:
+                g.out(g.code(WEAVE, 3, Nor=bump, Mask=mask, UV=uv, Far=far), P.MP_NORMAL)
+        else:
+            g.out(tex, P.MP_BASE_COLOR, 'RGB')
+            g.out(number(d['rough']), P.MP_ROUGHNESS)
+            if bump:
+                g.out(bump, P.MP_NORMAL)
     g.done(('MATUSAGE_SKELETAL_MESH',))
 
 
@@ -254,15 +296,29 @@ def material(name, d):
         c, r = d['cols'], d['rows']
         cell = g.code('float k = floor(Rnd * %g); return float2((UV.x + fmod(k, %d)) / %d, (UV.y + floor(k / %d)) / %d);' % (c * r * .9999, c, c, c, r), 2, UV=uv, Rnd=rnd)
         if d.get('room'):   # a real room behind the glass: where the view ray meets its walls, floor or ceiling
-            w, deep, cam, half = d['room']
-            cell = g.code(ROOM % dict(w=w, deep=deep, cam=cam, half=half, n=c * r * .9999, c=c, r=r), 2, UV=uv, Rnd=rnd)
+            w, deep, cam, half, high = d['room']
+            first, count = d.get('cells', (0, c * r))
+            pick = 'k += %d;' % first
+            if d.get('names'):   # the room that belongs to the name over the window: both use the same random number
+                count = len(d['names'])
+                pick = 'const float N[%d] = {%s}; k = N[(int)k];' % (count, ', '.join(str(n) for n in d['names']))
+            v = dict(w=w, deep=deep, cam=cam, half=half, high=high, n=count * .9999, c=c, r=r, pick=pick, flip=d.get('flip', 0))
+            cell = g.code(FAR % v, 2, UV=uv, Rnd=rnd)
+            near = g.code(CLOSE % v, 3, UV=uv, Rnd=rnd)
+            close = g.sample('T_' + d['atlas'] + 'Near', g.code('return At.xy;', 2, At=near))
         if d.get('flat'):
             glow = 'return Tex.rgb * %s * %g * lerp(0.5, 0.25, Night);' % (tint, d['glow'])
         else:
-            glow = 'float on = step(frac(Rnd * 57.31), %g); float dim = 0.35 + frac(Rnd * 913.7); return Tex.rgb * %s * lerp(0.22, on * dim * %g, Night);' % (d['lit'], tint, d['glow'] * .16)
-        light = g.code(glow, 3, Tex=g.sample('T_' + d['atlas'], cell), Rnd=rnd, Night=g.night())
+            glow = 'float on = step(frac(Rnd * 57.31), %g); float dim = 0.35 + frac(Rnd * 913.7); return Tex.rgb * %s * lerp(%g, on * dim * %g, Night);' % (d['lit'], tint, d.get('day', .22), d['glow'] * .16)
+        tex = g.sample('T_' + d['atlas'], cell)
+        if d.get('room'):   # daylight falls on what is near the glass
+            e = g.node(unreal.MaterialExpressionCustom, code='return lerp(Tex, Close.rgb * lerp(1.7, 1.1, Night), Close.a * At.z);', output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, inputs=g.pins('Tex', 'Close', 'At', 'Night'))
+            for n, src, o in (('Tex', tex, ''), ('Close', close, 'RGBA'), ('At', near, ''), ('Night', g.night(), '')):
+                g.link(src, e, n, out=o)
+            tex = e
+        light = g.code(glow, 3, Tex=tex, Rnd=rnd, Night=g.night())
         if d.get('blind'):   # blinds drawn part of the way, or curtains at the sides
-            light = g.code(BLIND, 3, Room=light, UV=uv, Rnd=rnd, Night=g.night())
+            light = g.code(BLIND, 3, Room=light, UV=uv, Rnd=rnd, Night=g.night(), Far=g.node(unreal.MaterialExpressionPixelDepth))
         g.out(light, P.MP_EMISSIVE_COLOR)
         mirror = name == 'Glass'
         g.out(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(.32, .4, .47, 1) if mirror else unreal.LinearColor(.01, .012, .014, 1)), P.MP_BASE_COLOR)

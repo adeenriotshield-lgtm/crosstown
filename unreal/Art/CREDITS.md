@@ -8,7 +8,7 @@ Everything here is free to use. Models were cleaned up, thinned and recoloured f
 |---|---|---|
 | All the people | [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox). Changed: fitted to Unreal's skeleton, some clothes recoloured | MIT, below |
 | Hatchback and police car | [Volkswagen VW Golf MK4 - Cycles](https://blendswap.com/blend/3976) by Jay-Artist on BlendSwap. Changed: badges removed, materials replaced, light bar added | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| Trees, bushes, flowers, lanterns, covered cars, street furniture, shop props, surfaces, skies | [Poly Haven](https://polyhaven.com/) | CC0 |
+| Trees, bushes, flowers, lanterns, covered cars, street furniture, shop props, surfaces, skies, and the furniture and goods pictured in windows, on packaging and on billboards | [Poly Haven](https://polyhaven.com/) | CC0 |
 | Bebas Neue font | Dharma Type | SIL Open Font License |
 
 ## Microsoft Rocketbox

@@ -230,8 +230,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m007_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0435,
+    0.1183
+   ]
   },
   "Rb_m007_head": {
    "person": "skin",
@@ -244,8 +248,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m023_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.1417,
+    0.0103
+   ]
   },
   "Rb_m023_head": {
    "person": "skin",
@@ -258,8 +266,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m006_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0187,
+    0.0333
+   ]
   },
   "Rb_m006_head": {
    "person": "skin",
@@ -278,8 +290,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m019_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0831,
+    0.0958
+   ]
   },
   "Rb_m019_head": {
    "person": "skin",
@@ -292,8 +308,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m013_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0372,
+    0.0338
+   ]
   },
   "Rb_m013_head": {
    "person": "skin",
@@ -312,8 +332,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m017_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0176,
+    0.1232
+   ]
   },
   "Rb_m017_head": {
    "person": "skin",
@@ -332,8 +356,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m112_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0543,
+    0.0848
+   ]
   },
   "Rb_m112_head": {
    "person": "skin",
@@ -346,8 +374,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m015_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.032,
+    0.0109
+   ]
   },
   "Rb_m015_head": {
    "person": "skin",
@@ -360,8 +392,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_f001_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.2008,
+    0.0615
+   ]
   },
   "Rb_f001_head": {
    "person": "skin",
@@ -380,8 +416,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_f003_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0721,
+    0.0117
+   ]
   },
   "Rb_f003_head": {
    "person": "skin",
@@ -400,8 +440,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_f008_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.1613,
+    0.0466
+   ]
   },
   "Rb_f008_head": {
    "person": "skin",
@@ -420,8 +464,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_f007_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0173,
+    0.0614
+   ]
   },
   "Rb_f007_head": {
    "person": "skin",
@@ -440,8 +488,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_f006_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.2152,
+    0.274
+   ]
   },
   "Rb_f006_head": {
    "person": "skin",
@@ -460,8 +512,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_f020_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0151,
+    0.01
+   ]
   },
   "Rb_f020_head": {
    "person": "skin",
@@ -480,8 +536,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m172_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0105,
+    0.0131
+   ]
   },
   "Rb_m172_head": {
    "person": "skin",
@@ -508,8 +568,12 @@
    "person": "cloth",
    "rough": 0.8,
    "tex": "Rb_m171_body",
-   "mask": false,
-   "normal": 1
+   "mask": true,
+   "normal": 1,
+   "usual": [
+    0.0465,
+    0.006
+   ]
   },
   "Rb_m171_head": {
    "person": "skin",

@@ -108,36 +108,6 @@ def shoot(view, out, w, h, spp, kind, place=3):
         for x, y, z in L.LAMPS:
             if math.hypot(x - p[0], y - p[1]) < 170: l = D.lights.new('l', 'SPOT'); l.energy = 1500 if kind == 'night' else 700; l.color = (1, .66, .36); l.spot_size = 2.5; l.spot_blend = .8; l.shadow_soft_size = .3; b = D.objects.new('l', l); b.location = (x, y, z); s.collection.objects.link(b)
     s.view_settings.look = 'AgX - Medium High Contrast'; s.view_settings.exposure = {'day': 0, 'dusk': .7, 'night': 1.4}[kind]; s.render.filepath = out; print('built', round(time.time() - t0), flush=True); bpy.ops.render.render(write_still=True); print('done', round(time.time() - t0), flush=True)
-def rooms(folder):
-    from PIL import Image, ImageDraw, ImageFont; rng = np.random.default_rng(9)
-    def one(kind, w, h, out):
-        clear(); s = cycles(w, h, 48); col = lambda c, r=.7, e=0: (lambda m: (setattr(m, 'use_nodes', True), m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].__setattr__('default_value', (*c, 1)), m.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].__setattr__('default_value', (*c, 1)), m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].__setattr__('default_value', e), m)[-1])(D.materials.new('m'))
-        def box(x0, x1, y0, y1, z0, z1, m): bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)); o = bpy.context.object; o.scale = (x1 - x0, y1 - y0, z1 - z0); o.data.materials.append(m)
-        W, H, Q = 4 if kind == 'shop' else 3, 3, 6 if kind == 'shop' else 4.5; wall = [(.75, .7, .6), (.6, .66, .7), (.8, .78, .74), (.62, .5, .4), (.5, .58, .52)][rng.integers(5)]; w_, warm = col(wall), [(1, .78, .5), (1, .9, .75), (.85, .93, 1)][rng.integers(3)]
-        box(-W, W, Q, Q + .1, 0, H, w_); box(-W - .1, -W, 0, Q, 0, H, w_); box(W, W + .1, 0, Q, 0, H, w_); box(-W, W, 0, Q, -.1, 0, col((.25, .2, .16))); box(-W, W, 0, Q, H, H + .1, col((.8, .8, .78)))
-        for x in (-W * .5, W * .5):
-            for y in (Q * .3, Q * .7): box(x - .6, x + .6, y - .15, y + .15, H - .04, H - .01, col(warm, e=9))
-        if kind == 'shop':
-            for x in np.arange(-W + .1, W, 1.3): 
-                for z in (.3, .9, 1.5, 2.1):
-                    box(x, x + 1.2, Q - .4, Q, z, z + .04, col((.4, .3, .2)))
-                    for u in np.arange(x + .05, x + 1.1, .17): box(u, u + .12, Q - .32, Q - .1, z + .04, z + rng.uniform(.15, .45), col(tuple(rng.uniform(.05, .9, 3))))
-            box(-W + .4, -W + 2.6, 2.2, 2.9, 0, 1.05, col((.3, .18, .1))); 
-            for x in (.2, 1.9): box(x, x + 1.2, 1.4, 2.2, 0, .8, col((.7, .68, .62))); [box(u, u + .2, 1.5, 2.1, .8, .8 + rng.uniform(.1, .4), col(tuple(rng.uniform(.05, .9, 3)))) for u in np.arange(x, x + 1, .25)]
-        else:
-            for x in (-2.2, .3): box(x, x + 1.6, 1.6, 2.4, .7, .76, col((.35, .24, .15))); box(x + .5, x + 1.1, 2, 2.05, .85, 1.25, col((.02, .02, .03) if rng.random() < .5 else (.4, .6, 1), e=.6)); box(x + .5, x + 1, .9, 1.4, .45, 1.1, col((.05, .06, .08)))
-            box(-W + .1, -W + 1.3, Q - .4, Q - .02, 0, rng.uniform(1.2, 2.3), col((.3, .22, .16))); box(.4, 2, Q - .05, Q - .01, 1.3, 2.2, col(tuple(rng.uniform(.1, .8, 3))))
-            if rng.random() < .55: z = rng.uniform(1, 2.2); [box(-W, W, .02, .05, k, k + .035, col((.75, .72, .66))) for k in np.arange(z, H, .075)]
-        c = D.cameras.new('c'); c.lens = 20; c.sensor_width = 36; c.sensor_fit = 'HORIZONTAL'; o = D.objects.new('c', c); s.collection.objects.link(o); s.camera = o; o.location = (0, -W * 20 / 18, 1.5); o.rotation_euler = (math.pi / 2, 0, 0); s.world = D.worlds.new('w'); s.render.filepath = out; bpy.ops.render.render(write_still=True); p = Image.open(out).convert('RGB'); return p.crop(((p.width - p.height) // 2, 4, (p.width + p.height) // 2, p.height - 4)).resize((512, 512))   # the middle of the room, so a tall pane shows no stretching
-    A = Image.new('RGB', (2048, 1024)); [A.paste(one('room', 1024, 512, '/tmp/room.png'), (k % 4 * 512, k // 4 * 512)) for k in range(8)]; A.save(folder + '/T_Rooms.jpg', quality=92)
-    A = Image.new('RGB', (2048, 512)); [A.paste(one('shop', 1360, 510, '/tmp/room.png'), (k * 512, 0)) for k in range(4)]; A.save(folder + '/T_Shops.jpg', quality=92)
-    font = lambda s: ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', s); A = Image.new('RGB', (2048, 1024)); d = ImageDraw.Draw(A)
-    for k, (bg, fg, a, b) in enumerate((((214, 40, 40), 'white', 'CROSSTOWN', 'Ride the Metro'), ((245, 196, 60), (30, 24, 20), 'TACO MERIDIAN', 'Two hundred trucks. One sauce.'), ((18, 70, 92), 'white', 'PALMVIEW', 'The hillside is fine.'), ((238, 232, 220), (30, 40, 90), 'CEDAR LABS', 'Ask someone about it.'))):
-        x, y = k % 2 * 1024, k // 2 * 512; d.rectangle((x, y, x + 1024, y + 512), bg); d.ellipse((x + 760, y + 270, x + 1180, y + 690), tuple(int(c * .8) for c in bg)); s = 130
-        while d.textlength(a, font(s)) > 900: s -= 4
-        d.text((x + 60, y + 130), a, fg, font(s)); d.text((x + 64, y + 300), b, fg, font(56))
-    A.save(folder + '/T_Posters.jpg', quality=93); A = Image.new('RGB', (512, 512), (12, 12, 13)); d = ImageDraw.Draw(A); d.ellipse((70, 70, 442, 442), (214, 40, 40)); d.text((256, 256), 'M', 'white', font(270), anchor='mm'); A.save(folder + '/T_Metro.jpg', quality=93)
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if a[0] == 'rooms': rooms(a[1])
-    else: shoot(a[0], os.path.abspath(a[1]), int(a[2]), int(a[3]), int(a[4]), a[5], int(a[6]) if len(a) > 6 else 3)
+    if True: shoot(a[0], os.path.abspath(a[1]), int(a[2]), int(a[3]), int(a[4]), a[5], int(a[6]) if len(a) > 6 else 3)

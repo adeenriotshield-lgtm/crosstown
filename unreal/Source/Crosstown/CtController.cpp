@@ -7,6 +7,8 @@
 #include "CtSky.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -47,6 +49,24 @@ void ACtController::Check(float Dt)
 	if (Now()) Shot(TEXT("01_player.png"));
 	if (Now() && Shop) Go(Shop->At - Inward * 1500, InYaw, 3);
 	if (Now()) Shot(TEXT("02_shop_front.png"));
+	// a camera of its own for the things that need a close look
+	static TWeakObjectPtr<ACameraActor> Eye;
+	const auto Look = [&](const FVector& From, const FVector& To, float Fov) { if (!Eye.IsValid()) Eye = GetWorld()->SpawnActor<ACameraActor>(From, FRotator::ZeroRotator); if (Eye.IsValid()) { Eye->SetActorLocationAndRotation(From, (To - From).Rotation()); Eye->GetCameraComponent()->SetFieldOfView(Fov); Eye->GetCameraComponent()->bConstrainAspectRatio = false; SetViewTarget(Eye.Get()); } };
+	const auto Window = [&](int32 Nth, double Along) { FVector Stand, Glass; const bool bFound = M->City->ShopWindow(GetPawn()->GetActorLocation(), Nth, Stand, Glass); UE_LOG(LogTemp, Display, TEXT("CtCheck shop window %d found: %d"), Nth, bFound ? 1 : 0); if (bFound) { const FVector Out = (Stand - Glass).GetSafeNormal2D(); Look(Stand + Out * 120 + FVector(-Out.Y, Out.X, 0) * Along, Glass, 80); } };
+	if (Now()) Window(0, 0);
+	if (Now()) Shot(TEXT("18_window.png"));
+	if (Now()) Window(6, 420);
+	if (Now()) Shot(TEXT("19_windows.png"));
+	if (Now() && Shop)   // six strangers in a row in front of the shop, then one face
+	{
+		const FVector Side(-Inward.Y, Inward.X, 0), Mid = Shop->At - Inward * 420; FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		for (int32 K = 0; K < 6; K++) if (ACtNpc* X = GetWorld()->SpawnActor<ACtNpc>(Mid + Side * (K - 2.5) * 75 + FVector(0, 0, 110), FRotator(0, InYaw + 180, 0), P)) { X->Setup(M->City, false, true); X->SetLifeSpan(12); }
+		Look(Mid - Inward * 330 + FVector(0, 0, 150), Mid + FVector(0, 0, 100), 75);
+	}
+	if (Now()) Shot(TEXT("20_people.png"));
+	if (Now() && Shop) { const FVector Side(-Inward.Y, Inward.X, 0), Mid = Shop->At - Inward * 420; Look(Mid - Inward * 95 + Side * 75 + FVector(0, 0, 162), Mid + Side * 37 + FVector(0, 0, 158), 50); }
+	if (Now()) Shot(TEXT("21_faces.png"));
+	if (Now()) SetViewTarget(GetPawn());
 	if (Now() && Shop) Go(Shop->At - Inward * 240, InYaw, -6);
 	if (Now()) Shot(TEXT("03_shop_inside.png"));
 	if (Now()) { if (M->City->Shown.Num()) { const FCtShown& S = M->City->Shown[8]; Go(S.Stand, (float)(S.At - S.Stand).Rotation().Yaw, -14); } }

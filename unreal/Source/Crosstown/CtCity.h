@@ -33,6 +33,8 @@ public:
 	const FCtExit* ExitAt(const FVector& P) const;
 	bool FindParked(const FVector& P, float Range, FCtParked& Out) const;
 	void TakeParked(const FCtParked& Car);
+	/** Where to stand on the pavement to look into the Nth closest shop window, for the self-test. */
+	bool ShopWindow(const FVector& P, int32 Nth, FVector& Stand, FVector& Glass) const;
 	void SetNight(float Night);
 
 	Ct::Grid Grid;
