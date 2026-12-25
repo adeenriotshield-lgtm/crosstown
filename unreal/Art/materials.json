@@ -119,6 +119,60 @@
    0.08
   ]
  },
+ "Bloom": {
+  "tex": "Leaf",
+  "tile": 1,
+  "leaf": 1,
+  "tint": [
+   3.4,
+   1.7,
+   21
+  ]
+ },
+ "ShopLight": {
+  "tint": [
+   1,
+   0.95,
+   0.86
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 9,
+  "always": 1
+ },
+ "ClearGlass": {
+  "clear": 1
+ },
+ "StoreSign": {
+  "atlas": "Stores",
+  "cols": 1,
+  "rows": 1,
+  "lit": 1,
+  "glow": 2.6,
+  "flat": 1
+ },
+ "ExitSign": {
+  "atlas": "Exit",
+  "cols": 1,
+  "rows": 1,
+  "lit": 1,
+  "glow": 1.6,
+  "flat": 1
+ },
+ "Products": {
+  "car": 1,
+  "tex": "Products",
+  "plain": 1
+ },
+ "JarGlass": {
+  "tint": [
+   0.32,
+   0.36,
+   0.34
+  ],
+  "rough": 0.06,
+  "metal": 0.2
+ },
  "Wood": {
   "tex": "Bark",
   "tile": 1.3,

@@ -10,7 +10,9 @@ class UMaterialInstanceDynamic;
 class USpotLightComponent;
 class UStaticMeshComponent;
 
-struct FCtSpot { FString Kind, Name; FVector At = FVector::ZeroVector; };
+struct FCtSpot { FString Kind, Name; FVector At = FVector::ZeroVector, Keeper = FVector::ZeroVector; float Facing = 0; bool bShop = false; }; // Keeper: where the shopkeeper stands
+struct FCtExit { FVector At = FVector::ZeroVector, Out = FVector::ZeroVector; };                      // a road out of the neighborhood
+struct FCtShown { int32 Good = 0; FVector Stand = FVector::ZeroVector, At = FVector::ZeroVector; };   // goods on display in the smoke shop
 struct FCtParked { FName Mesh; int32 Index = -1; FTransform Where; FLinearColor Paint; };
 
 UCLASS()
@@ -26,12 +28,17 @@ public:
 	const FCtSpot* Spot(const FString& Kind) const;
 	/** The closest spot a player at P can use, or null. */
 	const FCtSpot* SpotNear(const FVector& P, float Range = 260) const;
+	const FCtShown* ShownNear(const FVector& P, float Range = 75) const;
+	/** The exit somebody at P has driven or walked through, or null. */
+	const FCtExit* ExitAt(const FVector& P) const;
 	bool FindParked(const FVector& P, float Range, FCtParked& Out) const;
 	void TakeParked(const FCtParked& Car);
 	void SetNight(float Night);
 
 	Ct::Grid Grid;
 	TArray<FCtSpot> Spots;
+	TArray<FCtExit> Exits;
+	TArray<FCtShown> Shown;
 	float LimitX = 30000, LimitY = 25000;
 	double Clock = 0;
 	int32 Place = -1;

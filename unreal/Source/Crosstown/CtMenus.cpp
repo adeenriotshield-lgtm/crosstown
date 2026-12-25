@@ -64,7 +64,7 @@ void ACtController::Back()
 	if (Open.Num() > 1) { Open.RemoveAt(Open.Num() - 1); Pick = Open[Open.Num() - 1].Pick; Flow(); } else CloseMenu();
 }
 void ACtController::CloseMenu() { CloseAll(); if (ACtGameMode* M = Mode()) M->SaveGame(); }
-void ACtController::CloseAll() { SetPause(false); if (IsValid(Friend)) Friend->Listen(1.5f); Friend = nullptr; bMenu = bTitle = false; Open.Reset(); Page = FCtPage(); Pick = 0; }
+void ACtController::CloseAll() { SetPause(false); if (IsValid(Friend)) Friend->Listen(1.5f); Friend = nullptr; bMenu = bTitle = bPhone = false; Open.Reset(); Page = FCtPage(); Pick = 0; }
 void ACtController::Redraw()
 {
 	const State& R = Mode()->Rules; const bool bWas = Page.bForced && !Page.bFull; const FString Was = Page.Title + Page.Body;
@@ -76,7 +76,7 @@ void ACtController::Redraw()
 	}
 	else { const TFunction<void()> D = Open[Open.Num() - 1].Draw; D(); }
 	if (Page.bForced && !Page.bFull && !R.Fight.On && (!bWas || Was != Page.Title + Page.Body)) Pick = 0;
-	bMenu = true; Prompt.Reset();
+	Page.bPhone = bPhone && !bTitle && !Page.bForced && Open.Num() > 0; bMenu = true; Prompt.Reset();
 	Pick = FMath::Clamp(Pick, 0, FMath::Max(0, Page.Rows.Num() - 1));
 	for (int32 K = 0; K < Page.Rows.Num() && Page.Rows[Pick].bText; K++) Pick = (Pick + 1) % Page.Rows.Num();
 	if (ACtCar* C = Cast<ACtCar>(GetPawn())) { C->Throttle = 0; C->bHandbrake = true; }
@@ -98,6 +98,7 @@ bool ACtController::Do(const Action& A, const TCHAR* Sound)
 void ACtController::MenuKeys(float Dt)
 {
 	if (Page.Rows.IsEmpty()) { if (HasBack()) Back(); return; }
+	if (Page.bPhone && Hit(EKeys::T, EKeys::T)) { CloseMenu(); return; }
 	const int32 N = Page.Rows.Num(); int32 Step = 0; ACtGameMode* M = Mode();
 	if (Hit(EKeys::Up, EKeys::Gamepad_DPad_Up) || WasInputKeyJustPressed(EKeys::W) || WasInputKeyJustPressed(EKeys::MouseScrollUp)) Step = N - 1;
 	if (Hit(EKeys::Down, EKeys::Gamepad_DPad_Down) || WasInputKeyJustPressed(EKeys::S) || WasInputKeyJustPressed(EKeys::MouseScrollDown)) Step = 1;
@@ -225,7 +226,10 @@ void ACtController::PageHow()
 	Begin(TEXT("How to play"), TEXT("Move up and down to read about each part."));
 	static const TCHAR* const H[][2] = {
 		{TEXT("Buy low, ride, sell high"), TEXT("Every ride costs a day and every market is different. Green rings are dealers, the red one is the Metro, amber ones are places you can use. Buy when a price is near the bottom of its usual range.")},
-		{TEXT("Controls"), TEXT("WASD move, mouse look, Shift sprint, Space jump, C crouch, E use or talk, F get in or out of a car, 1 draw a gun, right mouse aim, left mouse attack, R reload, Esc pause and settings. In menus: W S to move, A D to change an amount, or type it, Q for all, Enter to choose.")},
+		{TEXT("Controls"), TEXT("WASD move, mouse look, Shift sprint, Space jump, C crouch, E use or talk, F get in or out of a car, 1 draw a gun, right mouse aim, left mouse attack, R reload, T phone, Esc pause and settings. In menus: W S to move, A D to change an amount, or type it, Q for all, Enter to choose.")},
+		{TEXT("Your phone"), TEXT("Press T. Dealers text you, and you can text back: ask for prices, get directions, or have one walk over and trade wherever you are.")},
+		{TEXT("Drive out of town"), TEXT("Follow any road to the green freeway sign at the edge, drive under it, and pick the next neighborhood. It takes a day, like the Metro, but your car comes along.")},
+		{TEXT("Smoke shops"), TEXT("Every neighborhood has one. Walk in and stand at a case to buy or sell what is in it.")},
 		{TEXT("Pay the shark"), TEXT("You start with $2,000 and a debt that grows 10% a day. He, the bank and your stash are all in Boyle Heights.")},
 		{TEXT("Get more pockets"), TEXT("The luggage shop in Hollywood sells five upgrades, up to 150 more. Runners and strength add more still. Big bags make you slower.")},
 		{TEXT("Watch the news"), TEXT("Red means a price has gone through the roof. Green means it has crashed.")},
@@ -286,16 +290,17 @@ void ACtController::PageGood(int32 G, bool bSell)
 	std::sort(Past.rbegin(), Past.rend());
 	for (int32 I = 0; I < (int32)Past.size() && I < 4; I++) { const int64 Was = R.Seen.at(Past[I].second).P.at(G); Info(F_("%s, day %d", UTF8_TO_TCHAR(Places[Past[I].second].Name), Past[I].first), Money(Was)).Tone = Was > P ? 1 : -1; }
 }
-void ACtController::PageMetro()
+void ACtController::PageMetro(bool bRoad)
 {
-	const State& R = Mode()->Rules; Begin(TEXT("Where to?"), TEXT("Every ride takes a day.") + (R.Debt ? F_(" Your debt grows to %s overnight.", *Money((int64)std::floor(R.Debt * (1 + R.DebtRate()) + 1e-6))) : FString()));
+	const State& R = Mode()->Rules; Begin(bRoad ? F_("Leaving %s", UTF8_TO_TCHAR(Places[R.At].Name)) : FString(TEXT("Where to?")), (bRoad ? InCar() ? TEXT("Pick where the freeway takes you. The drive takes a day, and your car comes with you.") : TEXT("Hitch a ride out. It takes a day.") : TEXT("Every ride takes a day.")) + (R.Debt ? F_(" Your debt grows to %s overnight.", *Money((int64)std::floor(R.Debt * (1 + R.DebtRate()) + 1e-6))) : FString()));
 	if (R.Day >= R.Days)
 	{
 		Page.Body = TEXT("This is the last day. Sell what you hold first: goods count for nothing.");
-		Row(TEXT("Cash out"), Money(R.Net()), [this]() { Show([this]() { PageFinish(); }); }); return;
+		Row(TEXT("Cash out"), Money(R.Net()), [this]() { Show([this]() { PageFinish(); }); }); if (bRoad) Row(TEXT("Turn round"), TEXT(""), [this]() { Back(); }); return;
 	}
 	for (int32 I = 0; I < R.Stops(); I++)
 	{
+		if (bRoad && I == R.At) continue;
 		const bool bHere = I == R.At; const Place& P = Places[I]; FString N;
 		if (bHere) N = R.Classic ? TEXT("You are here. Pick another stop. ") : TEXT("Lie low for a day. Heat drops a lot, you heal a little, and the market changes. ");
 		else
@@ -307,8 +312,9 @@ void ACtController::PageMetro()
 		}
 		if (!R.Classic) N += F_("%s turf, %s. They love %s. ", UTF8_TO_TCHAR(Crews[State::CrewAt(I)].Name), *U(State::RepName(R.Rep[State::CrewAt(I)])).ToLower(), UTF8_TO_TCHAR(Traits[R.LovedAt(I)]));
 		bool bTip = false; for (const Tip& T : R.Tips) if (T.At == I) { N += TEXT("Tip: ") + U(R.TipText(T)) + TEXT(" "); bTip = true; }
-		Row(UTF8_TO_TCHAR(P.Name), bHere ? (R.Classic ? TEXT("You are here") : TEXT("Lie low here")) : bTip ? TEXT("Tip") : TEXT(""), [this, I]() { Mode()->Ride(I); }, !(bHere && R.Classic), N);
+		Row(UTF8_TO_TCHAR(P.Name), bHere ? (R.Classic ? TEXT("You are here") : TEXT("Lie low here")) : bTip ? TEXT("Tip") : TEXT(""), [this, I, bRoad]() { if (bRoad) Mode()->DriveTo(I); else Mode()->Ride(I); }, !(bHere && R.Classic), N);
 	}
+	if (bRoad) Row(TEXT("Turn round"), TEXT(""), [this]() { Back(); }, true, TEXT("Stay here for now."));
 }
 void ACtController::PageFinish()
 {
@@ -598,6 +604,76 @@ void ACtController::PageControls()
 	Row(TEXT("Reset these"), TEXT(""), [this, S]() { S->MouseSpeed = S->PadSpeed = 1; S->Fov = 80; S->bInvert = false; Mode()->SaveGame(); Mode()->Play(TEXT("good")); Redraw(); });
 	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
 }
+void ACtController::PagePrices()
+{
+	Begin(F_("Prices in %s", UTF8_TO_TCHAR(Places[Mode()->Rules.At].Name)), TEXT("Find a dealer to trade.")); const State& S = Mode()->Rules; for (int32 G : S.AllGoods()) if (S.Price(G) && (G < MixFrom || S.Inv.Get(G))) { FCtRow& X = Info(U(S.Name(G)), Money(S.Price(G))); X.Bar = FMath::Clamp((float)(S.Price(G) - S.Lo(G)) / FMath::Max(1, S.Hi(G) - S.Lo(G)), 0.02f, 1.f); X.Tone = S.Price(G) > S.Hi(G) ? -1 : S.Price(G) < S.Lo(G) ? 1 : 0; } Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
+}
+
+/* ---------- the phone ---------- */
+void ACtController::OpenPhone() { bPhone = true; Show([this]() { PagePhone(); }); }
+void ACtController::PagePhone()
+{
+	const State& R = Mode()->Rules; const int32 New = Mode()->Unread(); Begin(UTF8_TO_TCHAR(Places[R.At].Name), F_("Day %d of %d", R.Day, R.Days)); Page.Color = Hex(0x1c1c22);
+	Row(TEXT("Messages"), New ? F_("%d new", New) : FString(), [this]() { Show([this]() { PageContacts(); }); }).Tone = New ? 1 : 0;
+	Row(TEXT("Map"), Mode()->bWay ? TEXT("On") : TEXT(""), [this]() { Show([this]() { PagePlaces(); }); }, true, TEXT("Mark a place and follow the white dot."));
+	Row(TEXT("Prices"), TEXT(""), [this]() { Show([this]() { PagePrices(); }); });
+	if (!R.Classic) Row(TEXT("Stocks"), Money(R.StockValue()), [this]() { Show([this]() { PageStocks(); }); });
+	Row(R.Classic ? TEXT("Your coat") : TEXT("You"), TEXT(""), [this]() { Show([this]() { PageYou(); }); });
+	Row(TEXT("Settings"), TEXT(""), [this]() { Show([this]() { PageSettings(); }); });
+	Row(TEXT("Put it away"), TEXT(""), [this]() { CloseMenu(); });
+}
+void ACtController::PageContacts()
+{
+	const State& R = Mode()->Rules; Begin(TEXT("Messages")); Page.Color = Hex(0x1f6b45); TArray<int32> Who; Who.Add(R.At);
+	const TArray<FCtText>& All = Mode()->Prefs()->Texts; for (int32 I = All.Num() - 1; I >= 0; I--) Who.AddUnique(All[I].Who);
+	for (int32 I = 0; I < R.Stops(); I++) if (R.Seen.count(I)) Who.AddUnique(I);
+	for (int32 W : Who)
+	{
+		FString Last; for (const FCtText& T : All) if (T.Who == W) Last = T.Text; const int32 New = Mode()->Unread(W);
+		Row(ACtGameMode::WhoName(W), New ? F_("%d new", New) : W < 100 ? FString(UTF8_TO_TCHAR(Places[W].Name)) : FString(), [this, W]() { Mode()->ReadTexts(W); Show([this, W]() { PageChat(W); }); }, true, Last).Tone = New ? 1 : 0;
+	}
+}
+void ACtController::Send(int32 Who, const FString& Mine, const FString& Reply) { Mode()->Text(Who, Mine, true); Mode()->Text(Who, Reply); Mode()->ReadTexts(Who); Mode()->Play(TEXT("tap")); Mode()->SaveGame(); Redraw(); }
+/** What a dealer texts back about prices: the ones furthest from their usual middle first. */
+FString ACtController::Quote(int32 Place) const
+{
+	const State& R = Mode()->Rules; const bool bHere = Place == R.At; const auto V = R.Seen.find(Place); if (!bHere && V == R.Seen.end()) return TEXT("Do I know you? Come by first.");
+	std::vector<std::pair<double, int>> L; const auto Price = [&](int32 G) -> int64 { if (bHere) return R.Price(G); const auto I = V->second.P.find(G); return I == V->second.P.end() ? 0 : I->second; };
+	for (int32 G : R.AllGoods()) if (G < MixFrom && Price(G)) L.push_back({-FMath::Abs((Price(G) - R.Lo(G)) / (double)FMath::Max(1, R.Hi(G) - R.Lo(G)) - 0.5), G});
+	std::sort(L.begin(), L.end()); FString S = bHere ? FString(TEXT("Today:")) : F_("Last I saw you, day %d:", V->second.Day);
+	for (int32 I = 0; I < (int32)L.size() && I < 5; I++) { const int32 G = L[I].second; const double X = (Price(G) - R.Lo(G)) / (double)FMath::Max(1, R.Hi(G) - R.Lo(G)); S += F_("\n%s %s%s", *U(R.Name(G)), *Money(Price(G)), X > 1 ? TEXT(", crazy high") : X > 0.75 ? TEXT(", high") : X < 0 ? TEXT(", dirt cheap") : X < 0.25 ? TEXT(", low") : TEXT("")); }
+	return S + (bHere ? TEXT("") : TEXT("\nWill have moved since."));
+}
+void ACtController::PageChat(int32 Who)
+{
+	const State& R = Mode()->Rules; Begin(ACtGameMode::WhoName(Who)); Page.Color = Who < 100 ? PlaceColor(Who) : Hex(0x3a3a40);
+	for (const FCtText& T : Mode()->Prefs()->Texts) if (T.Who == Who) { FCtBubble B; B.Text = T.Text; B.Day = T.Day; B.bMine = T.bMine; Page.Chat.Add(B); }
+	const auto Mark = [this](const TCHAR* Kind) { const FCtSpot* Best = nullptr; double D = 1e12; for (const FCtSpot& S : Mode()->City->Spots) if (S.Kind == Kind) { const double X = FVector::Dist2D(S.At, GetPawn()->GetActorLocation()); if (X < D) { D = X; Best = &S; } } if (Best) { Mode()->Way = Best->At; Mode()->bWay = true; } return Best ? Best->Name : FString(); };
+	if (Who < 100)
+	{
+		const bool bHere = Who == R.At;
+		if (bHere) Row(TEXT("Meet me"), TEXT(""), [this, Who]() { const bool bCome = Mode()->CallDealer(); Send(Who, TEXT("Can you come to me?"), bCome ? TEXT("On my way. Stay where you are.") : Mode()->Stars() > 0 ? TEXT("With all those sirens? No chance.") : TEXT("Can't get to you there. Try another corner.")); }, true, TEXT("They walk over, and you trade at today's prices."));
+		Row(bHere ? TEXT("What's good today?") : TEXT("What were you paying?"), TEXT(""), [this, Who, bHere]() { Send(Who, bHere ? TEXT("What's good today?") : TEXT("What were you paying?"), Quote(Who)); });
+		if (bHere) Row(TEXT("Where are you?"), TEXT(""), [this, Who, Mark]() { const FString N = Mark(TEXT("dealer")); Send(Who, TEXT("Where are you?"), N.Len() ? N + TEXT(". I put it on your map.") : FString(TEXT("Around."))); }, true, TEXT("Marks the nearest dealer on your map."));
+	}
+	else if (Who == ECtWho::Shark)
+	{
+		Row(TEXT("How much do I owe?"), TEXT(""), [this]() { const State& S = Mode()->Rules; Send(ECtWho::Shark, TEXT("How much do I owe?"), S.Debt ? Money(S.Debt) + TEXT(". Tomorrow it's ") + Money((int64)std::floor(S.Debt * (1 + S.DebtRate()) + 1e-6)) + TEXT(".") : FString(TEXT("Nothing. We're square. For now."))); });
+		Row(TEXT("Where do I pay?"), TEXT(""), [this, Mark]() { const FString N = Mark(TEXT("shark")); Send(ECtWho::Shark, TEXT("Where do I pay?"), N.Len() ? TEXT("Quick Loans. It's on your map.") : TEXT("Boyle Heights. Quick Loans. Bring cash.")); });
+	}
+	else if (Who == ECtWho::Crew) Row(TEXT("Any work?"), TEXT(""), [this, Mark]() { const State& S = Mode()->Rules; Mark(TEXT("crew")); Send(ECtWho::Crew, TEXT("Any work?"), S.ErrandDay == S.Day ? TEXT("You did your bit today. Tomorrow.") : !S.Energy ? TEXT("You look beat. Rest first.") : TEXT("Always. We're on your map.")); });
+	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
+}
+void ACtController::PagePlaces()
+{
+	const State& R = Mode()->Rules; Begin(TEXT("Map"), TEXT("Pick a place to mark it.")); const FVector Me = GetPawn() ? GetPawn()->GetActorLocation() : FVector::ZeroVector;
+	if (Mode()->bWay) Row(TEXT("Clear the mark"), TEXT(""), [this]() { Mode()->bWay = false; Redraw(); });
+	std::vector<std::pair<double, int>> L; const TArray<FCtSpot>& Spots = Mode()->City->Spots;
+	for (int32 I = 0; I < Spots.Num(); I++) if (Spots[I].Name.Len() && (!R.Classic || Spots[I].Kind != TEXT("crew"))) L.push_back({FVector::Dist2D(Spots[I].At, Me), I});
+	std::sort(L.begin(), L.end());
+	for (const auto& X : L) { const FVector To = Spots[X.second].At; Row(Spots[X.second].Kind == TEXT("crew") ? FString(UTF8_TO_TCHAR(Crews[State::CrewAt(R.At)].Name)) : Spots[X.second].Name, F_("%d m", (int32)(X.first / 100)), [this, To]() { Mode()->Way = To; Mode()->bWay = true; CloseMenu(); }); }
+	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
+}
 void ACtController::PagePause()
 {
 	const State& R = Mode()->Rules; Begin(F_("Day %d of %d", R.Day, R.Days)); for (const FCtLine& L : Mode()->Headlines()) Page.Body += (Page.Body.Len() ? TEXT("\n") : TEXT("")) + L.Text;
@@ -605,7 +681,8 @@ void ACtController::PagePause()
 	Row(TEXT("Back to the street"), TEXT(""), [this]() { CloseMenu(); });
 	Row(R.Classic ? TEXT("Your coat") : TEXT("You"), TEXT(""), [this]() { Show([this]() { PageYou(); }); });
 	if (!R.Classic) Row(TEXT("Stocks"), Money(R.StockValue()), [this]() { Show([this]() { PageStocks(); }); });
-	Row(TEXT("Today's prices"), TEXT(""), [this]() { Show([this]() { Begin(F_("Prices in %s", UTF8_TO_TCHAR(Places[Mode()->Rules.At].Name)), TEXT("Find a dealer to trade.")); const State& S = Mode()->Rules; for (int32 G : S.AllGoods()) if (S.Price(G) && (G < MixFrom || S.Inv.Get(G))) { FCtRow& X = Info(U(S.Name(G)), Money(S.Price(G))); X.Bar = FMath::Clamp((float)(S.Price(G) - S.Lo(G)) / FMath::Max(1, S.Hi(G) - S.Lo(G)), 0.02f, 1.f); X.Tone = S.Price(G) > S.Hi(G) ? -1 : S.Price(G) < S.Lo(G) ? 1 : 0; } Row(TEXT("Back"), TEXT(""), [this]() { Back(); }); }); });
+	Row(TEXT("Phone"), Mode()->Unread() ? F_("%d new", Mode()->Unread()) : FString(), [this]() { CloseAll(); OpenPhone(); }, true, TEXT("Text dealers, check prices and mark places on the map. T opens it in the street."));
+	Row(TEXT("Today's prices"), TEXT(""), [this]() { Show([this]() { PagePrices(); }); });
 	Row(TEXT("Settings"), TEXT(""), [this]() { Show([this]() { PageSettings(); }); }, true, TEXT("Graphics, display, controls and volume."));
 	Row(TEXT("How to play"), TEXT(""), [this]() { Show([this]() { PageHow(); }); });
 	Row(TEXT("Sound"), Mode()->SoundOn() ? TEXT("On") : TEXT("Off"), [this]() { Mode()->ToggleSound(); Redraw(); });

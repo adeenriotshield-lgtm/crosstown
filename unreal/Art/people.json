@@ -1,0 +1,492 @@
+{
+ "people": {
+  "Player": {
+   "sex": "male",
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "Dre": {
+   "sex": "male",
+   "tint": [
+    0.9,
+    0.9,
+    0.88
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "Mateo": {
+   "sex": "male",
+   "tint": [
+    0.32,
+    0.05,
+    0.05
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "Jin": {
+   "sex": "male",
+   "tint": [
+    0.08,
+    0.09,
+    0.11
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "Walt": {
+   "sex": "male",
+   "tint": [
+    0.55,
+    0.42,
+    0.22
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "Gus": {
+   "sex": "male",
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "Vince": {
+   "sex": "male",
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "Cole": {
+   "sex": "male",
+   "tint": [
+    0.1,
+    0.16,
+    0.12
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "Tasha": {
+   "sex": "female",
+   "tint": [
+    0.9,
+    0.62,
+    0.08
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 0.95
+  },
+  "Mia": {
+   "sex": "female",
+   "tint": [
+    0.85,
+    0.3,
+    0.38
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 0.94
+  },
+  "Yuki": {
+   "sex": "female",
+   "tint": [
+    0.12,
+    0.4,
+    0.45
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 0.92
+  },
+  "Claire": {
+   "sex": "female",
+   "tint": [
+    1,
+    1,
+    1
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 0.95
+  },
+  "Officer": {
+   "sex": "male",
+   "tint": [
+    0.035,
+    0.045,
+    0.09
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  },
+  "OfficerB": {
+   "sex": "male",
+   "tint": [
+    0.035,
+    0.045,
+    0.09
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.0
+  }
+ },
+ "materials": {
+  "Skin_Toigo_Light_Skin_Male_Bronze": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Toigo_Light_Skin_Male_Bronze",
+   "mask": false
+  },
+  "Wear_Male_Casualsuit05": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Male_Casualsuit05",
+   "mask": false,
+   "normal": 1
+  },
+  "Wear_Shoes05": {
+   "person": "cloth",
+   "rough": 0.55,
+   "tex": "Wear_Shoes05",
+   "mask": false
+  },
+  "Eye_brown": {
+   "person": "eye",
+   "rough": 0.06,
+   "tex": "Eye_brown",
+   "mask": false
+  },
+  "Hair_Eyebrow006": {
+   "person": "hair",
+   "rough": 0.7,
+   "tex": "Hair_Eyebrow006",
+   "mask": false
+  },
+  "Hair_Eyelashes02": {
+   "person": "hair",
+   "rough": 0.6,
+   "tex": "Hair_Eyelashes02",
+   "mask": false
+  },
+  "Hair_Short02": {
+   "person": "hair",
+   "rough": 0.42,
+   "tex": "Hair_Short02",
+   "mask": false
+  },
+  "Skin_Young_African_Male": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Young_African_Male",
+   "mask": false
+  },
+  "Wear_Male_Casualsuit06": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Male_Casualsuit06",
+   "mask": true,
+   "normal": 1
+  },
+  "Hair_Short04": {
+   "person": "hair",
+   "rough": 0.42,
+   "tex": "Hair_Short04",
+   "mask": false
+  },
+  "Wear_Male_Casualsuit04": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Male_Casualsuit04",
+   "mask": true,
+   "normal": 1
+  },
+  "Wear_Shoes04": {
+   "person": "cloth",
+   "rough": 0.55,
+   "tex": "Wear_Shoes04",
+   "mask": false,
+   "normal": 1
+  },
+  "Hair_Short01": {
+   "person": "hair",
+   "rough": 0.42,
+   "tex": "Hair_Short01",
+   "mask": false
+  },
+  "Skin_Young_Asian_Male": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Young_Asian_Male",
+   "mask": false
+  },
+  "Wear_Male_Casualsuit02": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Male_Casualsuit02",
+   "mask": true,
+   "normal": 1
+  },
+  "Wear_Shoes06": {
+   "person": "cloth",
+   "rough": 0.55,
+   "tex": "Wear_Shoes06",
+   "mask": false
+  },
+  "Skin_Old_African_Male": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Old_African_Male",
+   "mask": false
+  },
+  "Wear_Namuhekam_Male_Polo_Shirt": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Namuhekam_Male_Polo_Shirt",
+   "mask": true
+  },
+  "Wear_Toigo_Wool_Pants": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Toigo_Wool_Pants",
+   "mask": false
+  },
+  "Wear_Shoes01": {
+   "person": "cloth",
+   "rough": 0.55,
+   "tex": "Wear_Shoes01",
+   "mask": false,
+   "normal": 1
+  },
+  "Wear_Fedora01": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Fedora01",
+   "mask": false,
+   "normal": 1
+  },
+  "Skin_Middleage_Caucasian_Male": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Middleage_Caucasian_Male",
+   "mask": false
+  },
+  "Wear_Male_Worksuit01": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Male_Worksuit01",
+   "mask": false,
+   "normal": 1
+  },
+  "Wear_Shoes02": {
+   "person": "cloth",
+   "rough": 0.55,
+   "tex": "Wear_Shoes02",
+   "mask": false
+  },
+  "Hair_Short03": {
+   "person": "hair",
+   "rough": 0.42,
+   "tex": "Hair_Short03",
+   "mask": false
+  },
+  "Skin_Young_Caucasian_Male": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Young_Caucasian_Male",
+   "mask": false
+  },
+  "Wear_Male_Elegantsuit01": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Male_Elegantsuit01",
+   "mask": false
+  },
+  "Wear_Shoes03": {
+   "person": "cloth",
+   "rough": 0.55,
+   "tex": "Wear_Shoes03",
+   "mask": false
+  },
+  "Skin_Young_Caucasian_Male2": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Young_Caucasian_Male2",
+   "mask": false
+  },
+  "Wear_Toigo_Basic_Tucked_TShirt": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Toigo_Basic_Tucked_TShirt",
+   "mask": true
+  },
+  "Wear_Cortu_Cargo_Pants": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Cortu_Cargo_Pants",
+   "mask": false,
+   "normal": 1
+  },
+  "Skin_Young_African_Female": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Young_African_Female",
+   "mask": false
+  },
+  "Wear_Female_Casualsuit02": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Female_Casualsuit02",
+   "mask": true,
+   "normal": 1
+  },
+  "Hair_Afro01": {
+   "person": "hair",
+   "rough": 0.42,
+   "tex": "Hair_Afro01",
+   "mask": false
+  },
+  "Skin_Toigo_Light_Skin_Female_Bronze": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Toigo_Light_Skin_Female_Bronze",
+   "mask": false
+  },
+  "Wear_Female_Casualsuit01": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Female_Casualsuit01",
+   "mask": true,
+   "normal": 1
+  },
+  "Hair_Ponytail01": {
+   "person": "hair",
+   "rough": 0.42,
+   "tex": "Hair_Ponytail01",
+   "mask": false
+  },
+  "Skin_Young_Asian_Female": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Young_Asian_Female",
+   "mask": false
+  },
+  "Wear_Female_Sportsuit01": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Female_Sportsuit01",
+   "mask": true,
+   "normal": 1
+  },
+  "Hair_Bob01": {
+   "person": "hair",
+   "rough": 0.42,
+   "tex": "Hair_Bob01",
+   "mask": false
+  },
+  "Skin_Young_Caucasian_Female": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Young_Caucasian_Female",
+   "mask": false
+  },
+  "Wear_Female_Elegantsuit01": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Female_Elegantsuit01",
+   "mask": false,
+   "normal": 1
+  },
+  "Wear_Toigo_Flats": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Toigo_Flats",
+   "mask": false
+  },
+  "Hair_Long01": {
+   "person": "hair",
+   "rough": 0.42,
+   "tex": "Hair_Long01",
+   "mask": false
+  },
+  "Wear_Male_Casualsuit01": {
+   "person": "cloth",
+   "rough": 0.82,
+   "tex": "Wear_Male_Casualsuit01",
+   "mask": true,
+   "normal": 1
+  },
+  "Skin_Middleage_African_Male": {
+   "person": "skin",
+   "rough": 0.48,
+   "tex": "Skin_Middleage_African_Male",
+   "mask": false
+  }
+ }
+}

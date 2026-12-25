@@ -3,22 +3,34 @@ import json, math, os, struct
 import numpy as np
 from kit import KIT, STYLE, BX, BY, RW, CURB
 from places import HILL
+import stores; H = os.path.dirname(os.path.abspath(__file__)) + '/..'
+for _n, _c in json.load(open(H + '/ArtTools/props.json')).items(): KIT[_n] = (stores.model(_n), _c)   # the scans
+for _n in ('SM_CarSedan', 'SM_CarPolice', 'SM_CarTaxi', 'SM_CarSport', 'SM_CarSUV', 'SM_WheelSedan', 'SM_WheelSuv', 'SM_WheelSport', 'SM_Bus', 'SM_Truck'): KIT[_n] = (stores.model(_n), 0 if 'Wheel' in _n else 1)
+CARS = json.load(open(H + '/Content/Data/cars.json'))
 rng = None; PLACE = 3
 NX, NY = 7, 7; PX, PY = BX + RW, BY + RW
-INST = {}; SPOTS = []; LAMPS = []; WALLS = []
+INST = {}; SPOTS = []; LAMPS = []; WALLS = []; EXITS = []; GOODS = []; WANT = []; SHOPS = []; DOORS = []
 NAMES = ['Boyle Heights', 'Hollywood', 'Griffith Park', 'Downtown', 'Santa Monica', 'Venice', 'Westwood', 'Long Beach']
-def put(name, x, y, z=0., yaw=0., s=(1, 1, 1), tint=(1, 1, 1)): assert name in KIT or name == 'SM_Wheel' or name.startswith('SM_Car'), name; INST.setdefault(name, []).append((x, y, z, yaw, *s, *tint))
+def put(name, x, y, z=0., yaw=0., s=(1, 1, 1), tint=(1, 1, 1)): assert name in KIT, name; INST.setdefault(name, []).append((x, y, z, yaw, *s, *tint))
 cx = lambda i: (i - (NX - 1) / 2) * PX
 cy = lambda j: (j - (NY - 1) / 2) * PY
 def rect(x0, y0, x1, y1): return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 def ngon(x, y, r, n=8): return [(x + r * math.cos(math.tau * (k + .5) / n), y + r * math.sin(math.tau * (k + .5) / n)) for k in range(n)]
-def tier(poly, z, floors, style, tint, ground=False, top=True, post=True):
+def split(L, gaps):   # what is left of an edge once the shops are cut out
+    out, at = [], 0.
+    for a, b in sorted(gaps):
+        if a - at > .3: out.append((at, a))
+        at = b
+    if L - at > .3: out.append((at, L))
+    return out
+def tier(poly, z, floors, style, tint, ground=False, top=True, post=True, gap=()):
     st = STYLE[style]; n = len(poly); H = st['H']; z0 = z
     for k in range(n):
         (ax, ay), (bx, by) = poly[k], poly[(k + 1) % n]; L = math.hypot(bx - ax, by - ay); c = max(1, round(L / st['W'])); s = L / c / st['W']; yaw = math.atan2(by - ay, bx - ax)
+        for t0, t1 in split(L, [g[1:] for g in gap if g[0] == k]) if ground else ():
+            q = max(1, round((t1 - t0) / st['W'])); [put(f'SM_{style}_G', ax + (bx - ax) * (t0 + (t1 - t0) * i / q) / L, ay + (by - ay) * (t0 + (t1 - t0) * i / q) / L, z0, yaw, ((t1 - t0) / q / st['W'], 1, 1), tint) for i in range(q)]
         for i in range(c):
-            x, y = ax + (bx - ax) * i / c, ay + (by - ay) * i / c; zz = z0
-            if ground: put(f'SM_{style}_G', x, y, zz, yaw, (s, 1, 1), tint); zz += st['G']
+            x, y = ax + (bx - ax) * i / c, ay + (by - ay) * i / c; zz = z0 + (st['G'] if ground else 0)
             for f in range(floors - 1): put(f'SM_{style}_M', x, y, zz, yaw, (s, 1, 1), tint); zz += H
             put(f'SM_{style}_{"T" if top else "M"}', x, y, zz, yaw, (s, 1, 1), tint)
         if post:
@@ -37,16 +49,37 @@ def clutter(x0, y0, x1, y1, z, old):
     if old and rng.random() < .55: put('SM_WaterTank', x0 + w * .25, y0 + d * .72, z + .1)
     elif rng.random() < .25: put('SM_Billboard', x0 + w / 2, y0 + 2, z + .1, 0)
 TINT = {'Brick': [(1, .95, .9), (.85, .78, .74), (1.15, 1.05, .9), (.95, .75, .66)], 'Deco': [(1, 1, 1), (1, .93, .84), (.9, .9, .92)], 'Glass': [(.55, .62, .7), (.8, .82, .85), (.35, .37, .4), (.75, .66, .55)], 'Slab': [(1, 1, 1), (.85, .82, .78), (1, .92, .82)], 'Stucco': [(1, .92, .78), (.98, .8, .7), (.82, .92, .95), (1, 1, 1)]}
+# shops people can walk into: what for, block, face, how far along it, name
+TO_OPEN = {0: [('shark', 3, 2, 'N', -18, 'Quick Loans', 'shark'), ('bank', 4, 3, 'S', -24, 'Bank', 'bank'), ('stash', 4, 4, 'S', 20, 'U-Store', 'stash'), ('dealer', 2, 2, 'N', 20, 'Smoke shop', 'smoke')],
+    1: [('pub', 4, 3, 'S', -18, 'The pub', 'pub'), ('bags', 2, 2, 'N', 12, 'Luggage', 'bags'), ('dealer', 4, 2, 'N', -10, 'Smoke shop', 'smoke')], 2: [('kitchen', 4, 2, 'N', -22, 'Soup kitchen', 'kitchen'), ('shop', 2, 2, 'N', 18, 'Garden center', 'garden'), ('dealer', 4, 2, 'S', 0, 'Smoke shop', 'smoke')],
+    3: [('doctor', 4, 2, 'N', 25, 'Doctor', 'doctor'), ('shop', 2, 2, 'N', -20, 'Corner store', 'corner'), ('dealer', 3, 2, 'N', 10, 'Smoke shop', 'smoke')], 4: [('dealer', 3, 2, 'N', 14, 'Smoke shop', 'smoke')],
+    5: [('guns', 2, 2, 'N', -8, 'Gun shop', 'guns'), ('dealer', 3, 2, 'N', 14, 'Smoke shop', 'smoke')], 6: [('doctor', 4, 2, 'N', -10, 'Doctor', 'doctor'), ('shop', 2, 2, 'N', 16, 'Pharmacy', 'pharmacy'), ('dealer', 3, 2, 'N', 16, 'Smoke shop', 'smoke')], 7: [('dealer', 4, 3, 'S', 20, 'Smoke shop', 'smoke')]}
+def wanted(x0, y0, x1, y1):
+    out = []
+    for q in WANT:
+        X, Y, S = cx(q[1]) + q[4], cy(q[2]), q[3] == 'S'; f = y0 if S else y1; e = Y - BY / 2 if S else Y + BY / 2
+        if x0 <= X < x1 and abs(f - e) < 11 and x1 - x0 > 11: out.append(q)
+    return out
+def open_shop(q, x0, y0, x1, y1, style, tint):   # the shell in the gap, wall above it, and where to stand
+    kind, i, j, face, t, name, model = q; WANT.remove(q); X = min(max(cx(i) + t, x0 + 5.2), x1 - 5.2); S = face == 'S'; s = 1 if S else -1; y = y0 if S else y1; yaw = 0 if S else math.pi; G = STYLE[style]['G']; at = lambda u, v: (X + s * u, y + s * v)
+    put('SM_Store_' + model, X, y, CURB, yaw); put('SM_StoreGlass', X, y, CURB, yaw)
+    if G > 4.21: put('SM_Box' + {'Brick': 'Brick', 'Stucco': 'Stucco'}.get(style, 'Concrete'), X, y + s * .15, CURB + 4.2, 0, (9.4, .3, G - 4.2), tint)
+    SPOTS.append((kind, *at(0, stores.DESK.get(model, 3.8)), name)); SHOPS.append((len(SPOTS) - 1, *at(*stores.KEEPER.get(model, (0, 6.0))), math.degrees(-math.atan2(-s, 0)), *at(0, 3.2)))
+    if model == 'smoke': [(put('SM_Good_%d' % g, *at(3.37 * (1 if u > 0 else -1), v), CURB + .96, yaw + (math.pi / 2 if u < 0 else -math.pi / 2)), GOODS.append((g, *at(u, v), *at(3.37 * (1 if u > 0 else -1), v)))) for g, (u, v) in enumerate(stores.GOODS)]
+    if model in ('pub', 'corner'): [put('SM_Cafe', *at(u, -1.3), CURB, u) for u in (-3.3, 3.3)]
+    elif model != 'garden': [put('SM_PlanterBox', *at(u, -.5), CURB, yaw) for u in (-3.2, 3.2)]
+    DOORS.append((X, y, s)); return X, S
 def lot(x0, y0, x1, y1, floors, style):
-    t = TINT[style][rng.integers(len(TINT[style]))]; g = tier(rect(x0, y0, x1, y1), CURB, floors, style, t, True)
+    t = TINT[style][rng.integers(len(TINT[style]))]; shops = [open_shop(q, x0, y0, x1, y1, style, t) for q in wanted(x0, y0, x1, y1)]
+    g = tier(rect(x0, y0, x1, y1), CURB, floors, style, t, True, gap=[(0, X - x0 - 4.7, X - x0 + 4.7) if S else (2, x1 - X - 4.7, x1 - X + 4.7) for X, S in shops]); free = lambda x, S: all(S != s or abs(x - X) > 6.4 for X, s in shops)
     if style == 'Deco' and floors > 9:
         i = 3.; g = tier(rect(x0 + i, y0 + i, x1 - i, y1 - i), g, int(floors * .4), style, t); x0 += i; y0 += i; x1 -= i; y1 -= i
     clutter(x0, y0, x1, y1, g, style in ('Brick', 'Deco'))
     if style in ('Brick', 'Stucco'):
         W = STYLE[style]['W']
         for i in range(int((x1 - x0) / 3.2)):
-            if rng.random() < .55: put('SM_Awning', x0 + .1 + i * 3.2, y0 - .02, CURB + 3.35, 0, (.95, 1, 1), [(.55, .1, .08), (.08, .25, .16), (.1, .16, .34), (.75, .7, .6)][rng.integers(4)])
-            if rng.random() < .55: put('SM_Awning', x1 - .1 - i * 3.2, y1 + .02, CURB + 3.35, math.pi, (.95, 1, 1), [(.55, .1, .08), (.08, .25, .16), (.1, .16, .34), (.75, .7, .6)][rng.integers(4)])
+            if rng.random() < .55 and free(x0 + 1.6 + i * 3.2, 1): put('SM_Awning', x0 + .1 + i * 3.2, y0 - .02, CURB + 3.35, 0, (.95, 1, 1), [(.55, .1, .08), (.08, .25, .16), (.1, .16, .34), (.75, .7, .6)][rng.integers(4)])
+            if rng.random() < .55 and free(x1 - 1.6 - i * 3.2, 0): put('SM_Awning', x1 - .1 - i * 3.2, y1 + .02, CURB + 3.35, math.pi, (.95, 1, 1), [(.55, .1, .08), (.08, .25, .16), (.1, .16, .34), (.75, .7, .6)][rng.integers(4)])
 
 def block(i, j):
     X, Y = cx(i), cy(j); put('SM_Block', X, Y); a, b = BX / 2 - 4.4, BY / 2 - 4.4; core = math.hypot((i - 3.6) / 1.5, (j - 3.6) / 1.4)
@@ -76,7 +109,7 @@ def block(i, j):
     for x0, x1 in zip(xs, xs[1:]):
         for y0, y1 in ((-b, -1.5), (1.5, b)):
             s = ['Brick', 'Brick', 'Deco', 'Slab', 'Stucco'][rng.integers(5)]
-            if rng.random() < .07: put('SM_Lawn', X + (x0 + x1) / 2, Y + (y0 + y1) / 2, CURB + .02, 0, (x1 - x0, y1 - y0, 1)); [put('SM_PalmTall', X + rng.uniform(x0 + 2, x1 - 2), Y + rng.uniform(y0 + 2, y1 - 2), CURB, k) for k in range(4)]; continue
+            if rng.random() < .07 and not wanted(X + x0, Y + y0, X + x1, Y + y1): put('SM_Lawn', X + (x0 + x1) / 2, Y + (y0 + y1) / 2, CURB + .02, 0, (x1 - x0, y1 - y0, 1)); [put('SM_PalmTall', X + rng.uniform(x0 + 2, x1 - 2), Y + rng.uniform(y0 + 2, y1 - 2), CURB, k) for k in range(4)]; continue
             lot(X + x0, Y + y0, X + x1, Y + y1, max(2, int(rng.normal(hi, 1.8))), s)
 def park(X, Y):
     put('SM_Lawn', X, Y, CURB + .02, 0, (72, 52, 1)); put('SM_Path', X, Y, CURB + .03, 0, (72, 5, 1)); put('SM_Path', X, Y, CURB + .035, 0, (5, 52, 1)); put('SM_Path', X, Y, CURB + .04, 0, (17, 17, 1)); put('SM_Fountain', X, Y, CURB + .04)
@@ -88,26 +121,32 @@ def park(X, Y):
     for _ in range(26):
         x, y = rng.uniform(-33, 33), rng.choice([-1, 1]) * rng.uniform(9, 23)
         if abs(x) > 5 and not (x > 12 and x < 28 and y < -12): put('SM_Tree', X + x, Y + y, CURB, rng.uniform(0, 6.28), (rng.uniform(.9, 1.5),) * 3)
-    station(X, Y)
+    [put('SM_Jacaranda', X + a, Y + b, CURB, a, (1, 1, 1)) for a, b in ((-24, 17), (24, 17), (-24, -17))]; station(X, Y)
 def station(X, Y):
     put('SM_Metro', X + 20, Y - 23.5, CURB, 0); put('SM_Path', X + 20, Y - 21, CURB + .03, 0, (9, 13, 1)); SPOTS.append(('metro', X + 20, Y - 29.2, 'Metro')); SPOTS.append(('start', X + 12, Y - 29.5, ''))
 
 PAINT = [(.82, .82, .8), (.03, .03, .035), (.35, .36, .38), (.5, .03, .03), (.04, .09, .25), (.12, .2, .15), (.6, .5, .32), (.75, .32, .05)]
 def side(x, y, dx, dy, L):   # one kerb: (x, y) start, direction, length; the road is on the right
     yaw = math.atan2(dy, dx); nx, ny = dy, -dx; at = lambda t, o: (x + dx * t + nx * o, y + dy * t + ny * o)
-    palms = rng.random() < .5; o = -.75
+    palms = rng.random() < .5; bloom = rng.random() < .55; o = -.75
     for t in np.arange(9, L - 6, 23.): p = at(t, o); put('SM_StreetLamp', *p, CURB, yaw); LAMPS.append((p[0] + nx * 2.5, p[1] + ny * 2.5, 8.1))
-    for t in np.arange(16, L - 9, 11.5): p = at(t, o - .25); put('SM_PalmTall' if palms else 'SM_Tree', *p, CURB, rng.uniform(0, 6.28), (rng.uniform(.8, 1.05) if palms else rng.uniform(.8, 1.05),) * 3)
-    for n, c in (('SM_Bin', 2), ('SM_Hydrant', 1), ('SM_NewsBox', 2)):
+    for t in np.arange(16, L - 9, 11.5): p = at(t, o - .25); k = 'SM_PalmTall' if palms else 'SM_Jacaranda' if bloom else 'SM_Tree'; put(k, *p, CURB, rng.uniform(0, 6.28), (rng.uniform(.8, 1.05) * (.62 if bloom and not palms else 1),) * 3)
+    for n, c in (('SM_Bin' if rng.random() < .6 else 'SM_BinRust', 2), ('SM_Hydrant', 1), ('SM_NewsBox', 1), ('SM_UtilityBox', 1), ('SM_UtilityBox2', 1)):
         for _ in range(c): put(n, *at(rng.uniform(11, L - 9), o + .05), CURB, yaw)
-    if rng.random() < .35: put('SM_BusStop', *at(L * .5 + 3, o - .9), CURB, yaw)
+    put('SM_Manhole', *at(rng.uniform(14, L - 12), 4.6), .012, rng.uniform(0, 6)); taken = (-9, -9)
+    if rng.random() < .35:
+        put('SM_BusStop', *at(L * .5 + 3, o - .9), CURB, yaw)
+        if rng.random() < .5: put('SM_Bus', *at(L * .5 + 1, 1.55), 0, yaw); taken = (L * .5 - 8.5, L * .5 + 10.5)
+    elif rng.random() < .3: u = rng.uniform(22, L - 24); put('SM_Truck', *at(u, 1.45), 0, yaw, tint=PAINT[rng.choice([0, 0, 2, 6])]); taken = (u - 7.5, u + 7.5)
     for t in np.arange(12.5, L - 10, 6.):
-        if rng.random() < .52: k = ['SM_CarSedan', 'SM_CarSUV', 'SM_CarSedan', 'SM_CarSport'][rng.integers(4)]; c = at(t + rng.uniform(-.3, .3), 1.12); f = yaw; put(k, *c, 0, f, tint=PAINT[rng.integers(8)]); wheels(k, c[0], c[1], f)
-WB = {'SM_CarSedan': (2.8, .82), 'SM_CarPolice': (2.8, .82), 'SM_CarSport': (2.65, .83), 'SM_CarSUV': (2.9, .88)}
+        if rng.random() < .52:
+            k = ['SM_CarSedan', 'SM_CarSUV', 'SM_CarSedan', 'SM_CarSport', 'SM_CarTaxi', 'SM_CarSedan', 'SM_CarSUV', 'SM_CoveredCar'][rng.integers(8)]; u = t + rng.uniform(-.3, .3); c = at(u, 1.15); p = PAINT[rng.integers(8)]
+            if taken[0] < u < taken[1]: continue
+            put(k, *c, 0, yaw, tint=(.75, .42, .02) if k == 'SM_CarTaxi' else (1, 1, 1) if k == 'SM_CoveredCar' else p); k in CARS and wheels(k, c[0], c[1], yaw)
 def wheels(k, x, y, yaw):
-    b, w = WB[k]; c, s = math.cos(yaw), math.sin(yaw)
-    for u in (b / 2, -b / 2):
-        for v in (w, -w): put('SM_Wheel', x + c * u - s * v, y + s * u + c * v, .335, yaw + (0 if v > 0 else math.pi))
+    d = CARS[k]; b, w = d['base'] / 100, d['track'] / 100; c, s = math.cos(yaw), math.sin(yaw)
+    for u in (b, -b):
+        for v in (w, -w): put(d['wheel'], x + c * u - s * v, y + s * u + c * v, d['radius'] / 100, yaw + (0 if v > 0 else math.pi))
 LX, LY = 2 * PX + BX / 2 + RW, 2 * PY + BY / 2 + RW   # the playable area is the middle 5 x 5 blocks and the streets around them
 def spot(kind, i, j, face, t, name, sign=None):   # on the pavement at the south or north face of a block
     x = cx(i) + t; s = 1 if face == 'S' else -1; y = cy(j) - s * (BY / 2 - 2.6); SPOTS.append((kind, x, y, name))
@@ -125,21 +164,31 @@ def streets(beach=False, port=False):
             if i < NX - 1 and j < NY - 1:
                 x, y = X + PX / 2, Y + PY / 2; put('SM_Cross', x, y); put('SM_Tar', x, y, -.012, 0, (RW + 9, RW + 9, 1)); e = RW / 2 + .9
                 for k, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))): put('SM_Signal', x + sx * e, y + sy * e, CURB, k * math.pi / 2)
+    ends = {(0, 1): [], (0, -1): [], (1, 0): [], (-1, 0): []}   # which way is out: where along that edge the roads leave
     for i in range(NX - 1):
         for s in (-1, 1):
-            if not (port and s < 0): [put('SM_Barrier', cx(i) + PX / 2 + k * 3.1, s * (LY + 1.5), 0, 0) for k in (-2.4, -1.4, -.4, .6, 1.6, 2.5)]
+            if not (port and s < 0) and not (beach and i == 0): ends[0, s].append(cx(i) + PX / 2)
     for j in range(NY - 1):
         for s in (-1, 1):
-            if not (beach and s < 0): [put('SM_Barrier', s * (LX + 1.5), cy(j) + PY / 2 + k * 3.1, 0, math.pi / 2) for k in (-2.4, -1.4, -.4, .6, 1.6, 2.5)]
-    w = -SHORE if beach else LX + 3; b = 277 if port else LY + 3   # invisible edges: x0, y0, x1, y1
-    WALLS.extend([(LX + 2, -b - 2, LX + 4, LY + 5), (-w - 2, LY + 2, LX + 4, LY + 4), (-w - 2, -b - 1, LX + 4, -b + 1)])
-    if not beach: WALLS.append((-LX - 4, -b - 2, -LX - 2, LY + 5))
+            if not (beach and s < 0) and not (port and j == 0): ends[s, 0].append(cy(j) + PY / 2)
+    w = -SHORE if beach else LX + 3; b = 277 if port else LY + 3; F = 46.   # invisible edges: x0, y0, x1, y1. Each road runs on for F metres past them, under a sign
+    lo, hi = {0: -b - 1, 1: -w - 1}, {0: LY + 4, 1: LX + 4}
+    for (dx, dy), roads in ends.items():
+        E = LX if dx else LY; s = dx or dy; ax = 0 if dx else 1; wall = lambda u0, u1, v0, v1: WALLS.append((min(s * v0, s * v1), u0, max(s * v0, s * v1), u1) if dx else (u0, min(s * v0, s * v1), u1, max(s * v0, s * v1)))
+        if not roads: continue
+        at = lo[ax]
+        for r in sorted(roads): wall(at, r - 9.4, E + 2, E + 4); at = r + 9.4; [wall(r + q * 9.4 - .5, r + q * 9.4 + .5, E + 3, E + F) for q in (-1, 1)]; wall(r - 9.4, r + 9.4, E + F, E + F + 2)
+        wall(at, hi[ax], E + 2, E + 4)
+        for r in roads:
+            p = lambda v, u=0.: (s * v, r + u) if dx else (r + u, s * v); turn = math.atan2(dy, dx) - math.pi / 2; put('SM_Exit', *p(E + 14), 0, turn); EXITS.append((*p(E + 24), dx, dy)); [put('SM_Barrier', *p(E + F + 1, u), 0, math.pi / 2 if dx else 0) for u in (-7.4, -4.4, -1.4, 1.6, 4.6, 7.6)]
+    if port: WALLS.append((-w - 2, -b - 1, LX + 4, -b + 1))
+    if beach: WALLS.extend([(SHORE - 2, LY + 2, cx(0) + PX / 2 - 9.4, LY + 4), (SHORE - 2, -LY - 4, cx(0) + PX / 2 - 9.4, -LY - 2)])
 SHORE = -328.
 def downtown():
     for i in range(NX):
         for j in range(NY): block(i, j)
     streets()
-    spot('dealer', 3, 2, 'N', -30, 'Dealer'); spot('dealer', 5, 4, 'S', -20, 'Dealer'); spot('dealer', 1, 1, 'N', 22, 'Dealer'); spot('doctor', 4, 2, 'N', 25, 'Doctor', 'doctor'); spot('shop', 2, 2, 'N', -20, 'Corner store', 'corner'); spot('crew', 1, 4, 'S', -25, 'Crew')
+    spot('dealer', 3, 2, 'N', -30, 'Dealer'); spot('dealer', 5, 4, 'S', -20, 'Dealer'); spot('dealer', 1, 1, 'N', 22, 'Dealer'); spot('crew', 1, 4, 'S', -25, 'Crew')
     put('SM_Sign_office', cx(2), cy(3) - 18, CURB)
 
 # ---------- the other seven ----------
@@ -148,9 +197,12 @@ def lots(X, Y, styles, hi, spread=.8, gap=.06, deep=True, tall=None):
     a, b = BX / 2 - 4.4, BY / 2 - 4.4; xs = np.linspace(-a, a, 1 + int(rng.integers(3, 6)))
     for x0, x1 in zip(xs, xs[1:]):
         for y0, y1 in ((-b, -1.5), (1.5, b)):
-            if rng.random() < gap:
+            if rng.random() < gap and not wanted(X + x0, Y + y0, X + x1, Y + y1):
                 put('SM_Lawn', X + (x0 + x1) / 2, Y + (y0 + y1) / 2, CURB + .02, 0, (x1 - x0, y1 - y0, 1)); [put('SM_PalmMid', X + rng.uniform(x0 + 2, x1 - 2), Y + rng.uniform(y0 + 2, y1 - 2), CURB, k) for k in range(3)]; continue
             lot(X + x0, Y + y0, X + x1, Y + y1, max(1, int(round(rng.normal(hi, spread)))), styles[rng.integers(len(styles))])
+    if hi < 3.5: wires(X, Y)
+def wires(X, Y):   # the alley between the two rows
+    P = np.linspace(-BX / 2 + 5, BX / 2 - 5, 3); [put('SM_PowerPole', X + p, Y, CURB) for p in P]; [put('SM_Wire', X + a, Y, CURB, 0, (b - a, 1, 1)) for a, b in zip(P, P[1:])]
 def grove(X, Y, n, palms=0., hole=None):
     k = 0
     while k < n:
@@ -184,7 +236,7 @@ def boyle():
             elif i == 1 and j in (1, 5): lots(X, Y, ['Brick', 'Slab'], 5)
             else: lots(X, Y, ['Brick', 'Stucco', 'Brick'], 2.2, .7, .1)
     streets(); hills('E', .6)
-    spot('shark', 3, 2, 'N', -18, 'Quick Loans', 'shark'); spot('bank', 4, 3, 'S', -24, 'Bank', 'bank'); spot('stash', 4, 4, 'S', 20, 'U-Store', 'stash'); SPOTS.append(('courts', cx(2) + 22, cy(3) - 25, 'Handball courts')); put('SM_Sign_courts', cx(2) + 22, cy(3) - 26.4, CURB)
+    SPOTS.append(('courts', cx(2) + 22, cy(3) - 25, 'Handball courts')); put('SM_Sign_courts', cx(2) + 22, cy(3) - 26.4, CURB)
     spot('dealer', 3, 2, 'N', 24, 'Dealer'); spot('dealer', 1, 2, 'N', 20, 'Dealer'); spot('dealer', 5, 5, 'S', -18, 'Dealer'); spot('crew', 2, 4, 'S', 12, 'Crew')
 def courts(X, Y):
     put('SM_Lawn', X, Y, CURB + .02, 0, (75, 55, 1))
@@ -205,7 +257,7 @@ def hollywood():
             else:
                 lots(X, Y, ['Deco', 'Stucco', 'Deco', 'Brick', 'Slab'], 6.5 - 1.4 * abs(j - 3), 1.8, .05)
     streets(); ground(-1500, 279, 1500, 1500); famous()
-    spot('pub', 4, 3, 'S', -18, 'The pub', 'pub'); spot('bags', 2, 2, 'N', 12, 'Luggage', 'bags'); spot('dealer', 3, 2, 'N', -26, 'Dealer'); spot('dealer', 5, 3, 'S', -10, 'Dealer'); spot('dealer', 1, 5, 'S', 20, 'Dealer'); spot('crew', 4, 4, 'S', 22, 'Crew')
+    spot('dealer', 3, 2, 'N', -26, 'Dealer'); spot('dealer', 5, 3, 'S', -10, 'Dealer'); spot('dealer', 1, 5, 'S', 20, 'Dealer'); spot('crew', 4, 4, 'S', 22, 'Crew')
 def griffith():
     for i in range(NX):
         for j in range(NY):
@@ -222,8 +274,7 @@ def griffith():
                 put('SM_Path', X, Y, CURB + .03, 0, (75, 3, 1)); put('SM_Path', X, Y, CURB + .034, 0, (3, 55, 1)); grove(X, Y, 20, .12, lambda x, y: abs(x) < 3 or abs(y) < 3)
                 for k in range(3): put('SM_Bench', X - 20 + 18 * k, Y + 2.4, CURB, 0)
     streets(); ground(-1500, -1500, 1500, 1500); hills('SEW'); famous()
-    SPOTS.append(('track', cx(3) - 24, cy(2) + BY / 2 - 3, 'Hiking trail')); put('SM_Sign_track', cx(3) - 24, cy(2) + BY / 2 - 4.2, CURB); spot('kitchen', 4, 2, 'N', -22, 'Soup kitchen', 'kitchen'); spot('shop', 2, 2, 'N', 18, 'Garden center', 'garden')
-    for k in range(9): put('SM_Planter', cx(2) + 21 + k * 1.6, cy(2) + BY / 2 - 3.6, CURB)
+    SPOTS.append(('track', cx(3) - 24, cy(2) + BY / 2 - 3, 'Hiking trail')); put('SM_Sign_track', cx(3) - 24, cy(2) + BY / 2 - 4.2, CURB);
     spot('dealer', 3, 4, 'S', 12, 'Dealer'); spot('dealer', 5, 3, 'S', -12, 'Dealer'); spot('dealer', 1, 1, 'N', 10, 'Dealer'); spot('crew', 4, 2, 'N', 20, 'Crew')
 def shore(pier=None):
     n = 2 * LY + 700; x = cx(0) + BX / 2; put('SM_Beach', x, 0, 0, 0, (1, n, 1)); put('SM_Water', x - 45 - 1500, 0, -.35, 0, (3000, 4000, 1)); put('SM_Path', x - 2.2, 0, CURB + .02, 0, (4.4, 2 * LY + 60, 1)); ground(x + 1, -1500, 1500, 1500)
@@ -270,7 +321,7 @@ def venice():
     streets(beach=True); shore(); x = cx(0) + BX / 2
     put('SM_BoxConcrete', x - 14, 20, .1, 0, (16, 22, .3), (.85, .82, .78)); [put('SM_Bench2', x - 19 + 5 * (k % 3), 13 + 6 * (k // 3), .4, k * .4) for k in range(9) if k != 2]; SPOTS.append(('gym', x - 7.5, 9, 'Muscle gym')); put('SM_Sign_gym', x - 9, 9, .15, math.pi / 2)   # the outdoor gym
     put('SM_BoxConcrete', x - 20, -20, .1, 0, (28, 15, .3), (.5, .62, .75)); put('SM_Hoop', x - 33, -20, .4); put('SM_Hoop', x - 7, -20, .4, math.pi)
-    spot('guns', 2, 2, 'N', -8, 'Gun shop', 'guns'); spot('dealer', 3, 2, 'N', -26, 'Dealer'); spot('dealer', 1, 1, 'N', -12, 'Dealer'); spot('dealer', 5, 4, 'S', 0, 'Dealer'); spot('crew', 1, 3, 'S', -26, 'Crew')
+    spot('dealer', 3, 2, 'N', -26, 'Dealer'); spot('dealer', 1, 1, 'N', -12, 'Dealer'); spot('dealer', 5, 4, 'S', 0, 'Dealer'); spot('crew', 1, 3, 'S', -26, 'Crew')
 def westwood():
     for i in range(NX):
         for j in range(NY):
@@ -285,7 +336,7 @@ def westwood():
             g = tier(rect(X - 28, Y + 2, X + 28, Y + 20), CURB, 3 + (i + j) % 2, 'Brick', t, True); clutter(X - 28, Y + 2, X + 28, Y + 20, g, False); put('SM_Path', X, Y - 14, CURB + .03, 0, (5, 30, 1)); put('SM_Path', X, Y - 8, CURB + .034, 0, (74, 4, 1))
             for s in (-1, 1): [put('SM_Tree', X + s * (9 + k * 8), Y - 17 + 3 * (k % 2), CURB, k * 2 + s, (rng.uniform(1, 1.5),) * 3) for k in range(4)]; put('SM_Bench', X + s * 7, Y - 11, CURB, 0)
     streets(); hills('N', .8); ground(-1500, 279, 1500, 1500)
-    SPOTS.append(('college', cx(3) - 9, cy(3) - 8, 'College')); put('SM_Sign_college', cx(3) - 9 - 2.5, cy(3) - 6, CURB); spot('doctor', 4, 2, 'N', -10, 'Doctor', 'doctor'); spot('shop', 2, 2, 'N', 16, 'Pharmacy', 'pharmacy')
+    SPOTS.append(('college', cx(3) - 9, cy(3) - 8, 'College')); put('SM_Sign_college', cx(3) - 9 - 2.5, cy(3) - 6, CURB)
     spot('dealer', 3, 2, 'N', -20, 'Dealer'); spot('dealer', 5, 3, 'S', 8, 'Dealer'); spot('dealer', 1, 2, 'N', 14, 'Dealer'); spot('crew', 4, 2, 'N', 26, 'Crew')
 def shed(x0, y0, x1, y1, h, tint):   # a warehouse
     X, Y, w, d = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0; put('SM_BoxIron', X, Y, CURB, 0, (w, d, h), tint); put('SM_BoxConcrete', X, Y, CURB, 0, (w + .16, d + .16, 1.1)); put('SM_BoxConcrete', X, Y, CURB + h, 0, (w + .5, d + .5, .35), (.7, .7, .7))
@@ -313,10 +364,13 @@ def longbeach():
     spot('homes', 4, 3, 'S', -16, 'Apartments', 'homes'); SPOTS.append(('alley', cx(4) - 41 + 1.5, cy(4) - BY / 2 + 3, 'Dark alley')); spot('lab', 3, 2, 'N', -22, 'Import Export', 'lab'); spot('dealer', 2, 2, 'N', 26, 'Dealer'); spot('dealer', 5, 4, 'S', 5, 'Dealer'); SPOTS.append(('dealer', 48, -221, 'Dealer')); spot('crew', 2, 3, 'S', 15, 'Crew')
 def build(place):
     global rng, PLACE
-    PLACE = place; rng = np.random.default_rng(21 if place == 3 else 100 + place); INST.clear(); SPOTS.clear(); LAMPS.clear(); WALLS.clear()
-    [boyle, hollywood, griffith, downtown, santamonica, venice, westwood, longbeach][place]()
+    PLACE = place; rng = np.random.default_rng(21 if place == 3 else 100 + place); INST.clear(); SPOTS.clear(); LAMPS.clear(); WALLS.clear(); EXITS.clear(); GOODS.clear(); SHOPS.clear(); DOORS.clear(); WANT[:] = TO_OPEN[place]
+    [boyle, hollywood, griffith, downtown, santamonica, venice, westwood, longbeach][place](); assert not WANT, WANT
+    for n in [n for n in INST if n.startswith(('SM_Bin', 'SM_Hydrant', 'SM_News', 'SM_Utility', 'SM_Bench', 'SM_Bus', 'SM_Tree', 'SM_Palm', 'SM_Jacaranda', 'SM_Truck')) or n == 'SM_Planter']:   # nothing in front of a shop door
+        room = 7 if n in ('SM_BusStop', 'SM_Bus', 'SM_Truck') else 3.4; INST[n] = [p for p in INST[n] if not any(abs(p[0] - X) < room and .1 < (y - p[1]) * s < 9 for X, y, s in DOORS)]
+        if not INST[n]: del INST[n]
     for n in INST:   # nothing grows or stands where people have to stop
-        if n.startswith(('SM_Tree', 'SM_Palm', 'SM_Bin', 'SM_Bench', 'SM_Hydrant', 'SM_News')): INST[n] = [r for r in INST[n] if all(math.hypot(r[0] - s[1], r[1] - s[2]) > 2.7 for s in SPOTS)]
+        if n.startswith(('SM_Tree', 'SM_Palm', 'SM_Bin', 'SM_Bench', 'SM_Hydrant', 'SM_News', 'SM_Utility', 'SM_Jacaranda')): INST[n] = [r for r in INST[n] if all(math.hypot(r[0] - s[1], r[1] - s[2]) > 2.7 for s in SPOTS)]
 def write(folder):
     for p in range(8): build(p); save(folder)
     build(3)
@@ -325,4 +379,5 @@ def save(folder):
     for n, L in sorted(INST.items()):
         a = np.array(L, '<f4'); a[:, :3] *= [100, -100, 100]; a[:, 3] = np.degrees(-a[:, 3]); b = n.encode(); f.write(struct.pack('<i', len(b)) + b + struct.pack('<ii', len(a), KIT[n][1]) + a.tobytes())
     f.close(); U = lambda x, y: [round(x * 100), round(-y * 100)]
-    json.dump({'name': NAMES[PLACE], 'walls': [[round(v * 100) for v in (a, -d, c, -b)] for a, b, c, d in WALLS], 'nx': NX, 'ny': NY, 'blockX': BX * 100, 'blockY': BY * 100, 'road': RW * 100, 'curb': CURB * 100, 'limitX': LX * 100, 'limitY': LY * 100, 'spots': [{'kind': k, 'x': U(x, y)[0], 'y': U(x, y)[1], 'name': n, **({'z': round(z[0] * 100)} if z else {})} for k, x, y, n, *z in SPOTS], 'lamps': [[*U(x, y), round(z * 100)] for x, y, z in LAMPS]}, open(f'{folder}/place{PLACE}.json', 'w'))
+    inside = {k: dict(kx=U(a, b)[0], ky=U(a, b)[1], kyaw=round(w), lx=U(c, d)[0], ly=U(c, d)[1]) for k, a, b, w, c, d in SHOPS}
+    json.dump({'name': NAMES[PLACE], 'exits': [[*U(x, y), dx, -dy] for x, y, dx, dy in EXITS], 'goods': [[g, *U(x, y), *U(a, b)] for g, x, y, a, b in GOODS], 'walls': [[round(v * 100) for v in (a, -d, c, -b)] for a, b, c, d in WALLS], 'nx': NX, 'ny': NY, 'blockX': BX * 100, 'blockY': BY * 100, 'road': RW * 100, 'curb': CURB * 100, 'limitX': LX * 100, 'limitY': LY * 100, 'spots': [{'kind': k, 'x': U(x, y)[0], 'y': U(x, y)[1], 'name': n, **({'z': round(z[0] * 100)} if z else {}), **inside.get(i, {})} for i, (k, x, y, n, *z) in enumerate(SPOTS)], 'lamps': [[*U(x, y), round(z * 100)] for x, y, z in LAMPS]}, open(f'{folder}/place{PLACE}.json', 'w'))

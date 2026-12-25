@@ -1,0 +1,136 @@
+{
+ "P_fire_hydrant": {
+  "car": 1,
+  "tex": "P_fire_hydrant"
+ },
+ "P_metal_trash_can": {
+  "car": 1,
+  "tex": "P_metal_trash_can"
+ },
+ "P_metal_trash_can_rust": {
+  "car": 1,
+  "tex": "P_metal_trash_can_rust"
+ },
+ "P_concrete_road_barrier": {
+  "car": 1,
+  "tex": "P_concrete_road_barrier"
+ },
+ "P_utility_box_01": {
+  "car": 1,
+  "tex": "P_utility_box_01"
+ },
+ "P_utility_box_02": {
+  "car": 1,
+  "tex": "P_utility_box_02"
+ },
+ "P_water_manhole_cover": {
+  "car": 1,
+  "tex": "P_water_manhole_cover"
+ },
+ "P_power_box_01": {
+  "car": 1,
+  "tex": "P_power_box_01"
+ },
+ "P_exterior_aircon_unit_01": {
+  "car": 1,
+  "tex": "P_exterior_aircon_unit_01"
+ },
+ "P_exterior_aircon_unit_02": {
+  "car": 1,
+  "tex": "P_exterior_aircon_unit_02"
+ },
+ "P_security_camera_01": {
+  "car": 1,
+  "tex": "P_security_camera_01"
+ },
+ "P_security_camera_01_glass": {
+  "car": 1,
+  "tex": "P_security_camera_01_glass"
+ },
+ "P_covered_car": {
+  "car": 1,
+  "tex": "P_covered_car"
+ },
+ "P_rollershutter_door_graffiti": {
+  "car": 1,
+  "tex": "P_rollershutter_door_graffiti"
+ },
+ "P_rollershutter_window_01_graffiti": {
+  "car": 1,
+  "tex": "P_rollershutter_window_01_graffiti"
+ },
+ "P_planter_box_02": {
+  "car": 1,
+  "tex": "P_planter_box_02"
+ },
+ "P_shrub_04": {
+  "car": 1,
+  "tex": "P_shrub_04",
+  "leaf": 1
+ },
+ "P_outdoor_table_chair_set_01_chair": {
+  "car": 1,
+  "tex": "P_outdoor_table_chair_set_01_chair"
+ },
+ "P_outdoor_table_chair_set_01_table": {
+  "car": 1,
+  "tex": "P_outdoor_table_chair_set_01_table"
+ },
+ "P_CashRegister_01": {
+  "car": 1,
+  "tex": "P_CashRegister_01"
+ },
+ "P_CashRegister_01_glass": {
+  "car": 1,
+  "tex": "P_CashRegister_01_glass"
+ },
+ "P_cardboard_box_01": {
+  "car": 1,
+  "tex": "P_cardboard_box_01"
+ },
+ "P_wooden_crate_02": {
+  "car": 1,
+  "tex": "P_wooden_crate_02"
+ },
+ "P_boombox": {
+  "car": 1,
+  "tex": "P_boombox"
+ },
+ "P_boombox_speakers": {
+  "car": 1,
+  "tex": "P_boombox_speakers"
+ },
+ "P_pachira_aquatica_01_bark": {
+  "car": 1,
+  "tex": "P_pachira_aquatica_01_bark"
+ },
+ "P_pachira_aquatica_01_leaves": {
+  "car": 1,
+  "tex": "P_pachira_aquatica_01_leaves",
+  "leaf": 1
+ },
+ "P_potted_plant_04": {
+  "car": 1,
+  "tex": "P_potted_plant_04"
+ },
+ "P_spray_paint_bottles_02": {
+  "car": 1,
+  "tex": "P_spray_paint_bottles_02"
+ },
+ "P_baseball_bat": {
+  "car": 1,
+  "tex": "P_baseball_bat"
+ },
+ "P_gaming_console": {
+  "car": 1,
+  "tex": "P_gaming_console"
+ },
+ "P_jacaranda_tree_branches": {
+  "car": 1,
+  "tex": "P_jacaranda_tree_branches"
+ },
+ "P_jacaranda_tree_trunk": {
+  "car": 1,
+  "tex": "P_jacaranda_tree_trunk"
+ }
+}

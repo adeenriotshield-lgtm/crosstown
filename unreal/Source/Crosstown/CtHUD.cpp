@@ -61,6 +61,9 @@ void ACtHUD::Map(const ACtGameMode* Mode, const APawn* Me)
 		for (TActorIterator<ACtCar> It(GetWorld()); It; ++It) if (It->Driver == ECtDriver::Police) Dot(It->GetActorLocation(), 10, Flash, false);
 		for (TActorIterator<ACtNpc> It(GetWorld()); It; ++It) if (It->bCop && !It->IsDead()) Dot(It->GetActorLocation(), 7, Flash, false);
 	}
+	if (Mode->Runner()) Dot(Mode->Runner()->GetActorLocation(), 14, FLinearColor(0.25f, 0.6f, 1), true);
+	for (const FCtExit& E : Mode->City->Exits) Dot(E.At, 12, FLinearColor(0, 0.35f, 0.22f), false);
+	if (Mode->bWay) { Dot(Mode->Way, 22, FLinearColor(0, 0, 0), true); Dot(Mode->Way, 16, White, true); Write(FString::Printf(TEXT("%d m"), (int32)(FVector::Dist2D(Mode->Way, At) / 100)), X0 + W, Y0 - 28, 20, White, 1); }
 	const float Yaw = FMath::DegreesToRadians(Me->GetActorRotation().Yaw); const FVector2D F(FMath::Cos(Yaw), FMath::Sin(Yaw)), R(-F.Y, F.X), O(CX * K, CY * K);
 	FCanvasTriangleItem Arrow(O + F * 12 * K, O - F * 8 * K + R * 8 * K, O - F * 8 * K - R * 8 * K, GWhiteTexture); Arrow.SetColor(White); Canvas->DrawItem(Arrow);
 	Block(X0, Y0 + H + 6, W, 10, FLinearColor(0, 0, 0, 0.7f)); Block(X0, Y0 + H + 6, W * FMath::Min(1.f, (float)Mode->Rules.Health / Mode->Rules.MaxHp()), 10, Mode->Rules.Health > 30 ? Green : Red);
@@ -98,13 +101,33 @@ void ACtHUD::Curve(const TArray<float>& V, float X, float Y, float W, float H, f
 
 void ACtHUD::Menu(const ACtController* C)
 {
-	const FCtPage& P = C->Page; const bool bBig = P.bFull && P.Title == TEXT("CROSSTOWN"); const float X = 60, W = 760, In = W - 48, RowH = 44, TopH = bBig ? 130 : 78; float Y = bBig ? 120 : 60;
+	const FCtPage& P = C->Page; const bool bBig = P.bFull && P.Title == TEXT("CROSSTOWN"), bPhone = P.bPhone; const float X = bPhone ? Canvas->SizeX / K - 850 : 60, W = bPhone ? 460 : 760, In = W - 48, RowH = bPhone ? 48 : 44, TopH = bBig ? 130 : 78, Floor = bPhone ? 985 : 1040; float Y = bBig ? 120 : bPhone ? 156 : 60;
+	if (bPhone)
+	{
+		Block(X - 22, 92, W + 44, 936, FLinearColor(0.02f, 0.02f, 0.024f, 1)); Block(X - 18, 96, W + 36, 928, FLinearColor(0.16f, 0.16f, 0.18f, 1)); Block(X - 14, 100, W + 28, 920, FLinearColor(0.004f, 0.004f, 0.005f, 1)); // the case
+		Block(X, 114, W, 890, FLinearColor(0.018f, 0.019f, 0.024f, 1)); Block(X + W / 2 - 52, 120, 104, 24, FLinearColor(0, 0, 0, 1));
+		const ACtGameMode* Mode = GetWorld()->GetAuthGameMode<ACtGameMode>(); Write(FString::Printf(TEXT("%02d:%02d"), (int32)Mode->Sky->Hour, (int32)(FMath::Frac(Mode->Sky->Hour) * 60)), X + 24, 121, 20, White);
+		for (int32 I = 0; I < 4; I++) Block(X + W - 78 + I * 8, 138 - I * 4 - 4, 5, 4 + I * 4, White); Block(X + W - 42, 126, 24, 12, White); Block(X + W - 18, 129, 3, 6, White);
+	}
 	if (P.bFull) { Block(0, 0, Canvas->SizeX / K, 1080, FLinearColor(0, 0, 0, 0.45f)); }
 	Block(X, Y, W, TopH, P.Color); const float Shift = P.Face.A > 0 ? 62 : 0;
 	if (Shift > 0) { Block(X + 20, Y + 14, 50, 50, P.Face); Write(P.Title.Left(1), X + 45, Y + 19, 32, White, 0.5f); }
 	const float Fit = FMath::Min(bBig ? 88.f : 36.f, (In - Shift) / FMath::Max(1.f, Wide(P.Title, 36, true)) * 36); Write(P.Title, X + 24 + Shift, Y + (TopH - Fit * 1.25f) / 2, Fit, White); Y += TopH;
 	TArray<FString> Lines; Wrap(P.Body, In, 22, Lines);
 	if (Lines.Num()) { Block(X, Y, W, Lines.Num() * 30 + 24, Shade); for (int32 I = 0; I < Lines.Num(); I++) Write(Lines[I], X + 24, Y + 12 + I * 30, 22, White, 0, false); Y += Lines.Num() * 30 + 24; }
+	if (bPhone && P.Rows.Num() && P.Chat.Num())
+	{	// the newest texts that fit above the replies
+		const float Bottom = Floor - 12 - P.Rows.Num() * RowH - 100, Room = Bottom - Y; float Used = 10; int32 First = P.Chat.Num(); TArray<TArray<FString>> Text; Text.SetNum(P.Chat.Num());
+		for (int32 I = P.Chat.Num() - 1; I >= 0; I--) { Wrap(P.Chat[I].Text, W * 0.68f, 20, Text[I]); const float H = Text[I].Num() * 26 + 18 + 8 + (I == 0 || P.Chat[I].Day != P.Chat[I - 1].Day ? 26 : 0); if (Used + H > Room) break; Used += H; First = I; }
+		float TY = Y + 10;
+		for (int32 I = First; I < P.Chat.Num(); I++)
+		{
+			const FCtBubble& B = P.Chat[I]; if (I == 0 || B.Day != P.Chat[I - 1].Day) { Write(FString::Printf(TEXT("Day %d"), B.Day), X + W / 2, TY + 2, 16, Dim, 0.5f); TY += 26; }
+			float Most = 0; for (const FString& L : Text[I]) Most = FMath::Max(Most, Wide(L, 20, false)); const float BW = Most + 28, H = Text[I].Num() * 26 + 18, BX = B.bMine ? X + W - 16 - BW : X + 16; const FLinearColor Col = B.bMine ? FLinearColor(0.02f, 0.2f, 0.62f) : FLinearColor(0.085f, 0.088f, 0.1f);
+			Block(BX + 4, TY, BW - 8, H, Col); Block(BX, TY + 4, 4, H - 8, Col); Block(BX + BW - 4, TY + 4, 4, H - 8, Col); for (int32 L = 0; L < Text[I].Num(); L++) Write(Text[I][L], BX + 14, TY + 9 + L * 26, 20, White, 0, false); TY += H + 8;
+		}
+		Y = Bottom;
+	}
 	if (P.Chart.Num() > 1)
 	{
 		Block(X, Y, W, 190, Shade); const bool bUp = P.Chart[P.Chart.Num() - 1] >= P.Chart[0]; Curve(P.Chart, X + 30, Y + 16, W - 60, 130, 4, bUp ? Green : Bad, P.ChartLine);
@@ -112,8 +135,8 @@ void ACtHUD::Menu(const ACtController* C)
 	}
 	// what goes under the list is measured first, and the list gets the space that is left
 	const FString Tail = P.Rows.IsEmpty() ? FString() : P.Rows[C->Pick].Note; TArray<FString> Foot; Wrap(Tail, In, 20, Foot); const int32 Bright = Foot.Num(); Wrap(P.Note, In, 20, Foot);
-	const bool bAmount = !P.Rows.IsEmpty() && P.Rows[C->Pick].bAmount; Foot.Add(FString(TEXT("Enter choose")) + (bAmount ? TEXT("    A D or type an amount    Q all, half") : !P.Rows.IsEmpty() && P.Rows[C->Pick].Change ? TEXT("    A D change    W S move") : TEXT("    W S move")) + (P.bForced ? TEXT("") : TEXT("    Esc back")));
-	const float FootH = Foot.Num() * 27 + 20; const int32 N = P.Rows.Num(), Fits = FMath::Max(3, (int32)((1040 - Y - FootH - 12) / RowH)), Shown = FMath::Min(N, Fits), First = FMath::Clamp(C->Pick - Shown / 2, 0, N - Shown);
+	const bool bAmount = !P.Rows.IsEmpty() && P.Rows[C->Pick].bAmount; Foot.Add(FString(TEXT("Enter choose")) + (bPhone ? bAmount ? TEXT("    A D or type    Q all") : TEXT("") : bAmount ? TEXT("    A D or type an amount    Q all, half") : !P.Rows.IsEmpty() && P.Rows[C->Pick].Change ? TEXT("    A D change    W S move") : TEXT("    W S move")) + (P.bForced ? TEXT("") : TEXT("    Esc back")));
+	const float FootH = Foot.Num() * 27 + 20; const int32 N = P.Rows.Num(), Fits = FMath::Max(3, (int32)((Floor - Y - FootH - 12) / RowH)), Shown = FMath::Min(N, Fits), First = FMath::Clamp(C->Pick - Shown / 2, 0, N - Shown);
 	Block(X, Y, W, Shown * RowH + 12, Shade);
 	for (int32 I = 0; I < Shown; I++)
 	{
@@ -181,6 +204,14 @@ void ACtHUD::DrawHUD()
 		const float X = W / 2, Mid = 540, G = P->bAim ? 6 : 13; Block(X - 1, Mid - 1, 2, 2, White); Block(X - G - 9, Mid - 1, 9, 2, White); Block(X + G, Mid - 1, 9, 2, White); Block(X - 1, Mid - G - 9, 2, 9, White); Block(X - 1, Mid + G, 2, 9, White);
 	}
 	if (C->bMenu) { Menu(C); return; }
+	if (Mode->Stars() == 0) for (const FCtShown& S : Mode->City->Shown) // price tags in the smoke shop
+	{
+		const double D = FVector::Dist(S.At, Me->GetActorLocation()); if (D > 520) continue;
+		const FVector P = Canvas->Project(S.At + FVector(0, 0, 46)); if (P.Z <= 0) continue;
+		const int64 Price = R.Price(S.Good); const float A = (float)FMath::Clamp((520 - D) / 160, 0.0, 1.0); FLinearColor Ink = White, Cost = !Price ? Dim : Price < R.Lo(S.Good) ? Green : Price > R.Hi(S.Good) ? Bad : Amber; Ink.A = Cost.A = A;
+		Write(UTF8_TO_TCHAR(R.Name(S.Good).c_str()), (float)P.X / K, (float)P.Y / K - 22, 19, Ink, 0.5f); Write(Price ? Usd(Price) : FString(TEXT("Sold out")), (float)P.X / K, (float)P.Y / K, 19, Cost, 0.5f);
+	}
+	if (const int32 New = Mode->Unread()) { const FString T = FString::Printf(TEXT("T  %d new %s"), New, New == 1 ? TEXT("text") : TEXT("texts")); const float TW = Wide(T, 22, true) + 28; Block(36, 1080 - 36 - 210 - 22 - 48, TW, 36, FLinearColor(0.02f, 0.2f, 0.62f, 0.85f)); Write(T, 50, 1080 - 36 - 210 - 22 - 43, 22, White); }
 	if (Mode->NewsFor > 0) News(Mode);
 	if (Mode->RideLeft() > 0) RideScreen(Mode, W);
 	if (C->Prompt.Len()) Write(C->Prompt, W / 2, 900, 30, White, 0.5f);

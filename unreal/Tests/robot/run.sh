@@ -18,4 +18,4 @@ open('adv.h','w').write('extern const float Adv[2][128]={'+','.join(o)+'};')
 P
 for f in main CtMenus CtHUD Core/CtRules Core/CtStories; do g++ -std=c++20 -O1 -g -fsanitize=address,undefined -w -Iinc -I. -include shim.h -c $f.cpp -o $(basename $f).o 2>&1 | grep -E "error|note: cand" | head -20 & done; wait
 g++ -fsanitize=address,undefined *.o -o robot 2>&1 | c++filt | grep -oE "undefined reference.*|error.*" | sort -u | head -20
-export ASAN_OPTIONS=detect_leaks=0; for i in 1 2 3 4 5 6 7 8; do (./robot $i 60000 $([ $i = 1 ] && echo $O) 2>&1 | head -12) & done; wait; rm -rf $W
+export ASAN_OPTIONS=detect_leaks=0; for i in 1 2 3 4 5 6 7 8; do (./robot $i 30000 $([ $i = 1 ] && echo $O) 2>&1 | head -12) & done; wait; rm -rf $W

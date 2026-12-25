@@ -32,6 +32,7 @@ public:
 	float Throttle = 0, Steer = 0; // -1 to 1
 	bool bHandbrake = false;
 	float Health = 100;
+	FString Kind; FLinearColor Colour = FLinearColor(1, 1, 1);
 	float StuckFor = 0;
 	bool bCopsOut = false;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
@@ -51,6 +52,6 @@ private:
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Beams;
 	UPROPERTY() TObjectPtr<ACtCity> City;
-	float Track = 82, Base = 140, SteerNow = 0, Spin = 0, HurtTimer = 0;
+	float Track = 80, Base = 138, WheelRadius = 34.5f, SteerNow = 0, Spin = 0, HurtTimer = 0;
 	int32 CrossI = 0, CrossJ = 0, Heading = 0, NextHeading = 0, Lane = 1, Stage = 0;
 };

@@ -12,6 +12,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -28,31 +29,48 @@ void ACtController::BeginPlay()
 	OpenTitle();
 	if (FParse::Param(FCommandLine::Get(), TEXT("CtCheck"))) CheckStep = 0;
 }
-/** Started with -CtCheck: crouches, stands, opens the menus, takes a picture of each and quits. Use -saveddirsuffix=Check with it to leave the real save alone. */
+/** Started with -CtCheck: walks through the new things, takes a picture of each and quits. Use -saveddirsuffix=Check with it to leave the real save alone. */
 void ACtController::Check(float Dt)
 {
-	ACtCharacter* C = Cast<ACtCharacter>(GetPawn()); if (!C || (CheckFor += Dt) < (CheckStep ? 2.5f : 12.f)) return;
-	CheckFor = 0;
+	ACtGameMode* M = Mode(); if (!M || !GetPawn() || !M->City || M->RideLeft() > 0 || (CheckFor += (float)FApp::GetDeltaTime()) < (CheckStep ? 2.f : 12.f)) return;
+	CheckFor = 0; int32 N = 0; const int32 At = CheckStep++; ACtCharacter* C = Cast<ACtCharacter>(GetPawn());
+	UE_LOG(LogTemp, Display, TEXT("CtCheck step %d, menu %d, paused %d"), At, bMenu ? 1 : 0, GetWorld()->IsPaused() ? 1 : 0);
+	const auto Now = [&]() { return N++ == At; };
 	const auto Shot = [](const TCHAR* Name) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Check") / Name, true, false); };
-	const auto Feet = [this, C](const TCHAR* When) { FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(CtFeet), true, C); const FVector A = C->GetActorLocation(); GetWorld()->LineTraceSingleByChannel(H, A, A - FVector(0, 0, 400), ECC_Visibility, Q); UE_LOG(LogTemp, Display, TEXT("CtCheck %s: feet are %.1f cm above the ground"), When, C->GetMesh()->GetComponentLocation().Z - H.ImpactPoint.Z); };
-	switch (CheckStep++)
-	{
-	case 0: CloseAll(); break;
-	case 1: Feet(TEXT("standing")); Shot(TEXT("1_standing.png")); break;
-	case 2: C->Crouch(); break;
-	case 3: Feet(TEXT("crouched")); C->UnCrouch(); break;
-	case 4: Feet(TEXT("stood up again")); Shot(TEXT("2_after_crouch.png")); break;
-	case 5: Show([this]() { PagePause(); }); SetPause(true); break;
-	case 6: Shot(TEXT("3_pause.png")); break;
-	case 7: Show([this]() { PageSettings(); }); break;
-	case 8: Shot(TEXT("4_settings.png")); break;
-	case 9: Show([this]() { PageGraphics(); }); break;
-	case 10: Shot(TEXT("5_graphics.png")); break;
-	case 11: Back(); Show([this]() { PageDisplay(); }); break;
-	case 12: Shot(TEXT("6_display.png")); break;
-	case 13: CloseAll(); UE_LOG(LogTemp, Display, TEXT("CtCheck paused after closing: %d"), GetWorld()->IsPaused() ? 1 : 0); break;
-	default: UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
-	}
+	const auto Go = [&](const FVector& To, float Yaw, float Pitch) { GetPawn()->SetActorLocationAndRotation(To + FVector(0, 0, 110), FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics); SetControlRotation(FRotator(Pitch, Yaw, 0)); };
+	const auto Feet = [&](const TCHAR* When) { if (!C) return; FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(CtFeet), true, C); const FVector A = C->GetActorLocation(); GetWorld()->LineTraceSingleByChannel(H, A, A - FVector(0, 0, 400), ECC_Visibility, Q); UE_LOG(LogTemp, Display, TEXT("CtCheck %s: feet are %.1f cm above the ground"), When, C->GetMesh()->GetComponentLocation().Z - H.ImpactPoint.Z); };
+	const FCtSpot* Shop = M->City->Spots.FindByPredicate([](const FCtSpot& S) { return S.bShop && S.Kind == TEXT("dealer"); }); const FVector Inward = Shop ? (Shop->Keeper - Shop->At).GetSafeNormal2D() : FVector(1, 0, 0); const float InYaw = (float)Inward.Rotation().Yaw;
+	if (Now()) M->StartRun(0);
+	if (Now()) CloseAll();
+	if (Now()) { M->Rules.Q.clear(); M->Rules.Cash = 60000; CloseAll(); Feet(TEXT("standing")); if (C) SetControlRotation(FRotator(-4, C->GetActorRotation().Yaw + 180, 0)); }
+	if (Now()) Shot(TEXT("01_player.png"));
+	if (Now() && Shop) Go(Shop->At - Inward * 1500, InYaw, 3);
+	if (Now()) Shot(TEXT("02_shop_front.png"));
+	if (Now() && Shop) Go(Shop->At - Inward * 240, InYaw, -6);
+	if (Now()) Shot(TEXT("03_shop_inside.png"));
+	if (Now()) { if (M->City->Shown.Num()) { const FCtShown& S = M->City->Shown[8]; Go(S.Stand, (float)(S.At - S.Stand).Rotation().Yaw, -14); } }
+	if (Now()) { OnFoot(0.01f); UE_LOG(LogTemp, Display, TEXT("CtCheck prompt at the shelf: %s"), *Prompt); Shot(TEXT("04_goods.png")); }
+	if (Now()) { Go(M->City->Spots[0].At, 40, -4); OpenPhone(); }
+	if (Now()) Shot(TEXT("05_phone.png"));
+	if (Now()) { Show([this]() { PageContacts(); }); const int32 Here = M->Rules.At; Show([this, Here]() { PageChat(Here); }); Send(Here, TEXT("What's good today?"), Quote(Here)); }
+	if (Now()) Shot(TEXT("06_chat.png"));
+	if (Now()) { UE_LOG(LogTemp, Display, TEXT("CtCheck dealer comes: %d"), M->CallDealer() ? 1 : 0); CloseAll(); }
+	if (Now()) CheckFor = -14;
+	if (Now()) { const ACtNpc* D = M->Runner(); if (D) SetControlRotation(FRotator(-4, (D->GetActorLocation() - GetPawn()->GetActorLocation()).Rotation().Yaw, 0)); UE_LOG(LogTemp, Display, TEXT("CtCheck dealer is %.0f cm away"), D ? FVector::Dist2D(D->GetActorLocation(), GetPawn()->GetActorLocation()) : -1.0); }
+	if (Now()) Shot(TEXT("07_dealer.png"));
+	if (Now() && M->City->Exits.Num()) { const FCtExit& E = M->City->Exits[0]; const FVector In = E.Out * -1.0; if (ACtCar* Car = M->SpawnCar(TEXT("SM_CarSedan"), FLinearColor(0.42f, 0.02f, 0.02f), FTransform(FRotator(0, (float)E.Out.Rotation().Yaw, 0), E.At + In * 2600 + FVector(0, 0, 12)), 0)) { Car->Driver = ECtDriver::Empty; Board(Car); } }
+	if (Now()) Shot(TEXT("08_exit.png"));
+	if (Now()) { if (ACtCar* Car = Cast<ACtCar>(GetPawn())) Car->SetActorLocation(M->City->Exits[0].At + M->City->Exits[0].Out * 200 + FVector(0, 0, 12), false, nullptr, ETeleportType::TeleportPhysics); AtExit(); }
+	if (Now()) Shot(TEXT("09_where_to.png"));
+	if (Now()) { bAtExit = false; M->DriveTo(4); }
+	if (Now()) { M->Rules.Q.clear(); M->Rules.Fight.On = false; CloseAll(); UE_LOG(LogTemp, Display, TEXT("CtCheck arrived at place %d, day %d, driving %d"), M->City->Place, M->Rules.Day, InCar() ? 1 : 0); }
+	if (Now()) Shot(TEXT("10_arrived.png"));
+	if (Now()) { Show([this]() { PagePause(); }); SetPause(true); }
+	if (Now()) Shot(TEXT("11_pause.png"));
+	if (Now()) Show([this]() { PageGraphics(); });
+	if (Now()) Shot(TEXT("12_graphics.png"));
+	if (Now()) CloseAll();
+	if (Now()) { UE_LOG(LogTemp, Display, TEXT("CtCheck finished")); UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); }
 }
 
 void ACtController::PlayerTick(float Dt)
@@ -63,8 +81,22 @@ void ACtController::PlayerTick(float Dt)
 	if (!M || !GetPawn() || bFrozen) return;
 	if (bMenu) { MenuKeys(Dt); return; }
 	if (Hit(EKeys::P, EKeys::Gamepad_Special_Right) || Hit(EKeys::Tab, EKeys::Escape)) { Show([this]() { PagePause(); }); SetPause(true); return; }
+	if (Hit(EKeys::T, EKeys::Gamepad_DPad_Up)) { OpenPhone(); return; }
+	if (AtExit()) return;
 	Look(Dt);
 	if (InCar()) Driving(Dt); else OnFoot(Dt);
+}
+
+bool ACtController::AtExit()
+{
+	ACtGameMode* M = Mode(); APawn* P = GetPawn(); const FCtExit* E = M->City->ExitAt(P->GetActorLocation());
+	if (!E) { bAtExit = false; return false; }
+	if (M->Stars() > 0) { M->Say(TEXT("Lose the police before you leave town."), 1); return false; }
+	ACtCar* Car = Cast<ACtCar>(P); if (Car) Car->Body->SetPhysicsLinearVelocity(FVector::ZeroVector);
+	if (!bAtExit) { bAtExit = true; Show([this]() { PageMetro(true); }); return true; }
+	// changed your mind: facing back into town, on the right-hand side of the road
+	bAtExit = false; const FVector In = E->Out * -1.0, Right(-In.Y, In.X, 0); const float Yaw = (float)In.Rotation().Yaw;
+	P->SetActorLocationAndRotation(E->At + In * 700 + Right * 340 + FVector(0, 0, Car ? 15 : 110), FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics); SetControlRotation(FRotator(-9, Yaw, 0)); return true;
 }
 
 void ACtController::Look(float Dt)
@@ -106,6 +138,15 @@ void ACtController::OnFoot(float Dt)
 	for (TActorIterator<ACtCar> It(GetWorld()); It; ++It) { const float D = FVector::Dist2D(It->GetActorLocation(), C->GetActorLocation()); if (D < Best && It->Driver != ECtDriver::Police) { Best = D; Near = *It; } }
 	ACtNpc* Person = nullptr; Best = 260;
 	if (!Spot && !M->Rules.Classic && M->Stars() == 0) for (TActorIterator<ACtNpc> It(GetWorld()); It; ++It) { const float D = FVector::Dist2D(It->GetActorLocation(), C->GetActorLocation()); if (D < Best && !It->bCop && !It->bStill && !It->IsDead() && !It->IsAfraid()) { Best = D; Person = *It; } }
+	const FCtShown* Shown = M->Stars() == 0 ? M->City->ShownNear(C->GetActorLocation()) : nullptr; ACtNpc* Dealer = M->Runner();
+	if (!IsValid(Dealer) || Dealer->IsDead() || M->Stars() > 0 || FVector::Dist2D(Dealer->GetActorLocation(), C->GetActorLocation()) > 330) Dealer = nullptr;
+	if (Shown || Dealer)
+	{
+		const int32 G = Shown ? Shown->Good : 0; const int64 Price = Shown ? M->Rules.Price(G) : 1; const FString What = Shown ? FString(UTF8_TO_TCHAR(M->Rules.Name(G).c_str())) : FString();
+		Prompt = !Shown ? TEXT("E  Trade with ") + ACtGameMode::WhoName(M->Rules.At) : Price ? FString::Printf(TEXT("E  %s  $%s"), *What, *FText::AsNumber(Price).ToString()) : What + TEXT(" is sold out today");
+		if (Price && Hit(EKeys::E, EKeys::Gamepad_DPad_Right)) { if (Shown) { const bool bHave = M->Rules.Inv.Get(G) > 0; Show([this, G, bHave]() { PageGood(G, bHave); }); } else Show([this]() { PageTrade(); }); }
+		return;
+	}
 	const bool bCar = Near || M->City->FindParked(C->GetActorLocation(), 380, Parked);
 	Prompt = Spot ? FString::Printf(TEXT("E  %s"), *SpotName(M->Rules, *Spot)) : Person ? (bCar ? TEXT("E  Talk      F  Get in") : TEXT("E  Talk")) : bCar ? TEXT("F  Get in") : TEXT("");
 	if (Hit(EKeys::E, EKeys::Gamepad_DPad_Right) && (Spot || Person)) { if (Spot) Use(); else Talk(Person); }
@@ -122,6 +163,8 @@ void ACtController::Driving(float Dt)
 	C->bHandbrake = IsInputKeyDown(EKeys::SpaceBar) || IsInputKeyDown(EKeys::Gamepad_RightShoulder);
 	Prompt = TEXT("");
 	if (C->GetActorUpVector().Z < 0.2f && FMath::Abs(C->Speed()) < 100) { Prompt = TEXT("R  Turn the car over"); if (WasInputKeyJustPressed(EKeys::R)) C->SetActorLocationAndRotation(C->GetActorLocation() + FVector(0, 0, 120), FRotator(0, C->GetActorRotation().Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics); }
+	const ACtNpc* Dealer = Mode()->Runner();
+	if (IsValid(Dealer) && !Dealer->IsDead() && Mode()->Stars() == 0 && FMath::Abs(C->Speed()) < 120 && FVector::Dist2D(Dealer->GetActorLocation(), C->GetActorLocation()) < 480) { Prompt = TEXT("E  Trade with ") + ACtGameMode::WhoName(Mode()->Rules.At); if (Hit(EKeys::E, EKeys::Gamepad_DPad_Right)) { Show([this]() { PageTrade(); }); return; } }
 	if (Hit(EKeys::F, EKeys::Gamepad_FaceButton_Top)) LeaveCar(false);
 }
 
@@ -140,7 +183,11 @@ void ACtController::EnterCar()
 		Car = M->SpawnCar(P.Mesh.ToString(), P.Paint, FTransform(P.Where.GetRotation(), P.Where.GetLocation() + FVector(0, 0, 8)), (uint8)ECtDriver::Empty);
 		if (FMath::FRand() < 0.35f) { M->Crime(1.05f); M->Say(TEXT("Somebody saw you take that car.")); }
 	}
-	if (!Car) return;
+	if (Car) Board(Car);
+}
+void ACtController::Board(ACtCar* Car)
+{
+	ACtGameMode* M = Mode(); ACtCharacter* C = Cast<ACtCharacter>(GetPawn()); if (!C) return;
 	Walker = C; C->SetActorHiddenInGame(true); C->SetActorEnableCollision(false); C->GetCharacterMovement()->DisableMovement();
 	C->AttachToActor(Car, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 	Car->Driver = ECtDriver::Player; Possess(Car); SetControlRotation(FRotator(-9, Car->GetActorRotation().Yaw, 0));

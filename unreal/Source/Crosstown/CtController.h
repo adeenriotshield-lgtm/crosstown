@@ -21,13 +21,15 @@ struct FCtRow
 	int32 Tone = 0;                   // 1 good, -1 bad
 	TArray<float> Spark;
 };
+struct FCtBubble { FString Text; int32 Day = 0; bool bMine = false; };
 struct FCtPage
 {
 	FString Title, Body, Note;
 	TArray<FCtRow> Rows;
 	TArray<float> Chart; float ChartLine = 0; FString ChartFrom, ChartTo;
 	FLinearColor Color = FLinearColor(0.67f, 0.02f, 0.02f), Face = FLinearColor(0, 0, 0, 0);
-	bool bForced = false, bFull = false; // bForced: no way back without choosing. bFull: covers the whole screen
+	bool bForced = false, bFull = false, bPhone = false; // bForced: no way back without choosing. bFull: covers the whole screen. bPhone: drawn on the phone
+	TArray<FCtBubble> Chat;
 };
 
 UCLASS()
@@ -41,6 +43,8 @@ public:
 	void CloseMenu();
 	void LeaveCar(bool bForce);
 	bool InCar() const;
+	/** Puts the player's body in a car and hands over the wheel. */
+	void Board(ACtCar* Car);
 
 	bool bFrozen = false, bMenu = false, bTitle = false;
 	bool HasBack() const { return !Page.bForced; }
@@ -85,7 +89,18 @@ private:
 	void PageHow();
 	void PageTrade();
 	void PageGood(int32 G, bool bSell);
-	void PageMetro();
+	void PageMetro(bool bRoad = false);
+	void PagePhone();
+	void PageContacts();
+	void PageChat(int32 Who);
+	void PagePrices();
+	void PagePlaces();
+	void OpenPhone();
+	void Send(int32 Who, const FString& Mine, const FString& Reply);
+	FString Quote(int32 Place) const;
+	/** At the end of a road out of town: asks where to, or turns you round. */
+	bool AtExit();
+	bool bAtExit = false, bPhone = false;
 	void PageBank(bool bIn);
 	void PageShark(bool bRepay);
 	void PageStash();

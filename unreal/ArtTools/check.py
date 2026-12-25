@@ -11,7 +11,10 @@ def tris(n):
         out = []
         for L in KIT[n][0].parts.values():
             for v, _, _, t in L: out.append(v[t])
-        TRI[n] = np.concatenate(out)
+        A = np.concatenate(out)
+        if len(A) > 4000 and not n.startswith('SM_Road'):   # scans: small cells do instead of every triangle
+            big = np.abs(A - A.mean(1, keepdims=True)).max((1, 2)) > .15; c = A[~big].reshape(-1, 3); c = np.unique(np.round(c / .15), axis=0) * .15; A = np.concatenate([A[big], np.repeat(c[:, None], 3, 1)])
+        TRI[n] = A
     return TRI[n]
 SERV = {0: 'shark bank stash courts', 1: 'pub bags', 2: 'track kitchen shop', 3: 'office doctor shop', 4: 'burgers casino', 5: 'gym guns', 6: 'college doctor shop', 7: 'homes alley lab'}
 bad = 0
@@ -58,7 +61,7 @@ for p in ([int(a) for a in sys.argv[1:] if a.isdigit()] or range(8)):
         i, j = cell(x, y)
         if blocked(x, y, .5) > 0: fail(k, name, 'at %.0f %.0f has something standing on it' % (x, y))
         elif home not in lab[i - 2:i + 3, j - 2:j + 3]: fail(k, name, 'cannot be reached on foot')
-    if '-m' in OPT: show = lambda x, y, r: print('\n'.join(''.join('#' if wall[a, b] else '.' if lab[a, b] == home else 'o' for a in range(cell(x - r, 0)[0], cell(x + r, 0)[0])) for b in range(cell(0, y + r)[1], cell(0, y - r)[1], -1))); s = next(s for s in layout.SPOTS if s[0] == OPT[1]); show(s[1], s[2], 32)
+    if '-m' in OPT: show = lambda x, y, r: print('\n'.join(''.join('#' if wall[a, b] else '.' if lab[a, b] == home else 'o' for a in range(cell(x - r, 0)[0], cell(x + r, 0)[0])) for b in range(cell(0, y + r)[1], cell(0, y - r)[1], -1))); [show(s[1], s[2], 16) for s in layout.SPOTS if s[0] == OPT[1]]
     n = m = 0
     for I in range(6):
         for J in range(6):

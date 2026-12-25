@@ -23,12 +23,13 @@ public:
 	void Listen(float Seconds) { Waiting = Seconds; }
 	bool IsDead() const { return Life <= 0; }
 	static FVector CornerOf(const ACtCity* City, int32 I, int32 J, int32 Corner);
-	bool bCop = false, bStill = false;
+	bool bCop = false, bStill = false, bComing = false; // bComing: a dealer on the way to the player
 	float DeadFor = 0;
 private:
 	void CopThink(float Dt);
 	UPROPERTY() TObjectPtr<ACtCity> City;
 	float Life = 60, Fear = 0, ShotTimer = 1, Pace = 1, Waiting = 0;
+	bool bAround = false; // sidestepping something in the way
 	FVector FearFrom = FVector::ZeroVector;
 	int32 BlockI = 3, BlockJ = 3, Corner = 0, Way = 1;
 };

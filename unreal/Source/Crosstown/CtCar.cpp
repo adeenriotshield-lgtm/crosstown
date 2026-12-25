@@ -13,7 +13,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
-static const float WheelRadius = 33.5f, Reach = 45.f; // Reach: how far a wheel can hang below its top position, plus rest travel
+static const float Reach = 45.f; // Reach: how far a wheel can hang below its top position, plus rest travel
 
 ACtCar::ACtCar()
 {
@@ -31,7 +31,7 @@ ACtCar::ACtCar()
 	for (int32 I = 0; I < 2; I++)
 	{
 		USpotLightComponent* L = CreateDefaultSubobject<USpotLightComponent>(*FString::Printf(TEXT("Beam%d"), I));
-		L->SetupAttachment(Body); L->SetRelativeLocation(FVector(235, I ? 62 : -62, 68)); L->SetRelativeRotation(FRotator(-5, 0, 0));
+		L->SetupAttachment(Body); L->SetRelativeLocation(FVector(225, I ? 62 : -62, 72)); L->SetRelativeRotation(FRotator(-5, 0, 0));
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(130); L->SetAttenuationRadius(4500); L->SetOuterConeAngle(28); L->SetInnerConeAngle(8); L->SetLightColor(FLinearColor(1, 0.93f, 0.8f)); L->SetCastShadows(false); L->SetVisibility(false);
 		Beams.Add(L);
 	}
@@ -48,10 +48,13 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 {
 	City = InCity; Driver = InDriver;
 	Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *(TEXT("/Game/City/Meshes/") + Mesh)));
-	if (Mesh == TEXT("SM_CarSUV")) { Track = 88; Base = 145; } else if (Mesh == TEXT("SM_CarSport")) { Track = 83; Base = 132.5f; }
-	const int32 Slot = Body->GetMaterialIndex(TEXT("CarPaint"));
+	// where the wheels go: the same numbers as Content/Data/cars.json, which places the parked ones
+	Kind = Mesh; Colour = Paint; const TCHAR* Wheel = TEXT("SM_WheelSedan"); const TCHAR* Coat = TEXT("CarPaint");
+	if (Mesh == TEXT("SM_CarSUV")) { Track = 86; Base = 155.6f; WheelRadius = 41; Wheel = TEXT("SM_WheelSuv"); Coat = TEXT("CarPaintSuv"); }
+	else if (Mesh == TEXT("SM_CarSport")) { Track = 97; Base = 140.1f; WheelRadius = 38.5f; Wheel = TEXT("SM_WheelSport"); }
+	const int32 Slot = Body->GetMaterialIndex(Coat);
 	if (UMaterialInstanceDynamic* M = Slot >= 0 ? Body->CreateDynamicMaterialInstance(Slot) : nullptr) M->SetVectorParameterValue(TEXT("Paint"), Paint);
-	UStaticMesh* W = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_Wheel"));
+	UStaticMesh* W = LoadObject<UStaticMesh>(nullptr, *(FString(TEXT("/Game/City/Meshes/")) + Wheel));
 	for (UStaticMeshComponent* C : Wheels) C->SetStaticMesh(W);
 	Body->SetSimulatePhysics(true);
 	Body->SetMassOverrideInKg(NAME_None, 1500, true);

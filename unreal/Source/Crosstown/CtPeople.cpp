@@ -16,7 +16,8 @@
 
 namespace
 {
-	struct FFound { bool bRead = false; TArray<FString> Bodies; FString Anim, Punch; };
+	struct FBody { FString Name, Mesh; FLinearColor Tint; float Size = 1; };
+	struct FFound { bool bRead = false; TArray<FBody> Bodies; FString Anim, Punch; };
 	const FFound& Found()
 	{
 		static FFound F;
@@ -25,23 +26,31 @@ namespace
 		FString Text; TSharedPtr<FJsonObject> J;
 		if (FFileHelper::LoadFileToString(Text, *(FPaths::ProjectContentDir() / TEXT("Data/characters.json"))) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), J) && J.IsValid())
 		{
-			for (const TSharedPtr<FJsonValue>& V : J->GetArrayField(TEXT("bodies"))) F.Bodies.Add(V->AsString());
+			for (const TSharedPtr<FJsonValue>& V : J->GetArrayField(TEXT("bodies")))
+			{
+				const TSharedPtr<FJsonObject> O = V->AsObject(); FBody B; B.Name = O->GetStringField(TEXT("name")); B.Mesh = O->GetStringField(TEXT("mesh")); B.Size = (float)O->GetNumberField(TEXT("size"));
+				const TArray<TSharedPtr<FJsonValue>>& C = O->GetArrayField(TEXT("tint")); B.Tint = FLinearColor((float)C[0]->AsNumber(), (float)C[1]->AsNumber(), (float)C[2]->AsNumber()); F.Bodies.Add(B);
+			}
 			F.Anim = J->GetStringField(TEXT("anim")); F.Punch = J->GetStringField(TEXT("punch"));
 		}
 		return F;
 	}
 }
 
-void FCtPeople::Dress(ACharacter* Who, const FLinearColor& Clothes, int32 Body)
+void FCtPeople::Dress(ACharacter* Who, const FString& Name)
 {
 	const FFound& F = Found();
 	USkeletalMeshComponent* M = Who->GetMesh();
 	M->SetRelativeLocationAndRotation(Feet, FRotator(0, -90, 0));
-	if (F.Bodies.IsEmpty()) return;
-	M->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, *F.Bodies[Body < 0 ? FMath::RandRange(0, F.Bodies.Num() - 1) : Body % F.Bodies.Num()]));
+	TArray<int32> Fit; const bool bAny = Name.IsEmpty();
+	for (int32 I = 0; I < F.Bodies.Num(); I++) if (bAny ? F.Bodies[I].Name != TEXT("Player") && !F.Bodies[I].Name.StartsWith(TEXT("Officer")) : F.Bodies[I].Name.StartsWith(*Name)) Fit.Add(I);
+	if (Fit.IsEmpty()) return;
+	const FBody& B = F.Bodies[Fit[FMath::RandRange(0, Fit.Num() - 1)]];
+	M->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, *B.Mesh)); M->SetRelativeScale3D(FVector(B.Size));
 	if (UClass* A = F.Anim.IsEmpty() ? nullptr : LoadClass<UAnimInstance>(nullptr, *F.Anim)) M->SetAnimInstanceClass(A);
-	for (int32 I = 0; I < M->GetNumMaterials(); I++) if (UMaterialInstanceDynamic* D = M->CreateDynamicMaterialInstance(I))
-		for (const TCHAR* Name : {TEXT("Paint Tint"), TEXT("Tint"), TEXT("BodyColor"), TEXT("Base Color Tint")}) D->SetVectorParameterValue(Name, Clothes); // names differ between engine versions; unknown ones are ignored
+	// strangers wear the same clothes in different, mostly quiet, colours
+	const FLinearColor Clothes = bAny && FMath::FRand() < 0.75f ? FLinearColor::MakeFromHSV8((uint8)FMath::RandRange(0, 255), (uint8)FMath::RandRange(10, 170), (uint8)FMath::RandRange(40, 235)) : B.Tint;
+	for (int32 I = 0; I < M->GetNumMaterials(); I++) if (UMaterialInstanceDynamic* D = M->CreateDynamicMaterialInstance(I)) D->SetVectorParameterValue(TEXT("Paint"), Clothes);
 }
 void FCtPeople::Punch(ACharacter* Who)
 {

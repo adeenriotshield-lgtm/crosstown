@@ -25,6 +25,19 @@ struct FCtScore
 	UPROPERTY() bool bDead = false;
 	UPROPERTY() int64 Daily = 0;
 };
+/** One text on the phone. */
+USTRUCT()
+struct FCtText
+{
+	GENERATED_BODY()
+	UPROPERTY() int32 Who = 0;       // a dealer's neighborhood, or 100 and up for the others
+	UPROPERTY() int32 Day = 0;
+	UPROPERTY() bool bMine = false;
+	UPROPERTY() bool bNew = false;
+	UPROPERTY() FString Text;
+};
+/** People in the phone who are not dealers. */
+namespace ECtWho { enum { Shark = 100, Crew = 101, Tips = 102, Work = 103 }; }
 struct FCtLine { FString Text; int32 Tone = 0; }; // 1 good, -1 bad
 
 UCLASS()
@@ -44,6 +57,9 @@ public:
 	UPROPERTY() float Fov = 80;
 	UPROPERTY() bool bInvert = false;
 	UPROPERTY() bool bFps = false;
+	UPROPERTY() TArray<FCtText> Texts;
+	UPROPERTY() int32 TextDay = 0;    // the last day the phone buzzed for
+	UPROPERTY() int64 TextRun = 0;    // and in which run
 };
 
 UCLASS()
@@ -83,8 +99,22 @@ public:
 	void Play(const TCHAR* Name, const FVector* At = nullptr, float Volume = 1, float Pitch = 1);
 	USoundBase* Sound(const FString& Name);
 	USoundAttenuation* Near() const { return Falloff; }
+	bool ByRoad() const { return bByRoad; }
 	float RideLeft() const { return Riding; }
 	void Say(const FString& Text, float Seconds = 5);
+	// the phone
+	static FString WhoName(int32 Who);
+	void Text(int32 Who, const FString& What, bool bMine = false);
+	void ReadTexts(int32 Who);
+	int32 Unread(int32 Who = -1) const;
+	/** The day's messages: news you should act on, debts, jobs. */
+	void MorningTexts();
+	/** The dealer here walks over to the player. False if there is nobody free, or it is a bad moment. */
+	bool CallDealer();
+	ACtNpc* Runner() const { return Dealer; }
+	/** Leaves town by road, car and all. Costs a day like any other trip. */
+	void DriveTo(int32 To);
+	FVector Way = FVector::ZeroVector; bool bWay = false; // the place marked on the map
 
 	Ct::State Rules;
 	UPROPERTY() TObjectPtr<ACtCity> City;
@@ -107,7 +137,12 @@ private:
 	void EndScene(bool bBusted);
 	float Wanted = 0, LastSeen = 100, Arrest = 0, TrafficTimer = 0, PeopleTimer = 0, PoliceTimer = 0;
 	float Riding = 0;
-	bool bNight = false, bEnding = false, bMoved = true;
+	bool bNight = false, bEnding = false, bMoved = true, bByRoad = false, bArriving = false;
+	FString RoadCar; FLinearColor RoadPaint; float RoadHealth = 100;
+	void ArriveByRoad();
+	bool HiddenPlace(FVector& At, float Most);
+	UPROPERTY() TObjectPtr<ACtNpc> Dealer;
+	float DealerFor = 0, DealerLost = 0;
 	UPROPERTY() TObjectPtr<UCtSave> Store;
 	UPROPERTY() TMap<FString, TObjectPtr<USoundBase>> Sounds;
 	UPROPERTY() TObjectPtr<USoundAttenuation> Falloff;

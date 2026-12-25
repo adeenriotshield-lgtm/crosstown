@@ -29,7 +29,7 @@ def textures():
         if name.endswith('_N'):
             tex.set_editor_property('srgb', False)
             tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_NORMALMAP)
-        elif name.endswith('_ORM'):
+        elif name.endswith(('_ORM', '_M')):
             tex.set_editor_property('srgb', False)
             tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_MASKS)
 
@@ -81,17 +81,49 @@ class Graph:
     def night(self):
         return self.node(unreal.MaterialExpressionCollectionParameter, collection=LIB.load_asset('/Game/City/MPC_City'), parameter_name='Night')
 
-    def done(self):
-        for u in ('MATUSAGE_INSTANCED_STATIC_MESHES', 'MATUSAGE_NANITE'):
+    def done(self, uses=('MATUSAGE_INSTANCED_STATIC_MESHES', 'MATUSAGE_NANITE')):
+        for u in uses:
             MEL.set_material_usage(self.m, getattr(unreal.MaterialUsage, u))
         MEL.recompile_material(self.m)
 
 
+def person(name, d):
+    """Skin, clothes, eyes and hair. 'Paint' recolours the cloth where the mask is white."""
+    g = Graph(name)
+    m = g.m
+    kind = d['person']
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    t = 'T_' + d['tex']
+    tex = g.sample(t + '_BC', uv)
+    if kind == 'hair':
+        m.set_editor_property('two_sided', True)
+        m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
+        m.set_editor_property('opacity_mask_clip_value', 0.4)
+        g.out(tex, P.MP_OPACITY_MASK, 'A')
+    if kind == 'cloth':
+        m.set_editor_property('two_sided', True)
+    if d.get('mask'):
+        paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
+        g.out(g.code('return Tex.rgb * lerp(float3(1, 1, 1), Paint.rgb, Mask.r);', 3, Tex=tex, Paint=paint, Mask=g.sample(t + '_M', uv, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)), P.MP_BASE_COLOR)
+    else:
+        g.out(tex, P.MP_BASE_COLOR, 'RGB')
+    if d.get('normal'):
+        g.out(g.sample(t + '_N', uv, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
+    if kind == 'skin':   # light passes a little way into skin
+        m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_PREINTEGRATED_SKIN)
+        g.out(g.code('return Tex.rgb * float3(0.75, 0.3, 0.2);', 3, Tex=tex), P.MP_SUBSURFACE_COLOR)
+        g.out(g.node(unreal.MaterialExpressionConstant, r=.35), P.MP_OPACITY)
+    g.out(g.node(unreal.MaterialExpressionConstant, r=d['rough']), P.MP_ROUGHNESS)
+    g.done(('MATUSAGE_SKELETAL_MESH',))
+
+
 def material(name, d):
+    if d.get('person'):
+        return person(name, d)
     g = Graph(name)
     m = g.m
     tint = 'float3(%g, %g, %g)' % tuple(d.get('tint', (1, 1, 1)))
-    if d.get('inst'):
+    if d.get('inst') or d.get('paint'):
         inst = g.node(unreal.MaterialExpressionPerInstanceCustomData3Vector, data_index=0, const_default_value=unreal.LinearColor(1, 1, 1, 1))
         paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
         inst = g.code('return Inst.rgb * Paint.rgb;', 3, Inst=inst, Paint=paint)
@@ -101,7 +133,30 @@ def material(name, d):
     if d.get('leaf'):
         m.set_editor_property('two_sided', True)
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
-    if d.get('tex'):
+    if d.get('car'):   # scans, cars and printed boxes: their own pictures, laid out by their maker
+        t = 'T_' + d['tex']
+        tex = g.sample(t + ('_BC' if LIB.does_asset_exist('/Game/City/Textures/' + t + '_BC') else ''), uv)
+        g.out(g.code('return Tex.rgb * %s * Inst.rgb;' % tint, 3, Tex=tex, Inst=inst), P.MP_BASE_COLOR)
+        if d.get('plain'):
+            g.out(g.node(unreal.MaterialExpressionConstant, r=.45), P.MP_ROUGHNESS)
+        else:
+            orm = g.sample(t + '_ORM', uv, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+            g.out(g.sample(t + '_N', uv, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
+            g.out(orm, P.MP_AMBIENT_OCCLUSION, 'R')
+            g.out(orm, P.MP_ROUGHNESS, 'G')
+            g.out(orm, P.MP_METALLIC, 'B')
+        if d.get('leaf'):
+            g.out(g.code('return Col.rgb * float3(0.9, 1.1, 0.4) * 0.6;', 3, Col=tex), P.MP_SUBSURFACE_COLOR)
+        if d.get('paint'):
+            m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_CLEAR_COAT)
+    elif d.get('clear'):   # shop windows you can see through
+        m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_TRANSLUCENT)
+        m.set_editor_property('two_sided', True)
+        m.set_editor_property('translucency_lighting_mode', unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
+        g.out(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(.02, .03, .03, 1)), P.MP_BASE_COLOR)
+        g.out(g.node(unreal.MaterialExpressionConstant, r=.05), P.MP_ROUGHNESS)
+        g.out(g.node(unreal.MaterialExpressionConstant, r=.14), P.MP_OPACITY)
+    elif d.get('tex'):
         if d.get('size'):   # stretched pieces take their pattern from the ground position
             if d['size'] == 2:   # walls use the two directions that lie in the surface
                 at = g.code('float3 n = abs(Up); float2 p = n.z > 0.7 ? Pos.xy : (n.x > n.y ? Pos.yz : Pos.xz); return p / %g;' % (d['tile'] * 100), 2, Pos=g.node(unreal.MaterialExpressionWorldPosition), Up=g.node(unreal.MaterialExpressionVertexNormalWS))
@@ -146,8 +201,8 @@ def material(name, d):
         if 'glow' in d:
             glow = g.node(unreal.MaterialExpressionScalarParameter, parameter_name='Glow', default_value=d['glow'])
             paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
-            g.out(g.code('return %s * Paint.rgb * Glow * %s;' % (tint, 'Night * 0.3' if d.get('night') else 'lerp(1, 0.25, Night)'), 3, Glow=glow, Paint=paint, Night=g.night()), P.MP_EMISSIVE_COLOR)
-    g.done()
+            g.out(g.code('return %s * Paint.rgb * Glow * %s;' % (tint, 'Night * 0.3' if d.get('night') else '0.3' if d.get('always') else 'lerp(1, 0.25, Night)'), 3, Glow=glow, Paint=paint, Night=g.night()), P.MP_EMISSIVE_COLOR)
+    g.done(('MATUSAGE_INSTANCED_STATIC_MESHES',) if d.get('clear') else ('MATUSAGE_INSTANCED_STATIC_MESHES', 'MATUSAGE_NANITE'))
 
 
 def collection():
@@ -163,7 +218,7 @@ def collection():
 
 def meshes():
     folder = os.path.join(ART, 'Meshes')
-    solid = ('SM_Marker',)
+    solid = ('SM_Marker', 'SM_StoreGlass')
     for f in sorted(os.listdir(folder)):
         name = os.path.splitext(f)[0]
         if not unreal.CtImport.import_mesh(os.path.join(folder, f), '/Game/City/Meshes', name, '/Game/City/Materials', name not in solid):
@@ -190,18 +245,31 @@ def sounds():
 
 
 def people():
-    """Finds Unreal's own mannequins, which Setup.bat copies in, and tells the game where they are."""
+    """Brings in the people. They borrow the skeleton and the animations of Unreal's own mannequin, which Setup.bat copies in."""
     names = {}
     for a in LIB.list_assets('/Game/Characters', recursive=True, include_folder=False):
         names[a.split('/')[-1].split('.')[0]] = a.split('.')[0]
     full = lambda n, end='': names[n] + '.' + n + end
     pick = lambda *want: next((n for n in want if n in names), None)
-    bodies = [full(n) for n in ('SKM_Manny_Simple', 'SKM_Quinn_Simple') if n in names] or [full(n) for n in ('SKM_Manny', 'SKM_Quinn') if n in names]
+    like = pick('SKM_Manny_Simple', 'SKM_Manny')
+    if not like:
+        raise RuntimeError("Unreal's mannequin is missing from /Game/Characters")
+    bodies = []
+    for name, d in json.load(open(os.path.join(ART, 'people.json')))['people'].items():
+        if not unreal.CtImport.import_person(os.path.join(ART, 'People', name + '.ctp'), '/Game/City/People', 'SKM_' + name, '/Game/City/Materials', LIB.load_asset(names[like])):
+            raise RuntimeError('person did not import: ' + name)
+        bodies.append({'name': name, 'mesh': '/Game/City/People/SKM_%s.SKM_%s' % (name, name), 'size': d['size'], 'tint': d['tint']})
     anim = pick('ABP_Unarmed', 'ABP_Manny')
     punch = pick('MM_Attack_01', 'MM_Attack_02')
-    json.dump({'bodies': bodies, 'anim': full(anim, '_C') if anim else '', 'punch': full(punch) if punch else ''}, open(os.path.join(ROOT, 'Content', 'Data', 'characters.json'), 'w'), indent=1)
-    if not bodies:
-        unreal.log_warning('Crosstown: no mannequins found, so people will be invisible. See unreal/README.md.')
+    find = lambda n: full(n) if n in names else ''
+    json.dump({'bodies': bodies, 'anim': full(anim, '_C') if anim else '', 'punch': full(punch) if punch else '', 'fire': find('MM_Pistol_Fire'), 'aim': find('MF_Pistol_Idle_ADS')}, open(os.path.join(ROOT, 'Content', 'Data', 'characters.json'), 'w'), indent=1)
+
+
+def materials():
+    for f in ('materials.json', 'materials_cars.json', 'materials_props.json', 'people.json'):
+        d = json.load(open(os.path.join(ART, f)))
+        for k, v in d.get('materials', d).items():
+            material(k, v)
 
 
 def level():
@@ -211,7 +279,7 @@ def level():
 
 
 try:
-    steps = (('textures', textures), ('settings', collection), ('materials', lambda: [material(k, v) for k, v in json.load(open(os.path.join(ART, 'materials.json'))).items()]), ('meshes', meshes), ('sounds', sounds), ('people', people), ('level', level))
+    steps = (('textures', textures), ('settings', collection), ('materials', materials), ('meshes', meshes), ('sounds', sounds), ('people', people), ('level', level))
     for title, step in steps:
         unreal.log('Crosstown setup: ' + title)
         step()

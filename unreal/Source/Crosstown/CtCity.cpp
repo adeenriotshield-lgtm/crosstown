@@ -1,6 +1,7 @@
 #include "CtCity.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -25,7 +26,7 @@ UInstancedStaticMeshComponent* ACtCity::Add(const FString& Mesh, const FString& 
 {
 	UStaticMesh* Asset = LoadObject<UStaticMesh>(nullptr, *(TEXT("/Game/City/Meshes/") + Mesh));
 	if (!Asset || Where.IsEmpty()) { UE_LOG(LogTemp, Error, TEXT("Crosstown: missing mesh %s. Run Setup.bat first."), *Mesh); return nullptr; }
-	const bool bMoves = Mesh.StartsWith(TEXT("SM_Car")) || Mesh == TEXT("SM_Wheel");
+	const bool bMoves = Mesh.StartsWith(TEXT("SM_Car")) || Mesh.StartsWith(TEXT("SM_Wheel"));
 	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this, FName(*(Mesh + Suffix)));
 	C->SetMobility(bMoves ? EComponentMobility::Movable : EComponentMobility::Static);
 	C->SetStaticMesh(Asset);
@@ -54,8 +55,11 @@ bool ACtCity::Build(int32 InPlace)
 	{
 		const TSharedPtr<FJsonObject> O = V->AsObject(); FCtSpot S;
 		S.Kind = O->GetStringField(TEXT("kind")); S.Name = O->GetStringField(TEXT("name")); S.At = FVector(O->GetNumberField(TEXT("x")), O->GetNumberField(TEXT("y")), O->HasField(TEXT("z")) ? O->GetNumberField(TEXT("z")) : Curb);
+		if (O->HasField(TEXT("kx"))) { S.bShop = true; S.Keeper = FVector(O->GetNumberField(TEXT("kx")), O->GetNumberField(TEXT("ky")), Curb); S.Facing = (float)O->GetNumberField(TEXT("kyaw")); }
 		Spots.Add(S);
 	}
+	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("exits"))) { const TArray<TSharedPtr<FJsonValue>>& A = V->AsArray(); FCtExit E; E.At = FVector(A[0]->AsNumber(), A[1]->AsNumber(), 0); E.Out = FVector(A[2]->AsNumber(), A[3]->AsNumber(), 0); Exits.Add(E); }
+	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("goods"))) { const TArray<TSharedPtr<FJsonValue>>& A = V->AsArray(); FCtShown G; G.Good = (int32)A[0]->AsNumber(); G.Stand = FVector(A[1]->AsNumber(), A[2]->AsNumber(), Curb); G.At = FVector(A[3]->AsNumber(), A[4]->AsNumber(), Curb + 96); Shown.Add(G); }
 	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("lamps"))) { const TArray<TSharedPtr<FJsonValue>>& A = V->AsArray(); LampAt.Add(FVector(A[0]->AsNumber(), A[1]->AsNumber(), A[2]->AsNumber())); }
 
 	int64 At = 4;
@@ -100,6 +104,12 @@ bool ACtCity::Build(int32 InPlace)
 		M->SetupAttachment(RootComponent); M->SetWorldLocation(S.At); M->RegisterComponent(); Markers.Add(M);
 		if (UMaterialInstanceDynamic* D = M->CreateDynamicMaterialInstance(0)) D->SetVectorParameterValue(TEXT("Paint"), S.Kind == TEXT("dealer") ? FLinearColor(0.1f, 0.9f, 0.25f) : S.Kind == TEXT("metro") ? FLinearColor(1, 0.06f, 0.05f) : FLinearColor(1, 0.45f, 0.06f));
 	}
+	for (const FCtSpot& S : Spots) if (S.bShop) // shops are lit day and night
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetMobility(EComponentMobility::Movable); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(16); L->SetLightColor(FLinearColor(1, 0.9f, 0.76f)); L->SetAttenuationRadius(900); L->SetCastShadows(false);
+		L->SetupAttachment(RootComponent); L->SetWorldLocation(S.At + FVector(0, 0, 300)); L->RegisterComponent();
+	}
 	// a pool of real lights that follows the player; the lamps further away only glow
 	for (int32 I = 0; I < 36; I++)
 	{
@@ -119,10 +129,21 @@ const FCtSpot* ACtCity::SpotNear(const FVector& P, float Range) const
 	return Spots.FindByPredicate([&](const FCtSpot& S) { return S.Name.Len() && FVector::Dist2D(S.At, P) < Range; });
 }
 
+const FCtShown* ACtCity::ShownNear(const FVector& P, float Range) const
+{
+	const FCtShown* Best = nullptr; double D = Range;
+	for (const FCtShown& S : Shown) { const double X = FVector::Dist2D(S.Stand, P); if (X < D) { D = X; Best = &S; } }
+	return Best;
+}
+const FCtExit* ACtCity::ExitAt(const FVector& P) const
+{
+	return Exits.FindByPredicate([&](const FCtExit& E) { const FVector D = P - E.At; return FVector::DotProduct(D, E.Out) > 0 && FMath::Abs(D.X * E.Out.Y - D.Y * E.Out.X) < 1100; });
+}
+
 bool ACtCity::FindParked(const FVector& P, float Range, FCtParked& Out) const
 {
 	float Best = Range;
-	for (const TCHAR* Kind : {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarSport")})
+	for (const TCHAR* Kind : {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarSport"), TEXT("SM_CarTaxi")})
 	{
 		const TObjectPtr<UInstancedStaticMeshComponent>* C = Placed.Find(Kind);
 		if (!C) continue;
@@ -141,13 +162,13 @@ void ACtCity::TakeParked(const FCtParked& Car)
 {
 	const FTransform Gone(FRotator::ZeroRotator, FVector(0, 0, -9000), FVector(0.01));
 	Placed[Car.Mesh]->UpdateInstanceTransform(Car.Index, Gone, true, true, true);
-	UInstancedStaticMeshComponent* W = Placed[TEXT("SM_Wheel")];
-	for (int32 I : W->GetInstancesOverlappingSphere(Car.Where.GetLocation(), 230, true))
-	{
-		FTransform T; W->GetInstanceTransform(I, T, true);
-		const FVector L = Car.Where.InverseTransformPosition(T.GetLocation());
-		if (FMath::Abs(L.X) < 170 && FMath::Abs(L.Y) < 110) W->UpdateInstanceTransform(I, Gone, true, true, true);
-	}
+	for (const TCHAR* Kind : {TEXT("SM_WheelSedan"), TEXT("SM_WheelSuv"), TEXT("SM_WheelSport")}) if (const TObjectPtr<UInstancedStaticMeshComponent>* W = Placed.Find(Kind))
+		for (int32 I : (*W)->GetInstancesOverlappingSphere(Car.Where.GetLocation(), 250, true))
+		{
+			FTransform T; (*W)->GetInstanceTransform(I, T, true);
+			const FVector L = Car.Where.InverseTransformPosition(T.GetLocation());
+			if (FMath::Abs(L.X) < 175 && FMath::Abs(L.Y) < 115) (*W)->UpdateInstanceTransform(I, Gone, true, true, true);
+		}
 }
 
 void ACtCity::SetNight(float Night)

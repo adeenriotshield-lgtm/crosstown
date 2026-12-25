@@ -69,3 +69,12 @@ def write(path, mesh, collide):
         b = m.encode(); f.write(struct.pack('<i', len(b)) + b + struct.pack('<ii', len(v), len(t)))
         f.write((v * [100, -100, 100]).astype('<f4').tobytes() + (n * [1, -1, 1]).astype('<f4').tobytes() + uv.astype('<f4').tobytes() + t.astype('<i4').tobytes())
     f.close()
+
+def read(path):
+    """The opposite of write: name -> (positions in metres, normals, uvs, triangles), Z up and right-handed, plus the collision kind."""
+    D = open(path, 'rb').read(); parts, collide = struct.unpack_from('<ii', D, 4); at = 12; out = {}
+    for _ in range(parts):
+        k = struct.unpack_from('<i', D, at)[0]; name = D[at + 4:at + 4 + k].decode(); at += 4 + k; nv, nt = struct.unpack_from('<ii', D, at); at += 8; g = []
+        for w in (3, 3, 2): g.append(np.frombuffer(D, '<f4', nv * w, at).reshape(-1, w).astype(float)); at += nv * w * 4
+        t = np.frombuffer(D, '<i4', nt * 3, at).reshape(-1, 3); at += nt * 12; out[name] = (g[0] * [.01, -.01, .01], g[1] * [1, -1, 1], g[2], t)
+    return out, collide

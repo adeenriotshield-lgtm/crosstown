@@ -27,7 +27,7 @@ void ACtNpc::Setup(ACtCity* InCity, bool bInCop, bool bInStill)
 {
 	City = InCity; bCop = bInCop; bStill = bInStill; Pace = FMath::FRandRange(0.85f, 1.2f);
 	Life = bCop ? 90 : 60;
-	FCtPeople::Dress(this, bCop ? FLinearColor(0.02f, 0.035f, 0.09f) : FLinearColor::MakeFromHSV8((uint8)FMath::RandRange(0, 255), (uint8)FMath::RandRange(20, 150), (uint8)FMath::RandRange(50, 210)));
+	FCtPeople::Dress(this, bCop ? FString(TEXT("Officer")) : FString());
 }
 void ACtNpc::SetWalk(int32 I, int32 J, int32 InCorner) { BlockI = I; BlockJ = J; Corner = InCorner; Way = FMath::RandBool() ? 1 : 3; }
 FVector ACtNpc::CornerOf(const ACtCity* City, int32 I, int32 J, int32 Corner)
@@ -58,6 +58,16 @@ void ACtNpc::Tick(float Dt)
 	if (IsDead()) { DeadFor += Dt; return; }
 	if (bCop) { CopThink(Dt); return; }
 	const FVector Me = GetActorLocation();
+	if (bComing) if (const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0))
+	{	// jogs over, stepping round whatever stops it
+		const FVector To = P->GetActorLocation() - Me; const double D = To.Size2D(); GetCharacterMovement()->MaxWalkSpeed = D > 700 ? 480 : 190;
+		if (D > 210)
+		{
+			ShotTimer += Dt; if (ShotTimer > 1.5f) { ShotTimer = 0; Fear = 0; bAround = FVector::Dist2D(Me, FearFrom) < 120; FearFrom = Me; }
+			FVector Go = To.GetSafeNormal2D(); if (bAround) Go = (Go + FVector(-Go.Y, Go.X, 0) * 1.6).GetSafeNormal2D();
+			AddMovementInput(Go); return;
+		}
+	}
 	if (bStill || (Waiting -= Dt) > 0)
 	{
 		const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0); // people you deal with look at you

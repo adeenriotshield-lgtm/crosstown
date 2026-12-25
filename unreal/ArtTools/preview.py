@@ -2,6 +2,8 @@
 import sys, os, math, time
 import numpy as np, bpy
 from mats import MATS
+import json
+for f in ('cars', 'props'): MATS.update(json.load(open(os.path.dirname(os.path.abspath(__file__)) + f'/../Art/materials_{f}.json')))
 D = bpy.data; HERE = os.path.dirname(os.path.abspath(__file__)); TEX = HERE + '/../Art/Textures/'
 def clear():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -28,8 +30,8 @@ def image(p, data=False):
     return i
 def material(name, d, night):
     m = D.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); n = N(t); out = n('ShaderNodeOutputMaterial'); b = n('ShaderNodeBsdfPrincipled'); t.links.new(b.outputs[0], out.inputs[0]); uv = n('ShaderNodeUVMap').outputs[0]
-    tint = (*d.get('tint', (1, 1, 1)), 1); it = n('ShaderNodeAttribute', {'attribute_type': 'INSTANCER', 'attribute_name': 'tint'}).outputs['Color'] if d.get('inst') else None
-    if d.get('tex'):
+    tint = (*d.get('tint', (1, 1, 1)), 1); it = n('ShaderNodeAttribute', {'attribute_type': 'INSTANCER', 'attribute_name': 'tint'}).outputs['Color'] if d.get('inst') or d.get('paint') else None
+    if d.get('tex') and not d.get('car'):
         c = uv
         if d.get('size'): c = n('ShaderNodeNewGeometry').outputs['Position']
         if d.get('size') == 2:   # walls: use the two axes that lie in the surface
@@ -43,6 +45,10 @@ def material(name, d, night):
         if not d.get('leaf'): n.link(n('ShaderNodeNormalMap', Color=fl.outputs[0], Strength=.9).outputs[0], b.inputs['Normal'])
         else:
             b.inputs['Roughness'].default_value = .45; tr = n('ShaderNodeBsdfTranslucent', Color=col); a = n('ShaderNodeMixShader', Fac=.35, _1=b.outputs[0], _2=tr.outputs[0]); t.links.new(a.outputs[0], out.inputs[0])
+    elif d.get('car'):
+        c = n('ShaderNodeCombineXYZ', X=n('ShaderNodeSeparateXYZ', Vector=uv).outputs[0], Y=n.math('SUBTRACT', 1., n('ShaderNodeSeparateXYZ', Vector=uv).outputs[1])).outputs[0]; im = lambda k, dt: n('ShaderNodeTexImage', {'image': image(f"{TEX}T_{d['tex']}_{k}.jpg" if not d.get('plain') or k != 'BC' or os.path.isfile(f"{TEX}T_{d['tex']}_BC.jpg") else f"{TEX}T_{d['tex']}.jpg", dt)}, Vector=c).outputs[0]; col = im('BC', 0); n.link(n.mul(col, it) if d.get('paint') and it else col, b.inputs['Base Color'])
+        if not d.get('plain'): o = n('ShaderNodeSeparateColor', Color=im('ORM', 1)); n.link(o.outputs[1], b.inputs['Roughness']); n.link(o.outputs[2], b.inputs['Metallic'])
+    elif d.get('clear'): b.inputs['Alpha'].default_value = .12; b.inputs['Roughness'].default_value = .03
     elif d.get('atlas'):
         g = n('ShaderNodeAttribute', {'attribute_type': 'INSTANCER', 'attribute_name': 'rnd'}).outputs['Fac']; C, R = d['cols'], d['rows']; k = n.math('FLOOR', n.math('MULTIPLY', g, C * R * .9999)); s = n('ShaderNodeSeparateXYZ', Vector=uv)
         u = n.math('DIVIDE', n.math('ADD', s.outputs[0], n.math('MODULO', k, C)), C); v = n.math('SUBTRACT', 1., n.math('DIVIDE', n.math('ADD', s.outputs[1], n.math('FLOOR', n.math('DIVIDE', k, C))), R)); im = n('ShaderNodeTexImage', {'image': image(f"{TEX}T_{d['atlas']}.jpg")}, Vector=n('ShaderNodeCombineXYZ', X=u, Y=v).outputs[0]).outputs[0]
@@ -67,7 +73,7 @@ def instancer():
     n = N(g); i = n('NodeGroupInput'); o = n('NodeGroupOutput'); a = lambda k: n('GeometryNodeInputNamedAttribute', {'data_type': 'FLOAT_VECTOR'}, Name=k).outputs[0]
     ip = n('GeometryNodeInstanceOnPoints', Points=n('GeometryNodeMeshToPoints', Mesh=i.outputs[0]).outputs[0], Instance=n('GeometryNodeObjectInfo', Object=i.outputs[1]).outputs['Geometry'], Rotation=a('rot'), Scale=a('scl')); g.links.new(ip.outputs[0], o.inputs[0]); return g
 def city(night, place=3):
-    import kit, cars, places, layout; bpy.ops.wm.read_factory_settings(use_empty=True)
+    import kit, places, layout; bpy.ops.wm.read_factory_settings(use_empty=True)
     layout.build(place); mats = {k: material(k, v, night) for k, v in MATS.items()}; g = instancer(); lib = D.collections.new('lib'); rng = np.random.default_rng(5)
     for name, L in layout.INST.items():
         src = blender_mesh(name, kit.KIT[name][0], mats); lib.objects.link(src); A = np.array(L); me = D.meshes.new('p_' + name); me.vertices.add(len(A)); me.vertices.foreach_set('co', A[:, :3].astype('f4').ravel()); rot = np.zeros((len(A), 3), 'f4'); rot[:, 2] = A[:, 3]
@@ -86,9 +92,12 @@ def world(kind):
         l = D.lights.new('sun', 'SUN'); l.energy = {'day': 5.2, 'dusk': 2.6}[kind]; l.color = {'day': (1, .93, .82), 'dusk': (1, .5, .22)}[kind]; l.angle = .01; ob = D.objects.new('sun', l); ob.rotation_euler = (math.radians(90 - el), 0, math.radians(180 - az)); bpy.context.scene.collection.objects.link(ob)
 VIEWS = {  # position, look-at, lens
     'street': ((-59, -46, 1.75), (60, -38, 16), 24), 'park': ((28, -36.5, 2.2), (-60, 6, 27), 22), 'above': ((-215, -205, 88), (20, 20, 40), 30), '0street': ((-59, -46, 1.75), (60, -38, 14), 24), '1sign': ((-53, 95, 2.4), (-51, 430, 72), 26), '2top': ((-46, -40, 2.4), (10, 8, 12), 24), '4pier': ((-272, -46, 2.6), (-345, 4, 9), 22), '4above': ((-150, -140, 60), (-330, 40, 0), 24), '5beach': ((-262, 34, 2.4), (-262, 200, 3), 22), '6quad': ((-46, -42, 2.2), (30, 20, 12), 22), '7port': ((92, -251, 2.4), (-40, -279, 18), 20), 'over': ((-420, -420, 230), (20, 20, 0), 24),
+    'shop': None,
     'car': ((49.6, -46.5, 1.5), (43.5, -36, .9), 30), 'avenue': ((52.5, -112, 2.0), (49, 60, 26), 22)}
+def shopview(L):   # in front of the first shop, or inside with a minus kind
+    k = int(os.environ.get('SHOP', 0)); i, a, b, w, c, d = L.SHOPS[k]; s = 1 if b > d else -1; o = float(os.environ.get('BACK', 12)); return (c + (4 if o > 4 else .4), d - s * (3.2 + o - 3), 1.9), (c, d + s * 2, 1.7), 20
 def shoot(view, out, w, h, spp, kind, place=3):
-    t0 = time.time(); L = city({'day': 0, 'dusk': .6, 'night': 1}[kind], place); s = cycles(w, h, spp); world(kind); p, q, lens = VIEWS[view]; c = D.cameras.new('c'); c.lens = lens; c.clip_end = 4000; o = D.objects.new('c', c); s.collection.objects.link(o); s.camera = o; from mathutils import Vector
+    t0 = time.time(); L = city({'day': 0, 'dusk': .6, 'night': 1}[kind], place); s = cycles(w, h, spp); world(kind); p, q, lens = VIEWS[view] or shopview(L); c = D.cameras.new('c'); c.lens = lens; c.clip_end = 4000; o = D.objects.new('c', c); s.collection.objects.link(o); s.camera = o; from mathutils import Vector
     o.location = p; o.rotation_euler = (Vector(q) - Vector(p)).to_track_quat('-Z', 'Y').to_euler()
     if kind != 'day':
         for x, y, z in L.LAMPS:

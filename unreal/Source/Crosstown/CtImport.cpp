@@ -1,11 +1,16 @@
 #include "CtImport.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "PhysicsEngine/BodySetup.h"
 #if WITH_EDITOR
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "BoneWeights.h"
 #include "MeshDescription.h"
+#include "ReferenceSkeleton.h"
+#include "Rendering/SkeletalMeshLODImporterData.h"
+#include "SkeletalMeshAttributes.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
@@ -97,6 +102,104 @@ UStaticMesh* UCtImport::ImportMesh(const FString& File, const FString& PackagePa
 	}
 	Mesh->Build(true);
 	Mesh->PostEditChange();
+	Mesh->MarkPackageDirty();
+	if (bNew) FAssetRegistryModule::AssetCreated(Mesh);
+	return Mesh;
+#else
+	return nullptr;
+#endif
+}
+
+USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& PackagePath, const FString& Name, const FString& MaterialPath, USkeletalMesh* Like)
+{
+#if WITH_EDITOR
+	TArray<uint8> Data;
+	if (!Like || !FFileHelper::LoadFileToArray(Data, *File) || Data.Num() < 12 || FMemory::Memcmp(Data.GetData(), "CTP1", 4) != 0) return nullptr;
+	int64 At = 4;
+	auto Int = [&]() { int32 V = 0; FMemory::Memcpy(&V, Data.GetData() + At, 4); At += 4; return V; };
+	auto Text = [&]() { const int32 Len = Int(); FString S; for (int32 I = 0; I < Len; I++) S.AppendChar((TCHAR)Data[At + I]); At += Len; return S; };
+	auto Floats = [&](TArray<float>& Out, int32 Count) { Out.SetNumUninitialized(Count); FMemory::Memcpy(Out.GetData(), Data.GetData() + At, (int64)Count * 4); At += (int64)Count * 4; };
+	auto Ints = [&](TArray<int32>& Out, int32 Count) { Out.SetNumUninitialized(Count); FMemory::Memcpy(Out.GetData(), Data.GetData() + At, (int64)Count * 4); At += (int64)Count * 4; };
+	const int32 Bones = Int(), Parts = Int();
+	TMap<FName, FVector> Where;
+	for (int32 I = 0; I < Bones; I++) { const FName Bone(*Text()); TArray<float> P; Floats(P, 3); Where.Add(Bone, FVector(P[0], P[1], P[2])); }
+
+	UPackage* Package = CreatePackage(*(PackagePath / Name));
+	Package->FullyLoad();
+	const bool bNew = FindObject<USkeletalMesh>(Package, *Name) == nullptr;
+	USkeletalMesh* Mesh = DuplicateObject<USkeletalMesh>(Like, Package, *Name); // over the old one, if there is one
+	Mesh->SetFlags(RF_Public | RF_Standalone);
+	{
+	FScopedSkeletalMeshPostEditChange Hold(Mesh); // builds the mesh once, at the end
+	Mesh->SetNumSourceModels(1);
+
+	// the joints move to this body's; their directions stay the mannequin's
+	FReferenceSkeleton Ref = Mesh->GetRefSkeleton();
+	TArray<FTransform> World;
+	{
+		FReferenceSkeletonModifier Change(Ref, Mesh->GetSkeleton());
+		for (int32 I = 0; I < Ref.GetRawBoneNum(); I++)
+		{
+			FTransform Local = Ref.GetRawRefBonePose()[I]; const int32 Up = Ref.GetRawParentIndex(I);
+			const FVector* P = Where.Find(Ref.GetBoneName(I));
+			if (P) Local.SetTranslation(Up < 0 ? *P : World[Up].InverseTransformPosition(*P));
+			World.Add(Up < 0 ? Local : Local * World[Up]);
+			Change.UpdateRefPoseTransform(I, Local);
+		}
+	}
+	Mesh->SetRefSkeleton(Ref);
+	Mesh->GetRefBasesInvMatrix().Reset();
+	Mesh->CalculateInvRefMatrices();
+
+	TArray<int32> Used; for (int32 I = 0, N = Int(); I < N; I++) Used.Add(FMath::Max(0, Ref.FindBoneIndex(FName(*Text()))));
+	FMeshDescription Desc;
+	FSkeletalMeshAttributes Attr(Desc);
+	Attr.Register();
+	TVertexAttributesRef<FVector3f> Positions = Attr.GetVertexPositions();
+	TVertexInstanceAttributesRef<FVector3f> Normals = Attr.GetVertexInstanceNormals();
+	TVertexInstanceAttributesRef<FVector2f> UVs = Attr.GetVertexInstanceUVs();
+	TPolygonGroupAttributesRef<FName> Slots = Attr.GetPolygonGroupMaterialSlotNames();
+	FSkinWeightsVertexAttributesRef Skin = Attr.GetVertexSkinWeights();
+	TArray<FSkeletalMaterial> Materials; FBox Bounds(ForceInit);
+	for (int32 P = 0; P < Parts; P++)
+	{
+		const FString Mat = Text(); const int32 VertCount = Int(), TriCount = Int();
+		TArray<float> V, N, T, W; TArray<int32> B, Tris;
+		Floats(V, VertCount * 3); Floats(N, VertCount * 3); Floats(T, VertCount * 2); Ints(B, VertCount * 4); Floats(W, VertCount * 4); Ints(Tris, TriCount * 3);
+		const FName Slot(*Mat);
+		Materials.Add(FSkeletalMaterial(LoadObject<UMaterialInterface>(nullptr, *(MaterialPath / (TEXT("M_") + Mat))), true, false, Slot, Slot));
+		const FPolygonGroupID Group = Desc.CreatePolygonGroup(); Slots[Group] = Slot;
+		TArray<FVertexID> Ids;
+		for (int32 I = 0; I < VertCount; I++)
+		{
+			const FVertexID Id = Desc.CreateVertex(); Ids.Add(Id);
+			Positions[Id] = FVector3f(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]); Bounds += FVector(Positions[Id]);
+			TArray<UE::AnimationCore::FBoneWeight> Pull;
+			for (int32 K = 0; K < 4; K++) if (W[I * 4 + K] > 0.001f) Pull.Add(UE::AnimationCore::FBoneWeight((FBoneIndexType)Used[B[I * 4 + K]], W[I * 4 + K]));
+			Skin.Set(Id, Pull);
+		}
+		for (int32 I = 0; I < TriCount; I++)
+		{
+			TArray<FVertexInstanceID> Corners;
+			for (int32 K = 0; K < 3; K++)
+			{
+				const int32 C = Tris[I * 3 + K]; const FVertexInstanceID Corner = Desc.CreateVertexInstance(Ids[C]);
+				Normals[Corner] = FVector3f(N[C * 3], N[C * 3 + 1], N[C * 3 + 2]); UVs.Set(Corner, 0, FVector2f(T[C * 2], T[C * 2 + 1])); Corners.Add(Corner);
+			}
+			Desc.CreateTriangle(Group, Corners);
+		}
+	}
+	Mesh->SetMaterials(Materials);
+	if (FSkeletalMeshLODInfo* Info = Mesh->GetLODInfo(0))
+	{
+		Info->BuildSettings.bRecomputeNormals = false; Info->BuildSettings.bRecomputeTangents = true; Info->BuildSettings.bUseMikkTSpace = true; Info->BuildSettings.bUseFullPrecisionUVs = true;
+		Info->LODMaterialMap.Reset(); Info->ReductionSettings.NumOfTrianglesPercentage = 1; Info->ReductionSettings.NumOfVertPercentage = 1;
+	}
+	Mesh->CreateMeshDescription(0, MoveTemp(Desc));
+	Mesh->CommitMeshDescription(0);
+	Mesh->SetPostProcessAnimBlueprint(nullptr); // its corrections are shaped for the mannequin's own body
+	Mesh->SetImportedBounds(FBoxSphereBounds(Bounds));
+	}
 	Mesh->MarkPackageDirty();
 	if (bNew) FAssetRegistryModule::AssetCreated(Mesh);
 	return Mesh;

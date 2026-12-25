@@ -1,0 +1,32 @@
+{
+ "SM_CarSedan": {
+  "base": 138.8,
+  "track": 80.0,
+  "radius": 34.5,
+  "wheel": "SM_WheelSedan"
+ },
+ "SM_CarPolice": {
+  "base": 138.8,
+  "track": 80.0,
+  "radius": 34.5,
+  "wheel": "SM_WheelSedan"
+ },
+ "SM_CarTaxi": {
+  "base": 138.8,
+  "track": 80.0,
+  "radius": 34.5,
+  "wheel": "SM_WheelSedan"
+ },
+ "SM_CarSUV": {
+  "base": 155.6,
+  "track": 86.0,
+  "radius": 41.0,
+  "wheel": "SM_WheelSuv"
+ },
+ "SM_CarSport": {
+  "base": 140.1,
+  "track": 97.0,
+  "radius": 38.5,
+  "wheel": "SM_WheelSport"
+ }
+}

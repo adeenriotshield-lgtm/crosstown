@@ -44,13 +44,15 @@ void ACtGameMode::LoadPlace(int32 Place)
 	for (ACtCar* X : Cars) if (IsValid(X)) X->Destroy();
 	for (ACtNpc* X : Walkers) if (IsValid(X)) X->Destroy();
 	for (ACtNpc* X : Keepers) if (IsValid(X)) X->Destroy();
+	if (IsValid(Dealer)) Dealer->Destroy();
+	Dealer = nullptr; bWay = false;
 	Cars.Reset(); Walkers.Reset(); Keepers.Reset(); Wanted = 0;
 	if (City) City->Destroy();
 	City = GetWorld()->SpawnActor<ACtCity>();
 	if (!City->Build(Place)) Say(TEXT("The city files are missing. Close Unreal and run Setup.bat."), 60);
 	for (const FCtSpot& S : City->Spots) if (S.Name.Len() && S.Kind != TEXT("metro"))
 	{
-		const FTransform At(FRotator(0, FMath::FRandRange(0.f, 360.f), 0), S.At + FVector(0, 0, 95));
+		const FTransform At(FRotator(0, S.bShop ? S.Facing : FMath::FRandRange(0.f, 360.f), 0), (S.bShop ? S.Keeper : S.At) + FVector(0, 0, 97));
 		if (ACtNpc* N = GetWorld()->SpawnActorDeferred<ACtNpc>(ACtNpc::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn)) { N->FinishSpawning(At); N->Setup(City, false, true); Keepers.Add(N); }
 	}
 	GoTo(TEXT("start"));
@@ -80,12 +82,18 @@ void ACtGameMode::Ride(int32 To)
 	SaveGame(); if (C) C->CloseAll();
 	StartRide();
 }
+void ACtGameMode::DriveTo(int32 To)
+{
+	const ACtCar* Car = Cast<ACtCar>(UGameplayStatics::GetPlayerPawn(this, 0));
+	RoadCar = Car ? Car->Kind : FString(); if (Car) { RoadPaint = Car->Colour; RoadHealth = Car->Health; }
+	const int32 Was = Rules.Day; bByRoad = true; Ride(To); if (Rules.Day == Was) bByRoad = false;
+}
 void ACtGameMode::StartRide()
 {
-	Riding = 3; bMoved = false; NewsFor = 0; Play(TEXT("ride")); if (!bLayLow) Play(TEXT("train"));
+	Riding = 3; bMoved = false; bArriving = bByRoad; NewsFor = 0; Play(TEXT("ride")); if (!bLayLow && !bByRoad) Play(TEXT("train"));
 	if (ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0))) C->bFrozen = true;
 }
-void ACtGameMode::Arrived() { NewsFor = 16; }
+void ACtGameMode::Arrived() { NewsFor = 16; bByRoad = false; MorningTexts(); }
 void ACtGameMode::Finished()
 {
 	FCtScore S; S.Net = Rules.Over.Net; S.Day = Rules.Day; S.bDead = Rules.Over.Dead; S.Daily = Rules.Daily; S.Rules = Rules.Daily ? TEXT("Daily") : Rules.Classic ? TEXT("Classic '84") : Rules.Days > 30 ? TEXT("Long haul") : TEXT("Modern");
@@ -94,6 +102,38 @@ void ACtGameMode::Finished()
 	Play(S.bDead ? TEXT("bad") : TEXT("end")); SaveGame();
 }
 void ACtGameMode::SaveKnown() { for (int K : Rules.Known) Store->Known.AddUnique(K); SaveGame(); }
+/* ---------- the phone ---------- */
+FString ACtGameMode::WhoName(int32 Who)
+{
+	static const TCHAR* const Dealers[] = {TEXT("Chuy"), TEXT("Roxy"), TEXT("Sage"), TEXT("Marcus"), TEXT("Coral"), TEXT("Dutch"), TEXT("Preston"), TEXT("Tina")};
+	return Who < 100 ? FString(Dealers[Who & 7]) : Who == ECtWho::Shark ? TEXT("Sal, loans") : Who == ECtWho::Crew ? TEXT("The block") : Who == ECtWho::Work ? TEXT("The lab") : TEXT("City alerts");
+}
+void ACtGameMode::Text(int32 Who, const FString& What, bool bMine)
+{
+	if (!Store) return;
+	FCtText T; T.Who = Who; T.Day = Rules.Day; T.bMine = bMine; T.bNew = !bMine; T.Text = What; Store->Texts.Add(T);
+	while (Store->Texts.Num() > 160) Store->Texts.RemoveAt(0);
+}
+void ACtGameMode::ReadTexts(int32 Who) { if (Store) for (FCtText& T : Store->Texts) if (T.Who == Who) T.bNew = false; }
+int32 ACtGameMode::Unread(int32 Who) const { int32 N = 0; if (Store) for (const FCtText& T : Store->Texts) if (T.bNew && (Who < 0 || T.Who == Who)) N++; return N; }
+void ACtGameMode::MorningTexts()
+{
+	if (!Store || !bLoaded || Rules.Over.On) return;
+	if (Store->TextRun != (int64)Rules.Seed || Rules.Day < Store->TextDay) { Store->Texts.Reset(); Store->TextRun = (int64)Rules.Seed; Store->TextDay = 0; }
+	if (Store->TextDay >= Rules.Day) return;
+	Store->TextDay = Rules.Day; const int32 Was = Unread(); const FString Owed = TEXT("$") + FText::AsNumber(Rules.Debt).ToString();
+	bool bKnown = false; for (const FCtText& T : Store->Texts) bKnown = bKnown || T.Who == Rules.At;
+	if (!bKnown) Text(Rules.At, FString(TEXT("Heard you are in ")) + UTF8_TO_TCHAR(Ct::Places[Rules.At].Name) + TEXT(". I am the one to see here. Text me and I will come to you."));
+	for (const Ct::News& N : Rules.Items) Text(Rules.At, FString(UTF8_TO_TCHAR(N.Text.c_str())) + (N.Dir > 0 ? TEXT(" If you are holding, sell today.") : TEXT(" Good day to stock up.")));
+	if (Rules.Debt > 0 && (Rules.Day == 1 || Rules.Day % 4 == 0)) Text(ECtWho::Shark, Rules.Day == 1 ? Owed + TEXT(". That is what you owe me, and it grows every day. Boyle Heights, when you have it.") : Rules.Day > 12 && !Rules.Classic ? Owed + TEXT(". I am done waiting. My people are looking for you.") : Owed + TEXT(" now. Tick tock."));
+	for (const Ct::Tip& T : Rules.Tips) if (T.Day == Rules.Day && T.At != Rules.At) Text(ECtWho::Tips, FString(TEXT("Today: ")) + UTF8_TO_TCHAR(Rules.TipText(T).c_str()));
+	if (!Rules.Classic) { for (int32 C = 0; C < 3; C++) if (Rules.RaidedFor(C, Rules.Day) && !Rules.RaidedFor(C, Rules.Day - 1)) Text(ECtWho::Tips, FString(UTF8_TO_TCHAR(Ct::Crews[C].Name)) + TEXT(" raided overnight. Their goods will cost more for a few days."));
+		if (Rules.DealNow().Good >= 0 && Rules.Rep[Ct::State::CrewAt(Rules.At)] >= 25) Text(ECtWho::Crew, TEXT("Got something set aside for you. Come by.")); }
+	if (Rules.Batch.On && Rules.Day == Rules.Batch.Ready) Text(ECtWho::Work, TEXT("Your batch is done. Pick it up in Long Beach."));
+	if (Rules.Day == Rules.Days) Text(ECtWho::Tips, TEXT("Last day. Sell everything, pay what you owe, then cash out at the Metro."));
+	if (Unread() > Was) Play(TEXT("tap"));
+	SaveGame();
+}
 bool ACtGameMode::HasPlayed() { const bool bWas = Store->bHelped; Store->bHelped = true; return bWas; }
 bool ACtGameMode::PlayedToday() const { const int64 Day = Today(); for (const FCtScore& S : Store->Scores) if (S.Daily == Day) return true; return false; }
 void ACtGameMode::SaveGame()
@@ -174,6 +214,44 @@ void ACtGameMode::GoTo(const TCHAR* Spot)
 	C->bFrozen = false;
 }
 
+/** Rolls in under the freeway sign in the car that left the last place. */
+void ACtGameMode::ArriveByRoad()
+{
+	bArriving = false;
+	ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0));
+	if (!C || City->Exits.IsEmpty()) return;
+	const FCtExit& E = City->Exits[FMath::RandRange(0, City->Exits.Num() - 1)];
+	const FVector In = E.Out * -1.0, Right(-In.Y, In.X, 0); const float Yaw = (float)In.Rotation().Yaw; // the inner end, on the right-hand side of the road
+	const FVector At = E.At + In * 1800 + Right * 340;
+	if (APawn* P = C->GetPawn()) P->SetActorLocationAndRotation(At + FVector(0, 0, 110) + Right * (RoadCar.Len() ? 300 : 0), FRotator(0, Yaw, 0), false, nullptr, ETeleportType::TeleportPhysics);
+	if (RoadCar.Len()) if (ACtCar* Car = SpawnCar(RoadCar, RoadPaint, FTransform(FRotator(0, Yaw, 0), At + FVector(0, 0, 12)), (uint8)ECtDriver::Empty)) { Car->Health = RoadHealth; C->Board(Car); }
+	C->SetControlRotation(FRotator(-9, Yaw, 0));
+}
+static bool OutOfSight(const UWorld* World, const FVector& At, float Near, float Always);
+/** A bit of pavement the player is not looking at, with nothing between it and them if possible. */
+bool ACtGameMode::HiddenPlace(FVector& At, float Most)
+{
+	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0); const FVector Me = P->GetActorLocation(); double Best = 1e12;
+	for (int32 Try = 0; Try < 90; Try++)
+	{
+		const int32 I = FMath::RandRange(1, City->Grid.NX - 2), J = FMath::RandRange(1, City->Grid.NY - 2), K = FMath::RandRange(0, 3);
+		const FVector X = FMath::Lerp(ACtNpc::CornerOf(City, I, J, K), ACtNpc::CornerOf(City, I, J, (K + 1) % 4), FMath::FRand()); const double D = FVector::Dist2D(X, Me);
+		if (D < 1400 || D > 14000 || !OutOfSight(GetWorld(), X, 1400, Most)) continue;
+		FHitResult H; const bool bWall = GetWorld()->LineTraceSingleByChannel(H, FVector(X.X, X.Y, Me.Z + 40), Me + FVector(0, 0, 40), ECC_WorldStatic, FCollisionQueryParams(SCENE_QUERY_STAT(CtCall), false, P));
+		const double Cost = D + (bWall ? 6000 : 0); if (Cost < Best) { Best = Cost; At = X; }
+	}
+	return Best < 1e11;
+}
+bool ACtGameMode::CallDealer()
+{
+	if (!UGameplayStatics::GetPlayerPawn(this, 0) || Stars() > 0) return false;
+	if (IsValid(Dealer) && !Dealer->IsDead()) { DealerFor = 150; return true; }
+	FVector At; if (!HiddenPlace(At, 7000)) return false;
+	FActorSpawnParameters S; S.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	ACtNpc* N = GetWorld()->SpawnActor<ACtNpc>(At, FRotator(0, 0, 0), S); if (!N) return false;
+	N->Setup(City, false, true); N->bComing = true; Dealer = N; DealerFor = 150; DealerLost = 0; return true;
+}
+
 ACtCar* ACtGameMode::SpawnCar(const FString& Mesh, const FLinearColor& Paint, const FTransform& Where, uint8 Driver)
 {
 	FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -196,13 +274,24 @@ void ACtGameMode::Tick(float Dt)
 	Super::Tick(Dt);
 	if (Riding > 0)
 	{
-		if (!bMoved && Riding < 2.7f) { bMoved = true; if (City->Place != Rules.At) LoadPlace(Rules.At); else GoTo(TEXT("start")); }
+		if (!bMoved && Riding < 2.7f) { bMoved = true; if (City->Place != Rules.At) LoadPlace(Rules.At); else GoTo(TEXT("start")); if (bArriving) ArriveByRoad(); }
 		Riding -= FMath::Min(Dt, 0.05f); // the frame that builds the city is a long one
 		ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0));
 		if (C) C->bFrozen = Riding > 0;
 		if (Riding <= 0 && C) { Arrived(); C->Flow(); }
 	}
+	if (IsValid(Dealer) && !Safe() && ((DealerFor -= Dt) < 0 || Stars() > 0 || Dealer->IsDead() || Dealer->IsAfraid()))
+	{	// done waiting, or there is trouble: back to being a face in the crowd
+		Dealer->bComing = Dealer->bStill = false; Walkers.Add(Dealer); Dealer = nullptr;
+	}
+	else if (IsValid(Dealer) && !Safe())
+	{	// stuck behind a building for too long: comes round another way
+		const FVector Me = UGameplayStatics::GetPlayerPawn(this, 0)->GetActorLocation(); FVector At;
+		DealerLost = FVector::Dist2D(Dealer->GetActorLocation(), Me) > 900 ? DealerLost + Dt : 0;
+		if (DealerLost > 14 && OutOfSight(GetWorld(), Dealer->GetActorLocation(), 900, 7000) && HiddenPlace(At, 4000)) { DealerLost = 0; Dealer->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics); }
+	}
 	Ambience(Dt); NewsFor -= Dt;
+	if (bWay && FVector::Dist2D(UGameplayStatics::GetPlayerPawn(this, 0)->GetActorLocation(), Way) < 700) bWay = false;
 	MessageFor -= Dt; LastSeen += Dt; Arrest = FMath::Max(0.f, Arrest - Dt);
 	if (BannerFor > 0 && (BannerFor -= Dt) <= 0)
 	{
@@ -248,9 +337,10 @@ void ACtGameMode::Traffic()
 		bool bFree = true; for (ACtCar* C : Cars) if (IsValid(C) && FVector::Dist2D(C->GetActorLocation(), At) < 900) { bFree = false; break; }
 		if (!bFree) continue;
 		static const FLinearColor Paints[] = {FLinearColor(0.8f, 0.8f, 0.78f), FLinearColor(0.02f, 0.02f, 0.025f), FLinearColor(0.32f, 0.33f, 0.35f), FLinearColor(0.42f, 0.02f, 0.02f), FLinearColor(0.03f, 0.07f, 0.22f), FLinearColor(0.75f, 0.5f, 0.03f)};
-		static const TCHAR* Kinds[] = {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarSedan"), TEXT("SM_CarSport")};
+		static const TCHAR* Kinds[] = {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarSedan"), TEXT("SM_CarSport"), TEXT("SM_CarTaxi"), TEXT("SM_CarSUV")};
 		const Ct::Vec W = Ct::Grid::Dir(D);
-		if (ACtCar* C = SpawnCar(Kinds[FMath::RandRange(0, 3)], Paints[FMath::RandRange(0, 5)], FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Traffic)) { C->SetRoute(I, J, D, L); C->Body->SetPhysicsLinearVelocity(FVector(W.X, W.Y, 0) * 800); Count++; }
+		const int32 Kind = FMath::RandRange(0, 5);
+		if (ACtCar* C = SpawnCar(Kinds[Kind], Kind == 4 ? FLinearColor(0.75f, 0.42f, 0.02f) : Paints[FMath::RandRange(0, 5)], FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Traffic)) { C->SetRoute(I, J, D, L); C->Body->SetPhysicsLinearVelocity(FVector(W.X, W.Y, 0) * 800); Count++; }
 	}
 }
 

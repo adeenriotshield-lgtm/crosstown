@@ -31,7 +31,7 @@ ACtCharacter::ACtCharacter()
 void ACtCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	FCtPeople::Dress(this, FLinearColor(0.35f, 0.21f, 0.1f), 0);
+	FCtPeople::Dress(this, TEXT("Player"));
 	Gun->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_Pistol")));
 }
 void ACtCharacter::Move(const FVector2D& Stick)
