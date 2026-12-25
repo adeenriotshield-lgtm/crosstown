@@ -29,9 +29,28 @@ def textures():
         if name.endswith('_N'):
             tex.set_editor_property('srgb', False)
             tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_NORMALMAP)
-        elif name.endswith(('_ORM', '_M')):
+        elif name.endswith(('_ORM', '_M', '_H')):
             tex.set_editor_property('srgb', False)
             tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_MASKS)
+
+
+RELIEF = '''float3 v = TransformWorldVectorToTangent(Parameters.TangentToWorld, Parameters.CameraVector);
+float fade = saturate((2200 - Far) / 900); if (fade <= 0 || v.z < 0.08) return UV;
+float2 go = -v.xy / max(v.z, 0.28) * %(deep)g * fade; float mip = max(0, log2(max(1e-3, Far * 0.00125 / %(texel)g)));
+float was = 0; float gap = 0; float at = 0; [loop] for (int i = 1; i <= 14; i++) { at = i / 14.0; float down = 1 - Texture2DSampleLevel(Tex, TexSampler, UV + go * at, mip).r; float now = at - down; if (now >= 0) { at -= (1 / 14.0) * now / max(1e-4, now - gap); break; } gap = now; }
+return UV + go * saturate(at);'''
+ROOM = '''float3 v = TransformWorldVectorToTangent(Parameters.TangentToWorld, Parameters.CameraVector);
+float3 d = float3(-v.xy, max(v.z, 0.05)); float turn = frac(Rnd * 77.7) > 0.5 ? 1 : -1;
+float2 box = float2(%(w)g, 1.5); float2 p = (UV - 0.5) * 2 * %(half)g; p.x += (frac(Rnd * 41.3) - 0.5) * (box.x - %(half)g);
+float2 side = (sign(d.xy) * box - p) / (abs(d.xy) < 1e-4 ? 1e-4 : d.xy); float t = min(min(side.x, side.y), %(deep)g / d.z);
+float3 hit = float3(p + d.xy * t, d.z * t); float2 s = hit.xy * %(cam)g / (%(cam)g + hit.z) / box; s.x *= turn; s = clamp(s * 0.5 + 0.5, 0.004, 0.996);
+float k = floor(Rnd * %(n)g); return float2((s.x + fmod(k, %(c)d)) / %(c)d, (s.y + floor(k / %(c)d)) / %(r)d);'''
+BLIND = '''float kind = frac(Rnd * 191.7); float drop = frac(Rnd * 23.9) * 0.75; float3 cloth = lerp(float3(0.62, 0.58, 0.5), float3(0.42, 0.45, 0.5), frac(Rnd * 11.3)); float lamp = dot(Room, 0.333);
+float day = lerp(0.16, 0.012, Night);
+if (kind < 0.4 && UV.y < drop) { float slat = frac(UV.y * 34); return cloth * (day * (0.45 + 0.75 * slat) + lamp * 0.55 * slat); }
+float wide = 0.1 + 0.2 * frac(Rnd * 67.1); float edge = min(UV.x, 1 - UV.x) + 0.012 * sin(UV.y * 9 + Rnd * 40);
+if (kind > 0.6 && edge < wide) { float fold = 0.55 + 0.45 * sin(edge * 130 + sin(UV.y * 5) * 0.7); return cloth * (day + lamp * 0.6) * fold; }
+return Room;'''
 
 
 class Graph:
@@ -165,13 +184,24 @@ def material(name, d):
         else:
             at = g.code('return UV / %g;' % d['tile'], 2, UV=uv)
         t = 'T_' + d['tex']
+        if d.get('relief'):   # the eye sees into the joints: follow the view ray down the scanned height, near the camera only
+            at = g.code(RELIEF % {'deep': d['relief'] / d['tile'], 'texel': d['tile'] * 100 / 2048}, 2, UV=at, Tex=g.node(unreal.MaterialExpressionTextureObject, texture=LIB.load_asset('/Game/City/Textures/' + t + '_H'), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS), Far=g.node(unreal.MaterialExpressionPixelDepth))
         big = g.sample(t + '_BC', g.code('return UV * 0.137 + 0.31;', 2, UV=at))
         col = g.code('return Tex.rgb * %s * Inst.rgb * lerp(0.78, 1.18, saturate(dot(Big.rgb, 0.333) / max(0.02, dot(Tex.rgb, 0.333)) * 0.5));' % tint, 3, Tex=g.sample(t + '_BC', at), Inst=inst, Big=big)
         orm = g.sample(t + '_ORM', at, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
+        if d.get('wall'):   # rain streaks, soot under the ledges, splash near the pavement, and big faded patches
+            pos, up = g.node(unreal.MaterialExpressionWorldPosition), g.node(unreal.MaterialExpressionVertexNormalWS)
+            side = 'float3 n = abs(Up); float s = n.x > n.y ? Pos.y : Pos.x; '
+            run = g.sample('T_Concrete_BC', g.code(side + 'return float2(s / 420, Pos.z / 4200);', 2, Pos=pos, Up=up))
+            patch = g.sample('T_Concrete_BC', g.code(side + 'return float2(s, Pos.z) / 2600 + 0.37;', 2, Pos=pos, Up=up))
+            dirt = g.code(side + 'float r = saturate((0.62 - Run.g) * 3.2); float p = saturate((Patch.g - 0.35) * 2.2); float low = saturate(1 - (Pos.z - 16) / 190); float splash = low * low * (0.55 + 0.45 * p); float d = saturate(r * 0.42 * (0.4 + 0.6 * p) + splash * 0.55 + (1 - p) * 0.16); return n.z > 0.7 ? 0.25 + 0.2 * p : d;', 1, Pos=pos, Up=up, Run=run, Patch=patch)
+            col = g.code('float g = dot(Col, float3(0.3, 0.59, 0.11)); float3 aged = lerp(g.xxx, Col, 0.72) * float3(0.52, 0.47, 0.41); return lerp(Col * lerp(0.94, 1.08, Patch.g), aged, Dirt * %g);' % d['wall'], 3, Col=col, Dirt=dirt, Patch=patch)
+            g.out(g.code('return saturate(Orm.g + Dirt * 0.18);', 1, Orm=orm, Dirt=dirt), P.MP_ROUGHNESS)
+        else:
+            g.out(orm, P.MP_ROUGHNESS, 'G')
         g.out(col, P.MP_BASE_COLOR)
         g.out(g.sample(t + '_N', at, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
         g.out(orm, P.MP_AMBIENT_OCCLUSION, 'R')
-        g.out(orm, P.MP_ROUGHNESS, 'G')
         g.out(orm, P.MP_METALLIC, 'B')
         if d.get('leaf'):
             g.out(g.code('return Col * float3(0.9, 1.1, 0.4) * 0.6;', 3, Col=col), P.MP_SUBSURFACE_COLOR)
@@ -179,11 +209,17 @@ def material(name, d):
         rnd = g.node(unreal.MaterialExpressionPerInstanceRandom)
         c, r = d['cols'], d['rows']
         cell = g.code('float k = floor(Rnd * %g); return float2((UV.x + fmod(k, %d)) / %d, (UV.y + floor(k / %d)) / %d);' % (c * r * .9999, c, c, c, r), 2, UV=uv, Rnd=rnd)
+        if d.get('room'):   # a real room behind the glass: where the view ray meets its walls, floor or ceiling
+            w, deep, cam, half = d['room']
+            cell = g.code(ROOM % dict(w=w, deep=deep, cam=cam, half=half, n=c * r * .9999, c=c, r=r), 2, UV=uv, Rnd=rnd)
         if d.get('flat'):
             glow = 'return Tex.rgb * %s * %g * lerp(0.5, 0.25, Night);' % (tint, d['glow'])
         else:
             glow = 'float on = step(frac(Rnd * 57.31), %g); float dim = 0.35 + frac(Rnd * 913.7); return Tex.rgb * %s * lerp(0.22, on * dim * %g, Night);' % (d['lit'], tint, d['glow'] * .16)
-        g.out(g.code(glow, 3, Tex=g.sample('T_' + d['atlas'], cell), Rnd=rnd, Night=g.night()), P.MP_EMISSIVE_COLOR)
+        light = g.code(glow, 3, Tex=g.sample('T_' + d['atlas'], cell), Rnd=rnd, Night=g.night())
+        if d.get('blind'):   # blinds drawn part of the way, or curtains at the sides
+            light = g.code(BLIND, 3, Room=light, UV=uv, Rnd=rnd, Night=g.night())
+        g.out(light, P.MP_EMISSIVE_COLOR)
         mirror = name == 'Glass'
         g.out(g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(.32, .4, .47, 1) if mirror else unreal.LinearColor(.01, .012, .014, 1)), P.MP_BASE_COLOR)
         g.out(g.node(unreal.MaterialExpressionConstant, r=.4 if d.get('flat') else .05), P.MP_ROUGHNESS)

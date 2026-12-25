@@ -226,7 +226,7 @@ void ACtController::PageHow()
 	Begin(TEXT("How to play"), TEXT("Move up and down to read about each part."));
 	static const TCHAR* const H[][2] = {
 		{TEXT("Buy low, ride, sell high"), TEXT("Every ride costs a day and every market is different. Green rings are dealers, the red one is the Metro, amber ones are places you can use. Buy when a price is near the bottom of its usual range.")},
-		{TEXT("Controls"), TEXT("WASD move, mouse look, Shift sprint, Space jump, C crouch, E use or talk, F get in or out of a car, 1 draw a gun, right mouse aim, left mouse attack, R reload, T phone, Esc pause and settings. In menus: W S to move, A D to change an amount, or type it, Q for all, Enter to choose.")},
+		{TEXT("Controls"), TEXT("WASD move, mouse look, mouse wheel zoom, Shift sprint, Space jump, C crouch, E use or talk, F get in or out of a car, 1 draw a gun, right mouse aim, left mouse attack, R reload, T phone, Esc pause and settings. In menus: W S to move, A D to change an amount, or type it, Q for all, Enter to choose.")},
 		{TEXT("Your phone"), TEXT("Press T. Dealers text you, and you can text back: ask for prices, get directions, or have one walk over and trade wherever you are.")},
 		{TEXT("Drive out of town"), TEXT("Follow any road to the green freeway sign at the edge, drive under it, and pick the next neighborhood. It takes a day, like the Metro, but your car comes along.")},
 		{TEXT("Smoke shops"), TEXT("Every neighborhood has one. Walk in and stand at a case to buy or sell what is in it.")},

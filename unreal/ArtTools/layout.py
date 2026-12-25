@@ -28,7 +28,7 @@ def tier(poly, z, floors, style, tint, ground=False, top=True, post=True, gap=()
     for k in range(n):
         (ax, ay), (bx, by) = poly[k], poly[(k + 1) % n]; L = math.hypot(bx - ax, by - ay); c = max(1, round(L / st['W'])); s = L / c / st['W']; yaw = math.atan2(by - ay, bx - ax)
         for t0, t1 in split(L, [g[1:] for g in gap if g[0] == k]) if ground else ():
-            q = max(1, round((t1 - t0) / st['W'])); [put(f'SM_{style}_G', ax + (bx - ax) * (t0 + (t1 - t0) * i / q) / L, ay + (by - ay) * (t0 + (t1 - t0) * i / q) / L, z0, yaw, ((t1 - t0) / q / st['W'], 1, 1), tint) for i in range(q)]
+            q = max(1, round((t1 - t0) / st['W'])); [put(f'SM_{style}_' + ('D' if f'SM_{style}_D' in KIT and i % 3 == 1 else 'G'), ax + (bx - ax) * (t0 + (t1 - t0) * i / q) / L, ay + (by - ay) * (t0 + (t1 - t0) * i / q) / L, z0, yaw, ((t1 - t0) / q / st['W'], 1, 1), tint) for i in range(q)]
         for i in range(c):
             x, y = ax + (bx - ax) * i / c, ay + (by - ay) * i / c; zz = z0 + (st['G'] if ground else 0)
             for f in range(floors - 1): put(f'SM_{style}_M', x, y, zz, yaw, (s, 1, 1), tint); zz += H
@@ -70,11 +70,20 @@ def open_shop(q, x0, y0, x1, y1, style, tint):   # the shell in the gap, wall ab
     elif model != 'garden': [put('SM_PlanterBox', *at(u, -.5), CURB, yaw) for u in (-3.2, 3.2)]
     DOORS.append((X, y, s)); return X, S
 def lot(x0, y0, x1, y1, floors, style):
+    X0, Y0, X1, Y1 = x0, y0, x1, y1
     t = TINT[style][rng.integers(len(TINT[style]))]; shops = [open_shop(q, x0, y0, x1, y1, style, t) for q in wanted(x0, y0, x1, y1)]
     g = tier(rect(x0, y0, x1, y1), CURB, floors, style, t, True, gap=[(0, X - x0 - 4.7, X - x0 + 4.7) if S else (2, x1 - X - 4.7, x1 - X + 4.7) for X, S in shops]); free = lambda x, S: all(S != s or abs(x - X) > 6.4 for X, s in shops)
     if style == 'Deco' and floors > 9:
         i = 3.; g = tier(rect(x0 + i, y0 + i, x1 - i, y1 - i), g, int(floors * .4), style, t); x0 += i; y0 += i; x1 -= i; y1 -= i
     clutter(x0, y0, x1, y1, g, style in ('Brick', 'Deco'))
+    st = STYLE[style]; L = X1 - X0; c = max(1, round(L / st['W'])); W = L / c   # what hangs on the street fronts
+    for S, y, yaw in ((1, Y0, 0), (0, Y1, math.pi)):
+        x = lambda u: X0 + u if S else X1 - u; out = -1 if S else 1; z = lambda f: CURB + st['G'] + f * st['H']
+        if style == 'Brick' and floors > 1:
+            for i in range(1 + int(rng.integers(3)), c - 1, 5 + int(rng.integers(3))): [put('SM_FireEscape', x(i * W), y, z(f), yaw, (W / st['W'], 1, st['H'] / 3.6)) for f in range(floors - 1)]
+        if style in ('Brick', 'Stucco', 'Slab'): [put('SM_Pipe', x(i * W), y, z(0) - .4, yaw, (1, 1, floors * st['H'] + .2), (.45, .42, .4)) for i in range(int(rng.integers(2, 5)), c, 6)]
+        if style == 'Brick': [put('SM_WindowAC', x((i + .5) * W), y - out * .1, z(f) + .87, yaw) for i in range(c) for f in range(floors) if rng.random() < .11]
+        if style == 'Stucco': [put('SM_PotPlant' if rng.random() < .7 else 'SM_AirUnit', x((i + rng.uniform(.25, .75)) * W), y + out * .8, z(f) + .06, yaw) for i in range(c) for f in range(floors) if rng.random() < .16]
     if style in ('Brick', 'Stucco'):
         W = STYLE[style]['W']
         for i in range(int((x1 - x0) / 3.2)):
@@ -370,6 +379,7 @@ def build(place):
         room = 7 if n in ('SM_BusStop', 'SM_Bus', 'SM_Truck') else 3.4; INST[n] = [p for p in INST[n] if not any(abs(p[0] - X) < room and .1 < (y - p[1]) * s < 9 for X, y, s in DOORS)]
         if not INST[n]: del INST[n]
     for n in INST:   # nothing grows or stands where people have to stop
+        if n == 'SM_BusStop': INST[n] = [r for r in INST[n] if all(math.hypot(r[0] - s[1], r[1] - s[2]) > 4.6 for s in SPOTS)]
         if n.startswith(('SM_Tree', 'SM_Palm', 'SM_Bin', 'SM_Bench', 'SM_Hydrant', 'SM_News', 'SM_Utility', 'SM_Jacaranda')): INST[n] = [r for r in INST[n] if all(math.hypot(r[0] - s[1], r[1] - s[2]) > 2.7 for s in SPOTS)]
 def write(folder):
     for p in range(8): build(p); save(folder)

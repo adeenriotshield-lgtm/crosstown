@@ -138,6 +138,8 @@ private:
 	void Check(float Dt);
 	float CheckFor = 0; int32 CheckStep = -1;
 	float HoldTimer = 0, LookIdle = 0;
+public:
+	float Zoom = 1, ZoomTo = 1; // the mouse wheel: 0.4 is over the shoulder, 2.6 is far back
 	int32 HeldSteps = 0;
 	UPROPERTY() TObjectPtr<ACtCharacter> Walker; // the player's body while they are driving
 };

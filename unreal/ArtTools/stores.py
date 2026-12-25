@@ -102,7 +102,12 @@ def pictures(folder):
     from PIL import Image, ImageDraw, ImageFont
     big = lambda s: ImageFont.truetype(H + '/Content/Fonts/BebasNeue-Regular.ttf', s); R = 170; A = Image.new('RGB', (2048, R * len(STORES))); d = ImageDraw.Draw(A)
     for k, (t, bg, fg) in enumerate(STORES.values()): y = k * R; d.rectangle((0, y, 2048, y + R - 1), bg); d.rectangle((14, y + 12, 2033, y + R - 13), outline=fg, width=5); d.text((1024, y + R / 2 + 6), '   '.join(''.join(t).split(' ')), fg, big(136), anchor='mm')
-    A.save(folder + '/T_Stores.jpg', quality=93); A = Image.new('RGB', (2048, 1024)); d = ImageDraw.Draw(A); r = np.random.default_rng(2)
+    B = Image.new('RGB', (4096, 2048)); q = ImageDraw.Draw(B); hues = [((20, 20, 22), (240, 214, 150)), ((150, 24, 20), (255, 244, 224)), ((238, 230, 210), (30, 60, 44)), ((16, 62, 52), (246, 226, 170)), ((22, 38, 84), (250, 250, 250)), ((232, 168, 40), (30, 22, 16)), ((245, 245, 240), (170, 30, 26)), ((90, 34, 60), (255, 214, 196))]
+    for k, t in enumerate('LA REINA BAKERY,TACOS EL SOL,VINYL REVIVAL,COIN LAUNDRY,FLORES,KIM NAILS,PAWN & LOAN,BARBER,DONUTS,BOTANICA LUZ,SUNSET BOOKS,LIQUOR,CHECKS CASHED,NOODLE HOUSE,TATTOO,PHO 88,PANADERIA,THRIFT,OPTICAL,CAFE MIRA,SHOE REPAIR,DISCOUNT 99,GUITARS,HAIR SALON,PIZZA SLICE,PHONES FIXED,MARISCOS,TAILOR,JUICE BAR,FOR LEASE,CAMERAS,GYM'.split(',')):
+        x, y = k % 4 * 1024, k // 4 * 256; bg, fg = hues[(k * 5 + k // 8) % 8]; q.rectangle((x, y, x + 1023, y + 255), bg); s = 210
+        while q.textlength(t, big(s)) > 900: s -= 6
+        q.text((x + 512, y + 134), t, fg, big(s), anchor='mm'); k % 3 == 0 and q.rectangle((x + 12, y + 12, x + 1011, y + 243), outline=fg, width=6)
+    B.save(folder + '/T_ShopNames.jpg', quality=92); A.save(folder + '/T_Stores.jpg', quality=93); A = Image.new('RGB', (2048, 1024)); d = ImageDraw.Draw(A); r = np.random.default_rng(2)
     for k, t in enumerate('OAT RINGS,SUNNY CRISPS,MESA COLA,EL PATO SAUCE,DAWN SOAP,LUNA MILK,PALM JUICE,RICE,CACTUS TEA,HOT CHIPS,CANELA,BEANS,VOLT,FROSTY,NOODLES,HONEY,COFFEE,SALT,PEACHES,TUNA,CORN,MINTS,GUM,BATTERIES,PAPERS,LIGHTERS,INCENSE,CANDLES,SPARK,COCOA,PASTA,TOMATO'.split(',')):
         x, y = k % 8 * 256, k // 8 * 256; c = tuple(int(v) for v in np.array(__import__('colorsys').hsv_to_rgb((k * .381) % 1, r.uniform(.55, .9), r.uniform(.55, .95))) * 255); e = tuple(int(v * .55) for v in c); d.rectangle((x, y, x + 255, y + 255), c); d.rectangle((x, y + 190, x + 255, y + 255), e); d.ellipse((x + 58, y + 88, x + 198, y + 210), (250, 244, 226)); d.ellipse((x + 84, y + 106, x + 172, y + 192), e); s = 84
         while d.textlength(t, big(s)) > 232: s -= 3

@@ -37,6 +37,8 @@ public:
 	bool bCopsOut = false;
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Body;
 	UPROPERTY() TObjectPtr<USpringArmComponent> Arm;
+public:
+	void SetZoom(float Z);
 	UPROPERTY() TObjectPtr<UCameraComponent> Camera;
 private:
 	void Physics(float Dt);

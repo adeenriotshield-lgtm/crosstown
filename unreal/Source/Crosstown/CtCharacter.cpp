@@ -1,4 +1,5 @@
 #include "CtCharacter.h"
+#include "CtController.h"
 #include "CtCar.h"
 #include "CtGameMode.h"
 #include "CtNpc.h"
@@ -56,7 +57,8 @@ void ACtCharacter::Tick(float Dt)
 	M->MaxWalkSpeed = bAiming ? 210 : bRunning ? 650 * Quick : bWalk ? 165 : 400;
 	M->bOrientRotationToMovement = !bAiming;
 	if (bAiming && Controller) SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0, Controller->GetControlRotation().Yaw, 0), Dt, 16));
-	Arm->TargetArmLength = FMath::FInterpTo(Arm->TargetArmLength, bAiming ? 145 : 330 + GetVelocity().Size2D() * 0.08f, Dt, 9);
+	const ACtController* By = Cast<ACtController>(Controller); const float Zoom = By ? By->Zoom : 1;
+	Arm->TargetArmLength = FMath::FInterpTo(Arm->TargetArmLength, bAiming ? 145 : (330 + GetVelocity().Size2D() * 0.08f) * Zoom, Dt, 9);
 	Arm->SocketOffset = FMath::VInterpTo(Arm->SocketOffset, bAiming ? FVector(0, 58, 66) : FVector(0, 45, 62), Dt, 9);
 	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, (Mode && Mode->Prefs() ? Mode->Prefs()->Fov : 80) + (bAiming ? -20 : bRunning ? 6 : 0), Dt, 8));
 	Gun->SetVisibility(bArmed);

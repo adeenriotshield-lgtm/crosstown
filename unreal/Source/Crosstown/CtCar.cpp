@@ -231,3 +231,4 @@ void ACtCar::HitPeople()
 		if (Driver == ECtDriver::Player) if (ACtGameMode* M = GetWorld()->GetAuthGameMode<ACtGameMode>()) M->Crime(N->bCop ? 1.2f : 0.6f);
 	}
 }
+void ACtCar::SetZoom(float Z) { Arm->TargetArmLength = 620 * FMath::Max(0.62f, Z); }

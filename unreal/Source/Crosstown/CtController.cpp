@@ -108,6 +108,9 @@ void ACtController::Look(float Dt)
 	const UCtSave* S = Mode()->Prefs(); const float Mouse = (S ? S->MouseSpeed : 1) * Aim, Pad = (S ? S->PadSpeed : 1) * Dt * Aim, Up = S && S->bInvert ? -1.f : 1.f;
 	const float Yaw = (float)X * 1.6f * Mouse + Curve(GetInputAnalogKeyState(EKeys::Gamepad_RightX)) * 190 * Pad, Pitch = Up * ((float)Y * 1.3f * Mouse + Curve(GetInputAnalogKeyState(EKeys::Gamepad_RightY)) * 120 * Pad);
 	LookIdle = FMath::Abs(Yaw) + FMath::Abs(Pitch) > 0.02f ? 0 : LookIdle + Dt;
+	if (!bMenu) { if (WasInputKeyJustPressed(EKeys::MouseScrollUp)) ZoomTo = FMath::Max(0.4f, ZoomTo * 0.86f); if (WasInputKeyJustPressed(EKeys::MouseScrollDown)) ZoomTo = FMath::Min(2.6f, ZoomTo * 1.16f); }
+	Zoom = FMath::FInterpTo(Zoom, ZoomTo, Dt, 10);
+	if (ACtCar* Mine = Cast<ACtCar>(GetPawn())) Mine->SetZoom(Zoom);
 	FRotator R = GetControlRotation(); R.Yaw += Yaw; R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch + Pitch), -65.0, 45.0); R.Roll = 0;
 	if (const ACtCar* Car = Cast<ACtCar>(GetPawn())) if (LookIdle > 1.2f && FMath::Abs(Car->Speed()) > 250)
 		R = FMath::RInterpTo(R, FRotator(-9, Car->GetActorRotation().Yaw + (Car->Speed() < -300 ? 180 : 0), 0), Dt, 2.6f); // swing back behind the car

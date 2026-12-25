@@ -29,11 +29,19 @@ def style(name, W, H, G, ground, mid, top, post, wall):
     STYLE[name] = dict(W=W, H=H, G=G, wall=wall)
     for k, m in (('G', ground), ('M', mid), ('T', top), ('P', post)): put(f'SM_{name}_{k}', m, 2 if k in 'GP' else 0)
 
-def shop(W, G, wall, kind=0):
-    m = Mesh(); hole(m, wall, W, G, .22, W - .22, .45, G - 1.25, .35, 'Concrete')
-    pane(m, .22, W - .22, .45, G - 1.25, .3, rows=1, cols=2, glass='Shop')
-    m.box('Sign', .12, W - .12, -.14, 0, G - 1.1, G - .45, 'Y'); m.box(wall, 0, W, -.1, 0, G - .28, G - .02, 'xXY'); m.box('Concrete', 0, W, -.06, 0, 0, .3, 'xXY')
+def shop(W, G, wall, door=False):
+    m = Mesh(); z = G - 1.25
+    if door:   # the bay with the way in: a set-back door with a step, a pull and a light over it
+        a, b = W / 2 - .62, W / 2 + .62; hole(m, wall, W, G, a, b, .1, z, .75, 'Concrete'); pane(m, a, b, .12, 2.35, .62, rows=1, cols=1, f=.1, glass='Shop'); pane(m, a, b, 2.4, z, .62, rows=1, cols=1, glass='Shop'); m.box('DarkMetal', a, b, .58, .7, 2.33, 2.42); m.box('Metal', b - .2, b - .16, .5, .56, .85, 1.5); m.box('Metal', a + .1, b - .1, .6, .62, .14, .36); m.box('Black', a + .08, b - .08, .1, .6, .1, .115)
+        for u in (a - .42, b + .42): m.box(wall, u - .2, u + .2, -.05, 0, .3, z, 'Y'); m.box('DarkMetal', u - .05, u + .05, -.2, -.05, 2.3, 2.62); m.box('LampGlow', u - .035, u + .035, -.18, -.08, 2.26, 2.3)
+    else:
+        hole(m, wall, W, G, .22, W - .22, .45, z, .35, 'Concrete'); pane(m, .22, W - .22, .45, z, .3, rows=1, cols=2, glass='Shop'); m.box('DarkMetal', .22, W - .22, .27, .3, z - .62, z - .56); m.box('Concrete', .16, W - .16, -.08, .02, .38, .47, 'Y')
+        for i in range(2): x0 = .3 + i * (W - .44) / 2; m.box(wall, x0 + .08, x0 + (W - .6) / 2 - .08, -.03, 0, .1, .34, 'Y')
+    m.box('Sign', .12, W - .12, -.14, 0, G - 1.1, G - .45, 'Y'); m.quad('ShopName', (.16, -.146, G - 1.08), (W - .16, -.146, G - 1.08), (W - .16, -.146, G - .47), (.16, -.146, G - .47), uv=[[0, 1], [1, 1], [1, 0], [0, 0]])
+    for x in (W * .25, W * .75): m.tube('DarkMetal', [(x, -.02, G - .36), (x, -.3, G - .26), (x, -.46, G - .36)], .018, 6); m.tube('DarkMetal', [(x, -.46, G - .34), (x, -.46, G - .46)], [.03, .1], 10); m.cyl('LampGlow', x, -.46, G - .465, G - .455, .07, seg=10)
+    m.box(wall, 0, W, -.1, 0, G - .28, G - .02, 'xXY'); m.box('Concrete', 0, W, -.06, 0, 0, .3, 'xXY')
     return m
+def doorway(name): s = STYLE[name]; put(f'SM_{name}_D', shop(s['W'], s['G'], s['wall'], True), 2)
 # Brick warehouse and hotel blocks
 W, H, G = 3.2, 3.6, 5.2; m = Mesh(); hole(m, 'Brick', W, H, .75, 2.45, .85, 2.95, .28, 'Limestone'); pane(m, .75, 2.45, .85, 2.95, .2, rows=2, cols=2)
 m.box('Limestone', .62, 2.58, -.1, .02, .7, .85, 'Y'); m.box('Limestone', .62, 2.58, -.05, 0, 2.95, 3.25, 'Y'); m.box('Limestone', 0, W, -.04, 0, 0, .14, 'xXY')
@@ -41,13 +49,14 @@ mid = m; t = Mesh().add(mid); cornice(t, 'Limestone', W, H, [(-.3, -.1, .12), (-
 for x in np.arange(.2, W, .4): t.box('Limestone', x - .08, x + .08, -.45, 0, H - .16, H + .15, 'YZ')
 p = Mesh().box('Brick', -.35, .35, -.06, .64, 0, H, 'zZ'); [p.box('Limestone', -.38, .38, -.09, .67, z, z + .12) for z in (.4, 1.4, 2.4, 3.3)]
 style('Brick', W, H, G, shop(W, G, 'Brick'), mid, t, p, 'Brick')
+doorway('Brick')
 # 1920s limestone, tall piers with set-back spandrels
 W, H, G = 3.0, 3.8, 6.4; m = Mesh(); hole(m, 'Limestone', W, H, .5, 2.5, 0, H, .42); m.box('Limestone', .5, 2.5, .22, .42, 0, 1.05, 'xXYz'); m.box('DarkMetal', .85, 2.15, .16, .22, .18, .88, 'Y'); m.box('DarkMetal', 1.42, 1.58, .13, .22, .1, .95, 'Y')
 pane(m, .5, 2.5, 1.05, H, .32, rows=2, cols=3); m.box('Limestone', .16, .34, -.09, 0, 0, H, 'zZY'); m.box('Limestone', 2.66, 2.84, -.09, 0, 0, H, 'zZY')
 mid = m; t = Mesh().add(mid); cornice(t, 'Limestone', W, H, [(-.25, .1, .12), (.1, .5, .2), (.5, .68, .32)]); t.box('Limestone', 0, W, 0, .35, H, H + 1.4, 'xXz')
 for x in (.25, 1.5, 2.75): t.box('Limestone', x - .22, x + .22, -.12, .2, H + .68, H + 2.1); t.box('Limestone', x - .12, x + .12, -.05, .13, H + 2.1, H + 2.7)
 p = Mesh().box('Limestone', -.4, .4, -.12, .68, 0, H, 'zZ'); p.box('Limestone', -.22, .22, -.2, .5, 0, H, 'zZ')
-style('Deco', W, H, G, shop(W, G, 'Limestone'), mid, t, p, 'Limestone')
+style('Deco', W, H, G, shop(W, G, 'Limestone'), mid, t, p, 'Limestone'); doorway('Deco')
 # Glass tower: full-height curtain wall with fins
 W, H, G = 3.0, 4.0, 7.0; m = Mesh(); pane(m, 0, W, .75, H, .06, 'Metal', 1, 2, .06, 'Glass'); m.box('Metal', 0, W, 0, .1, 0, .75, 'xXYzZ'); m.box('Metal', -.04, .04, -.22, .06, 0, H, 'zZY'); m.box('Metal', 0, W, -.07, 0, .7, .8, 'xXY')
 mid = m; g = Mesh(); pane(g, 0, W, .15, G - 1.2, .3, 'DarkMetal', 1, 2, .07, 'Lobby'); g.box('Metal', 0, W, -.5, .4, G - 1.2, G, 'xXY'); g.box('Concrete', 0, W, 0, .4, 0, .15, 'xXY'); g.box('Limestone', -.3, .3, -.45, .3, 0, G - 1.2, 'zZ')
@@ -56,13 +65,25 @@ style('Glass', W, H, G, g, mid, t, Mesh().box('Metal', -.16, .16, -.16, .3, 0, H
 # 1970s concrete with ribbon windows
 W, H, G = 4.0, 3.7, 5.6; m = Mesh(); m.box('Concrete', 0, W, -.12, .4, 0, 1.25, 'xXYz'); m.box('Concrete', 0, W, 0, .4, 3.35, H, 'xXYZ'); pane(m, 0, W, 1.25, 3.35, .32, rows=1, cols=3); m.box('Concrete', -.18, .18, -.3, .4, 0, H, 'zZY')
 mid = m; g = shop(W, G, 'Concrete'); g.box('Concrete', -.18, .18, -.3, 0, 0, G, 'zZY'); t = Mesh().add(mid); t.box('Concrete', 0, W, -.2, .4, H, H + 1.3, 'xXz'); t.box('Concrete', -.18, .18, -.3, 0, H, H + 1.3, 'zY')
-style('Slab', W, H, G, g, mid, t, Mesh().box('Concrete', -.45, .45, -.3, .6, 0, H, 'zZ'), 'Concrete')
+style('Slab', W, H, G, g, mid, t, Mesh().box('Concrete', -.45, .45, -.3, .6, 0, H, 'zZ'), 'Concrete'); doorway('Slab')
 # Stucco apartments with balconies
 W, H, G = 3.6, 3.2, 4.4; m = Mesh(); hole(m, 'Stucco', W, H, .6, 3.0, .1, 2.5, .25); pane(m, .6, 3.0, .1, 2.5, .18, rows=1, cols=2)
 m.box('Stucco', .3, 3.3, -1.25, 0, -.12, .06, 'Y'); [m.box('DarkMetal', x - .012, x + .012, -1.22, -1.196, .06, 1.05, 'zZ') for x in np.arange(.34, 3.3, .13)]; [m.box('DarkMetal', x - .012, x + .012, y - .012, y + .012, .06, 1.05, 'zZ') for x in (.33, 3.27) for y in np.arange(-1.1, 0, .13)]
 m.box('DarkMetal', .3, 3.3, -1.24, -1.18, 1.05, 1.11); m.box('DarkMetal', .3, .36, -1.2, 0, 1.05, 1.11); m.box('DarkMetal', 3.24, 3.3, -1.2, 0, 1.05, 1.11)
-mid = m; t = Mesh().add(mid); t.box('Stucco', 0, W, -.12, .3, H, H + .9, 'xXz')
-style('Stucco', W, H, G, shop(W, G, 'Stucco'), mid, t, Mesh().box('Stucco', -.3, .3, -.05, .55, 0, H, 'zZ'), 'Stucco')
+[m.box('Stucco', a, b, -.06, 0, c, d, 'Y') for a, b, c, d in ((.46, .6, .1, 2.66), (3.0, 3.14, .1, 2.66), (.46, 3.14, 2.5, 2.66))]; m.box('Stucco', 0, W, -.035, 0, H - .16, H - .02, 'xXY')
+mid = m; t = Mesh().add(mid); t.box('Stucco', 0, W, -.12, .3, H, H + .5, 'xXz')
+for x in np.arange(.12, W, .24): t.tube('Clay', [(x, -.72, H + .3), (x, .32, H + .86)], [.125, .115], 10, False)   # clay tiles along the eaves
+t.quad('Clay', (0, -.7, H + .28), (W, -.7, H + .28), (W, .34, H + .84), (0, .34, H + .84)); t.quad('Wood', (0, .34, H + .8), (W, .34, H + .8), (W, -.7, H + .24), (0, -.7, H + .24)); [t.box('Wood', x - .05, x + .05, -.62, 0, H + .1, H + .24) for x in np.arange(.3, W, .6)]
+style('Stucco', W, H, G, shop(W, G, 'Stucco'), mid, t, Mesh().box('Stucco', -.3, .3, -.05, .55, 0, H, 'zZ'), 'Stucco'); doorway('Stucco')
+# things bolted to the fronts: one floor of fire escape, a drain pipe, a window air conditioner, a bracket flag of cloth
+m = Mesh(); X0, X1, Y0 = .1, 3.1, -1.15; [m.box('DarkMetal', x, x + .05, Y0, -.02, .02, .05) for x in np.arange(X0, X1 - .9, .11)]; [m.box('DarkMetal', a, b, c, d, 0, .07) for a, b, c, d in ((X0, X1, Y0, Y0 + .05), (X0, X1, -.07, -.02), (X0, X0 + .05, Y0, 0), (X1 - .05, X1, Y0, 0), (X1 - .95, X1 - .9, Y0, 0))]
+[m.box('DarkMetal', x, x + .022, Y0, Y0 + .022, .07, 1.05) for x in np.arange(X0, X1, .125)]; [m.box('DarkMetal', a, a + .022, y, y + .022, .07, 1.05) for a in (X0, X1 - .022) for y in np.arange(Y0, 0, .125)]
+for z in (.55, 1.05): m.box('DarkMetal', X0, X1, Y0 - .01, Y0 + .03, z, z + .04); [m.box('DarkMetal', a, a + .04, Y0, 0, z, z + .04) for a in (X0, X1 - .04)]
+for y in (-1.0, -.45): m.tube('DarkMetal', [(X0 + .35, y, .05), (X1 - .15, y, 3.62)], .028, 6); m.tube('DarkMetal', [(X0 + .35, y, .95), (X1 - .15, y, 4.5)], .016, 6)
+[m.box('DarkMetal', X0 + .35 + 2.5 * k - .1, X0 + .35 + 2.5 * k + .1, -1.0, -.45, .05 + 3.57 * k - .015, .05 + 3.57 * k + .01) for k in np.linspace(.06, .96, 15)]
+[m.tube('DarkMetal', [(x, Y0 + .1, .02), (x, -.02, -.75)], .022, 6) for x in (X0 + .1, X1 - .1)]; put('SM_FireEscape', m, 0)
+m = Mesh(); m.cyl('Metal', 0, -.09, 0, 1, .055, seg=12, cap=False); put('SM_Pipe', m, 0)
+m = Mesh(); m.box('Metal', -.3, .3, -.42, .2, 0, .42); [m.box('DarkMetal', -.26, .26, -.43, -.42, z, z + .014) for z in np.arange(.05, .38, .035)]; [m.box('DarkMetal', s * .31 - .005, s * .31 + .005, -.36, -.08, z, z + .014) for s in (-1, 1) for z in np.arange(.08, .36, .05)]; m.box('Wood', -.32, .32, -.05, 0, -.04, 0); put('SM_WindowAC', m, 0)
 put('SM_Roof', Mesh().quad('Roof', (0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)), 2)            # stretched to fit
 put('SM_Awning', (lambda m: [m.quad('Fabric', (0, -1.3, 0), (3, -1.3, 0), (3, 0, .75), (0, 0, .75)), m.quad('Fabric', (3, 0, .74), (3, -1.3, -.01), (0, -1.3, -.01), (0, 0, .74)), m.quad('Fabric', (0, -1.3, -.28), (3, -1.3, -.28), (3, -1.3, 0), (0, -1.3, 0)), m.quad('Fabric', (3, -1.29, -.28), (0, -1.29, -.28), (0, -1.29, 0), (3, -1.29, 0))] and m)(Mesh()), 0)
 
