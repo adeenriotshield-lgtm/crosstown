@@ -123,7 +123,7 @@ USoundBase* ACtGameMode::Sound(const FString& Name)
 void ACtGameMode::Play(const TCHAR* Name, const FVector* At, float Volume, float Pitch)
 {
 	USoundBase* S = SoundOn() ? Sound(Name) : nullptr; if (!S) return;
-	if (At) UGameplayStatics::PlaySoundAtLocation(this, S, *At, FRotator::ZeroRotator, Volume, Pitch, 0, Falloff); else UGameplayStatics::PlaySound2D(this, S, Volume, Pitch);
+	if (At) UGameplayStatics::PlaySoundAtLocation(this, S, *At, FRotator::ZeroRotator, Volume * Loud(), Pitch, 0, Falloff); else UGameplayStatics::PlaySound2D(this, S, Volume * Loud(), Pitch);
 }
 void ACtGameMode::ToggleSound() { Store->bSound = !Store->bSound; SaveGame(); Play(TEXT("tap")); }
 void ACtGameMode::Ambience(float Dt)
@@ -131,7 +131,7 @@ void ACtGameMode::Ambience(float Dt)
 	const APawn* P = UGameplayStatics::GetPlayerPawn(this, 0); if (!P || !City) return;
 	const auto Loop = [this](TObjectPtr<UAudioComponent>& C, const TCHAR* Name) { if (!C) if (USoundBase* S = Sound(Name)) C = UGameplayStatics::SpawnSound2D(this, S, 0.01f, 1, 0, nullptr, false, false); };
 	Loop(Streets, TEXT("city")); Loop(Waves, TEXT("waves")); Loop(Crickets, TEXT("night"));
-	const float On = SoundOn() ? 1.f : 0.f, Night = Sky->Night(); const FVector At = P->GetActorLocation();
+	const float On = Loud(), Night = Sky->Night(); const FVector At = P->GetActorLocation();
 	const float Shore = City->HasBeach() ? FMath::GetMappedRangeValueClamped(FVector2D(-32000, -14000), FVector2D(1, 0), At.X) : City->Place == 7 ? FMath::GetMappedRangeValueClamped(FVector2D(12000, 27500), FVector2D(0, 0.7f), At.Y) : 0;
 	if (Streets) Streets->SetVolumeMultiplier(FMath::Max(0.001f, On * (City->Place == 2 ? 0.12f : 0.4f) * (1 - Shore * 0.6f) * (1 - Night * 0.35f)));
 	if (Waves) Waves->SetVolumeMultiplier(FMath::Max(0.001f, On * Shore * 0.7f));

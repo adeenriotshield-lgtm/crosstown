@@ -17,6 +17,7 @@ ACtCharacter::ACtCharacter()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	GetCapsuleComponent()->InitCapsuleSize(34, 90);
+	GetMesh()->SetRelativeLocationAndRotation(FCtPeople::Feet, FRotator(0, -90, 0)); // set here, because standing up from a crouch puts back the height the class started with
 	bUseControllerRotationYaw = false;
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->bOrientRotationToMovement = true; M->RotationRate = FRotator(0, 540, 0); M->JumpZVelocity = 470; M->AirControl = 0.25f; M->MaxAcceleration = 1500; M->BrakingDecelerationWalking = 1400; M->GetNavAgentPropertiesRef().bCanCrouch = true;
@@ -57,7 +58,7 @@ void ACtCharacter::Tick(float Dt)
 	if (bAiming && Controller) SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0, Controller->GetControlRotation().Yaw, 0), Dt, 16));
 	Arm->TargetArmLength = FMath::FInterpTo(Arm->TargetArmLength, bAiming ? 145 : 330 + GetVelocity().Size2D() * 0.08f, Dt, 9);
 	Arm->SocketOffset = FMath::VInterpTo(Arm->SocketOffset, bAiming ? FVector(0, 58, 66) : FVector(0, 45, 62), Dt, 9);
-	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, bAiming ? 58 : bRunning ? 84 : 78, Dt, 8));
+	Camera->SetFieldOfView(FMath::FInterpTo(Camera->FieldOfView, (Mode && Mode->Prefs() ? Mode->Prefs()->Fov : 80) + (bAiming ? -20 : bRunning ? 6 : 0), Dt, 8));
 	Gun->SetVisibility(bArmed);
 }
 void ACtCharacter::Attack()

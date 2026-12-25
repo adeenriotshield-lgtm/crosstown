@@ -17,6 +17,7 @@ ACtNpc::ACtNpc()
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	bUseControllerRotationYaw = false;
 	GetCapsuleComponent()->InitCapsuleSize(34, 90);
+	GetMesh()->SetRelativeLocationAndRotation(FCtPeople::Feet, FRotator(0, -90, 0));
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	UCharacterMovementComponent* M = GetCharacterMovement();

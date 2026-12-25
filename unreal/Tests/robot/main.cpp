@@ -32,7 +32,8 @@ int main(int argc, char** argv)
 		if (rand() % 400 == 0 && !M.Rules.Over.On && !C.bTitle) M.Rules.Cash += 60000; // see the expensive things too
 		if (!C.bMenu)
 		{
-			const int P = rand() % 12; if (P == 0) C.Show([&C]() { C.PagePause(); }); else if (P == 1) { ACtNpc N; C.Talk(&N); C.Friend = nullptr; } else { do Cur.Kind = Kinds[rand() % 24]; while (!(Cur.Kind == "dealer" || Cur.Kind == "metro" || M.Rules.Has(*Cur.Kind)) && rand() % 50); C.Use(); }
+			if (C.Held) { printf("STILL PAUSED\n"); return 1; }
+			const int P = rand() % 12; if (P == 0) { C.Show([&C]() { C.PagePause(); }); C.SetPause(true); } else if (P == 1) { ACtNpc N; C.Talk(&N); C.Friend = nullptr; } else { do Cur.Kind = Kinds[rand() % 24]; while (!(Cur.Kind == "dealer" || Cur.Kind == "metro" || M.Rules.Has(*Cur.Kind)) && rand() % 50); C.Use(); }
 			continue;
 		}
 		if (C.Page.Rows.IsEmpty()) { printf("EMPTY PAGE %s\n", *C.Page.Title); return 1; }
@@ -40,7 +41,7 @@ int main(int argc, char** argv)
 		if (!Any && !C.HasBack()) { printf("NO WAY OUT %s | %s\n", *C.Page.Title, *C.Page.Body); return 1; }
 		if (C.Page.Rows[C.Pick].bText && Any) { printf("PICK ON TEXT %s\n", *C.Page.Title); return 1; }
 		std::string Key = C.Page.Title.S.substr(0, 14); if (!Seen[Key]++ ) { std::string F = Key; for (char& X : F) if (!isalnum(X)) X = '_'; Shot(F); } if (M.Rules.Over.On && !C.bTitle) Ends += Seen["end" + std::to_string(M.Rules.Seed)]++ == 0;
-		Rows += C.Page.Rows.Num(); static const char* Keys[] = {"Enter", "Enter", "Enter", "Enter", "S", "S", "S", "W", "A", "D", "D", "Q", "Five", "BackSpace", "BackSpace", "Tab"}; Pressed = Keys[rand() % 16];
+		Rows += C.Page.Rows.Num(); static const char* Keys[] = {"Enter", "Enter", "Enter", "Enter", "S", "S", "S", "W", "A", "D", "D", "Q", "Five", "BackSpace", "Escape", "Tab"}; Pressed = Keys[rand() % 16];
 		if (C.bTitle && C.Page.Title == "CROSSTOWN" && Pressed == "Enter" && C.Page.Rows[C.Pick].Label == "Quit") continue; const int Was = C.Pick; C.MenuKeys(0.016f); Pressed.clear(); C.MenuKeys(0.016f); (void)Was;
 		const auto& R = M.Rules; if (R.Cash < 0 || R.Bank < 0 || R.Debt < 0 || R.Health > R.MaxHp() || R.Used() < 0) { printf("BAD STATE cash %lld debt %lld health %d\n", (long long)R.Cash, (long long)R.Debt, R.Health); return 1; }
 	}

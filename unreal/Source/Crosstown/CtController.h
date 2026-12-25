@@ -35,6 +35,7 @@ class CROSSTOWN_API ACtController : public APlayerController
 {
 	GENERATED_BODY()
 public:
+	ACtController() { bShouldPerformFullTickWhenPaused = true; }
 	virtual void BeginPlay() override;
 	virtual void PlayerTick(float Dt) override;
 	void CloseMenu();
@@ -107,12 +108,20 @@ private:
 	void PageStock(int32 I, bool bBuy);
 	void PageYou();
 	void PagePause();
+	void PageSettings();
+	void PageGraphics();
+	void PageDisplay();
+	void PageControls();
+	FCtRow& Option(const FString& Label, const FString& Value, TFunction<void(int32)> Change, const FString& Note = FString());
 	void PageFinish();
 	int64 Amount = MAX_int64, Most = 0, Unit = 1;
 	float MoveTimer = 0, TypeTimer = 0;
 	int32 LabBase = 0, LabHow = 1, Colour = 0;
 	std::vector<int> LabMix;
 	FString Result;
+	FIntPoint WantSize = FIntPoint(0, 0); int32 WantMode = -1; // picked but not applied yet
+	void Check(float Dt);
+	float CheckFor = 0; int32 CheckStep = -1;
 	float HoldTimer = 0, LookIdle = 0;
 	int32 HeldSteps = 0;
 	UPROPERTY() TObjectPtr<ACtCharacter> Walker; // the player's body while they are driving

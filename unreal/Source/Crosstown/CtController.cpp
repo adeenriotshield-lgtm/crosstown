@@ -12,6 +12,11 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+#include "Components/SkeletalMeshComponent.h"
 
 ACtGameMode* ACtController::Mode() const { return GetWorld()->GetAuthGameMode<ACtGameMode>(); }
 bool ACtController::InCar() const { return Cast<ACtCar>(GetPawn()) != nullptr; }
@@ -21,15 +26,43 @@ void ACtController::BeginPlay()
 	SetInputMode(FInputModeGameOnly()); bShowMouseCursor = false;
 	if (PlayerCameraManager) { PlayerCameraManager->ViewPitchMin = -65; PlayerCameraManager->ViewPitchMax = 45; }
 	OpenTitle();
+	if (FParse::Param(FCommandLine::Get(), TEXT("CtCheck"))) CheckStep = 0;
+}
+/** Started with -CtCheck: crouches, stands, opens the menus, takes a picture of each and quits. Use -saveddirsuffix=Check with it to leave the real save alone. */
+void ACtController::Check(float Dt)
+{
+	ACtCharacter* C = Cast<ACtCharacter>(GetPawn()); if (!C || (CheckFor += Dt) < (CheckStep ? 2.5f : 12.f)) return;
+	CheckFor = 0;
+	const auto Shot = [](const TCHAR* Name) { FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir() / TEXT("Check") / Name, true, false); };
+	const auto Feet = [this, C](const TCHAR* When) { FHitResult H; FCollisionQueryParams Q(SCENE_QUERY_STAT(CtFeet), true, C); const FVector A = C->GetActorLocation(); GetWorld()->LineTraceSingleByChannel(H, A, A - FVector(0, 0, 400), ECC_Visibility, Q); UE_LOG(LogTemp, Display, TEXT("CtCheck %s: feet are %.1f cm above the ground"), When, C->GetMesh()->GetComponentLocation().Z - H.ImpactPoint.Z); };
+	switch (CheckStep++)
+	{
+	case 0: CloseAll(); break;
+	case 1: Feet(TEXT("standing")); Shot(TEXT("1_standing.png")); break;
+	case 2: C->Crouch(); break;
+	case 3: Feet(TEXT("crouched")); C->UnCrouch(); break;
+	case 4: Feet(TEXT("stood up again")); Shot(TEXT("2_after_crouch.png")); break;
+	case 5: Show([this]() { PagePause(); }); SetPause(true); break;
+	case 6: Shot(TEXT("3_pause.png")); break;
+	case 7: Show([this]() { PageSettings(); }); break;
+	case 8: Shot(TEXT("4_settings.png")); break;
+	case 9: Show([this]() { PageGraphics(); }); break;
+	case 10: Shot(TEXT("5_graphics.png")); break;
+	case 11: Back(); Show([this]() { PageDisplay(); }); break;
+	case 12: Shot(TEXT("6_display.png")); break;
+	case 13: CloseAll(); UE_LOG(LogTemp, Display, TEXT("CtCheck paused after closing: %d"), GetWorld()->IsPaused() ? 1 : 0); break;
+	default: UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+	}
 }
 
 void ACtController::PlayerTick(float Dt)
 {
 	Super::PlayerTick(Dt);
 	ACtGameMode* M = Mode();
+	if (CheckStep >= 0) { Check(Dt); return; }
 	if (!M || !GetPawn() || bFrozen) return;
 	if (bMenu) { MenuKeys(Dt); return; }
-	if (Hit(EKeys::P, EKeys::Gamepad_Special_Right) || WasInputKeyJustPressed(EKeys::Tab)) { Show([this]() { PagePause(); }); return; }
+	if (Hit(EKeys::P, EKeys::Gamepad_Special_Right) || Hit(EKeys::Tab, EKeys::Escape)) { Show([this]() { PagePause(); }); SetPause(true); return; }
 	Look(Dt);
 	if (InCar()) Driving(Dt); else OnFoot(Dt);
 }
@@ -39,7 +72,8 @@ void ACtController::Look(float Dt)
 	double X = 0, Y = 0; GetInputMouseDelta(X, Y);
 	const auto Curve = [](float V) { return FMath::Abs(V) < 0.15f ? 0.f : FMath::Sign(V) * FMath::Square((FMath::Abs(V) - 0.15f) / 0.85f); };
 	const ACtCharacter* C = Cast<ACtCharacter>(GetPawn()); const float Aim = C && C->bAim ? 0.55f : 1.f;
-	const float Yaw = (float)X * 1.6f * Aim + Curve(GetInputAnalogKeyState(EKeys::Gamepad_RightX)) * 190 * Dt * Aim, Pitch = (float)Y * 1.3f * Aim + Curve(GetInputAnalogKeyState(EKeys::Gamepad_RightY)) * 120 * Dt * Aim;
+	const UCtSave* S = Mode()->Prefs(); const float Mouse = (S ? S->MouseSpeed : 1) * Aim, Pad = (S ? S->PadSpeed : 1) * Dt * Aim, Up = S && S->bInvert ? -1.f : 1.f;
+	const float Yaw = (float)X * 1.6f * Mouse + Curve(GetInputAnalogKeyState(EKeys::Gamepad_RightX)) * 190 * Pad, Pitch = Up * ((float)Y * 1.3f * Mouse + Curve(GetInputAnalogKeyState(EKeys::Gamepad_RightY)) * 120 * Pad);
 	LookIdle = FMath::Abs(Yaw) + FMath::Abs(Pitch) > 0.02f ? 0 : LookIdle + Dt;
 	FRotator R = GetControlRotation(); R.Yaw += Yaw; R.Pitch = FMath::Clamp(FRotator::NormalizeAxis(R.Pitch + Pitch), -65.0, 45.0); R.Roll = 0;
 	if (const ACtCar* Car = Cast<ACtCar>(GetPawn())) if (LookIdle > 1.2f && FMath::Abs(Car->Speed()) > 250)

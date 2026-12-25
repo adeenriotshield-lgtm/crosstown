@@ -38,6 +38,12 @@ public:
 	UPROPERTY() TArray<int32> Known; // lab reactions, kept from run to run
 	UPROPERTY() bool bSound = true;
 	UPROPERTY() bool bHelped = false;
+	UPROPERTY() float Volume = 1;
+	UPROPERTY() float MouseSpeed = 1;
+	UPROPERTY() float PadSpeed = 1;
+	UPROPERTY() float Fov = 80;
+	UPROPERTY() bool bInvert = false;
+	UPROPERTY() bool bFps = false;
 };
 
 UCLASS()
@@ -66,6 +72,8 @@ public:
 	void SaveKnown();
 	void ToggleSound();
 	bool SoundOn() const { return Store && Store->bSound; }
+	float Loud() const { return SoundOn() ? Store->Volume : 0; }
+	UCtSave* Prefs() const { return Store; }
 	bool HasPlayed();
 	bool PlayedToday() const;
 	int64 Best() const { return Store && Store->Scores.Num() ? Store->Scores[0].Net : 0; }

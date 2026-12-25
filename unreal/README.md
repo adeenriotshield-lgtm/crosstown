@@ -1,6 +1,6 @@
 # Crosstown for Unreal Engine 5.8
 
-The whole of Crosstown on foot and by car, in eight Los Angeles neighborhoods, for PC. **The code has not been compiled in Unreal yet**, so expect a fix or two on the first build.
+The whole of Crosstown on foot and by car, in eight Los Angeles neighborhoods, for PC.
 
 ## Get it running
 
@@ -10,6 +10,8 @@ The whole of Crosstown on foot and by car, in eight Los Angeles neighborhoods, f
 4. Double-click **Play.bat**.
 
 Setup looks for Unreal in `D:\UNreal` first, then where the launcher put it. To update, download the ZIP again and run Setup.bat again. Your save is kept in `Saved\SaveGames`; copy that folder across to keep playing the same run.
+
+When only the code has changed, **Rebuild.bat** builds it and starts the game, with no import. Graphics, resolution and controls are under Esc, Settings.
 
 If Setup stops, it names the file to send: `Saved\build.txt` or `Saved\setup.txt`.
 
@@ -23,8 +25,8 @@ If Setup stops, it names the file to send: `Saved\build.txt` or `Saved\setup.txt
 | Drive | WASD, Space for the handbrake | Triggers, right bumper |
 | Use a dealer, the Metro, a shop; talk to somebody | E | D-pad right |
 | Draw the gun, aim, attack | 1, right mouse, left mouse | Left bumper, triggers |
-| Menu: stocks, yourself, prices, sound | P or Tab | Start |
-| In menus | W S move, A D or digits change an amount, Q all or half, Enter choose, Backspace back | D-pad, A, B, X for all |
+| Pause: settings, stocks, yourself, prices | Esc, P or Tab | Start |
+| In menus | W S move, A D or digits change an amount, Q all or half, Enter choose, Esc or Backspace back | D-pad, A, B, X for all |
 
 ## What is in it
 

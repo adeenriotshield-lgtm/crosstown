@@ -5,6 +5,7 @@
 #include "CtGameMode.h"
 #include "CtNpc.h"
 #include "Engine/World.h"
+#include "GameFramework/GameUserSettings.h"
 #include "InputCoreTypes.h"
 #include "Kismet/KismetSystemLibrary.h"
 
@@ -63,7 +64,7 @@ void ACtController::Back()
 	if (Open.Num() > 1) { Open.RemoveAt(Open.Num() - 1); Pick = Open[Open.Num() - 1].Pick; Flow(); } else CloseMenu();
 }
 void ACtController::CloseMenu() { CloseAll(); if (ACtGameMode* M = Mode()) M->SaveGame(); }
-void ACtController::CloseAll() { if (IsValid(Friend)) Friend->Listen(1.5f); Friend = nullptr; bMenu = bTitle = false; Open.Reset(); Page = FCtPage(); Pick = 0; }
+void ACtController::CloseAll() { SetPause(false); if (IsValid(Friend)) Friend->Listen(1.5f); Friend = nullptr; bMenu = bTitle = false; Open.Reset(); Page = FCtPage(); Pick = 0; }
 void ACtController::Redraw()
 {
 	const State& R = Mode()->Rules; const bool bWas = Page.bForced && !Page.bFull; const FString Was = Page.Title + Page.Body;
@@ -130,7 +131,7 @@ void ACtController::MenuKeys(float Dt)
 	}
 	else { HoldTimer = 0; HeldSteps = 0; }
 	if (Hit(EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom) || Hit(EKeys::E, EKeys::LeftMouseButton)) { if (R.bOn && R.Go) R.Go(); else M->Play(TEXT("bad")); return; }
-	if (HasBack() && (Hit(EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right) || Hit(EKeys::RightMouseButton, EKeys::P) || WasInputKeyJustPressed(EKeys::Tab))) Back();
+	if (HasBack() && (Hit(EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right) || Hit(EKeys::RightMouseButton, EKeys::P) || Hit(EKeys::Tab, EKeys::Escape) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))) Back();
 }
 
 /* ---------- things that have to be answered ---------- */
@@ -195,7 +196,7 @@ void ACtController::PageEnd()
 }
 
 /* ---------- title ---------- */
-void ACtController::OpenTitle() { bTitle = true; Open.Reset(); FLayer L; L.Draw = [this]() { PageTitle(); }; Open.Add(L); Pick = 0; Page = FCtPage(); Redraw(); }
+void ACtController::OpenTitle() { SetPause(false); bTitle = true; Open.Reset(); FLayer L; L.Draw = [this]() { PageTitle(); }; Open.Add(L); Pick = 0; Page = FCtPage(); Redraw(); }
 void ACtController::PageTitle()
 {
 	ACtGameMode* M = Mode(); const State& R = M->Rules; const int64 Best = M->Best();
@@ -208,6 +209,7 @@ void ACtController::PageTitle()
 	Row(TEXT("Daily run"), M->PlayedToday() ? TEXT("Played today") : TEXT("New today"), New(3), true, TEXT("The daily run gives everyone the same city today."));
 	Row(TEXT("High scores"), TEXT(""), [this]() { Show([this]() { PageScores(); Page.bFull = true; }); });
 	Row(TEXT("How to play"), TEXT(""), [this]() { Show([this]() { PageHow(); Page.bFull = true; }); });
+	Row(TEXT("Settings"), TEXT(""), [this]() { Show([this]() { PageSettings(); }); });
 	Row(TEXT("Sound"), M->SoundOn() ? TEXT("On") : TEXT("Off"), [this]() { Mode()->ToggleSound(); Redraw(); });
 	Row(TEXT("Quit"), TEXT(""), [this]() { UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); });
 }
@@ -223,7 +225,7 @@ void ACtController::PageHow()
 	Begin(TEXT("How to play"), TEXT("Move up and down to read about each part."));
 	static const TCHAR* const H[][2] = {
 		{TEXT("Buy low, ride, sell high"), TEXT("Every ride costs a day and every market is different. Green rings are dealers, the red one is the Metro, amber ones are places you can use. Buy when a price is near the bottom of its usual range.")},
-		{TEXT("Controls"), TEXT("WASD move, mouse look, Shift sprint, Space jump, C crouch, E use or talk, F get in or out of a car, 1 draw a gun, right mouse aim, left mouse attack, R reload, P menu. In menus: W S to move, A D to change an amount, or type it, Q for all, Enter to choose.")},
+		{TEXT("Controls"), TEXT("WASD move, mouse look, Shift sprint, Space jump, C crouch, E use or talk, F get in or out of a car, 1 draw a gun, right mouse aim, left mouse attack, R reload, Esc pause and settings. In menus: W S to move, A D to change an amount, or type it, Q for all, Enter to choose.")},
 		{TEXT("Pay the shark"), TEXT("You start with $2,000 and a debt that grows 10% a day. He, the bank and your stash are all in Boyle Heights.")},
 		{TEXT("Get more pockets"), TEXT("The luggage shop in Hollywood sells five upgrades, up to 150 more. Runners and strength add more still. Big bags make you slower.")},
 		{TEXT("Watch the news"), TEXT("Red means a price has gone through the roof. Green means it has crashed.")},
@@ -526,13 +528,85 @@ void ACtController::PageYou()
 	for (const auto& X : R.Stash.L) Info(U(R.Name(X.first)) + TEXT(" in the stash"), FString::FromInt(X.second));
 	for (const Tip& T : R.Tips) Info(TEXT("Tip: ") + U(R.TipText(T)));
 }
+FCtRow& ACtController::Option(const FString& Label, const FString& Value, TFunction<void(int32)> Change, const FString& Note)
+{
+	FCtRow& R = Row(Label, F_("<  %s  >", *Value), [this, Change]() { Change(1); Mode()->Play(TEXT("tap")); Redraw(); }, true, Note); R.Change = Change; return R;
+}
+void ACtController::PageSettings()
+{
+	UCtSave* S = Mode()->Prefs(); Begin(TEXT("Settings")); Page.bFull = bTitle;
+	Row(TEXT("Graphics"), TEXT(""), [this]() { Show([this]() { PageGraphics(); }); }, true, TEXT("Shadows, lighting, textures and how sharp the picture is."));
+	Row(TEXT("Display"), TEXT(""), [this]() { WantMode = -1; Show([this]() { PageDisplay(); }); }, true, TEXT("Window, resolution, vertical sync and frame rate."));
+	Row(TEXT("Controls and camera"), TEXT(""), [this]() { Show([this]() { PageControls(); }); }, true, TEXT("Look speed, inverted look and field of view."));
+	Option(TEXT("Volume"), Mode()->SoundOn() ? Percent(S->Volume) : FString(TEXT("Off")), [this, S](int32 D) { const int32 Was = Mode()->SoundOn() ? FMath::RoundToInt32(S->Volume * 10) : 0, V = FMath::Clamp(Was + D, 0, 10); S->bSound = V > 0; if (V) S->Volume = V / 10.f; Mode()->SaveGame(); });
+	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
+}
+struct FCtQuality { const TCHAR *Name, *Note; int32 (UGameUserSettings::*Get)() const; void (UGameUserSettings::*Set)(int32); int32 Best; }; // Best suits an RTX 3060 class card
+static const FCtQuality Qualities[] = {
+	{TEXT("Lighting"), TEXT("How light bounces around the city. The heaviest setting."), &UGameUserSettings::GetGlobalIlluminationQuality, &UGameUserSettings::SetGlobalIlluminationQuality, 2},
+	{TEXT("Reflections"), TEXT("Glass, cars and wet ground. Heavy."), &UGameUserSettings::GetReflectionQuality, &UGameUserSettings::SetReflectionQuality, 2},
+	{TEXT("Shadows"), TEXT("How sharp shadows are and how far they reach. Heavy."), &UGameUserSettings::GetShadowQuality, &UGameUserSettings::SetShadowQuality, 2},
+	{TEXT("Textures"), TEXT("Surface detail. Uses graphics memory more than speed."), &UGameUserSettings::GetTextureQuality, &UGameUserSettings::SetTextureQuality, 3},
+	{TEXT("Edges"), TEXT("Smooths jagged edges and fills in detail when render scale is below 100%."), &UGameUserSettings::GetAntiAliasingQuality, &UGameUserSettings::SetAntiAliasingQuality, 3},
+	{TEXT("Effects"), TEXT("Sky, haze and lights in the air."), &UGameUserSettings::GetVisualEffectQuality, &UGameUserSettings::SetVisualEffectQuality, 2},
+	{TEXT("Post processing"), TEXT("Glow, motion blur and lens effects."), &UGameUserSettings::GetPostProcessingQuality, &UGameUserSettings::SetPostProcessingQuality, 2},
+	{TEXT("View distance"), TEXT("How far away small things are drawn."), &UGameUserSettings::GetViewDistanceQuality, &UGameUserSettings::SetViewDistanceQuality, 2},
+	{TEXT("Shading"), TEXT("Detail in how surfaces take the light."), &UGameUserSettings::GetShadingQuality, &UGameUserSettings::SetShadingQuality, 2}};
+static FString Level(int32 N) { static const TCHAR* const L[] = {TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic")}; return N < 0 ? TEXT("Custom") : L[FMath::Min(N, 4)]; }
+static void Keep(UGameUserSettings* G) { G->ApplyNonResolutionSettings(); G->SaveSettings(); }
+static float Scale(const UGameUserSettings* G) { float Part = 0, Now = 0, Low = 0, High = 0; G->GetResolutionScaleInformationEx(Part, Now, Low, High); return Now > 0 ? Now : 70; }
+void ACtController::PageGraphics()
+{
+	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); Begin(TEXT("Graphics"), TEXT("Changes show straight away. If the game stutters, lower render scale first, then lighting.")); Page.bFull = bTitle; if (!G) { Row(TEXT("Back"), TEXT(""), [this]() { Back(); }); return; }
+	int32 All = (G->*Qualities[0].Get)(); bool bBest = FMath::RoundToInt32(Scale(G)) == 70; for (const FCtQuality& Q : Qualities) { const int32 N = (G->*Q.Get)(); if (N != All) All = -1; bBest = bBest && N == Q.Best; }
+	Row(TEXT("Recommended"), bBest ? TEXT("In use") : TEXT(""), [this, G]() { for (const FCtQuality& Q : Qualities) (G->*Q.Set)(Q.Best); G->SetResolutionScaleValueEx(70); Keep(G); Mode()->Play(TEXT("good")); Redraw(); }, true, TEXT("A balance for an RTX 3060 class card at 1080p."));
+	Option(TEXT("Everything"), Level(All), [G, All](int32 D) { const int32 N = All < 0 ? (D > 0 ? 3 : 0) : (All + D + 4) % 4; for (const FCtQuality& Q : Qualities) (G->*Q.Set)(N); Keep(G); }, TEXT("Sets every line below at once, apart from render scale."));
+	Option(TEXT("Render scale"), FString::FromInt(FMath::RoundToInt32(Scale(G))) + TEXT("%"), [G](int32 D) { int32 N = FMath::RoundToInt32(Scale(G) / 5) * 5 + D * 5; N = N > 100 ? 50 : N < 50 ? 100 : N; G->SetResolutionScaleValueEx((float)N); Keep(G); }, TEXT("How much of the screen's resolution is really drawn. Lower is faster and softer."));
+	for (const FCtQuality& Q : Qualities) { const FCtQuality* P = &Q; Option(Q.Name, Level((G->*Q.Get)()), [G, P](int32 D) { (G->*P->Set)((FMath::Clamp((G->*P->Get)(), 0, 3) + D + 4) % 4); Keep(G); }, Q.Note); }
+	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
+}
+void ACtController::PageDisplay()
+{
+	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); UCtSave* S = Mode()->Prefs(); Begin(TEXT("Display")); Page.bFull = bTitle; if (!G) { Row(TEXT("Back"), TEXT(""), [this]() { Back(); }); return; }
+	static const TCHAR* const Modes[] = {TEXT("Fullscreen"), TEXT("Borderless"), TEXT("Window")};
+	if (WantMode < 0) { WantMode = FMath::Clamp((int32)G->GetFullscreenMode(), 0, 2); WantSize = G->GetScreenResolution(); }
+	Option(TEXT("Window"), Modes[WantMode], [this](int32 D) { WantMode = (WantMode + D + 3) % 3; }, TEXT("Borderless is the easiest to switch out of with Alt and Tab."));
+	const FIntPoint Size = WantMode == 1 ? G->GetDesktopResolution() : WantSize;
+	if (WantMode == 1) Row(TEXT("Resolution"), F_("%d x %d", Size.X, Size.Y), nullptr, false, TEXT("Borderless always matches your screen. Lower render scale in Graphics for more speed."));
+	else Option(TEXT("Resolution"), F_("%d x %d", Size.X, Size.Y), [this](int32 D)
+	{
+		TArray<FIntPoint> All; UKismetSystemLibrary::GetSupportedFullscreenResolutions(All); TArray<FIntPoint> Fit; int32 At = 0;
+		for (const FIntPoint& R : All) if (R.Y >= 720) { if (R.X * R.Y <= WantSize.X * WantSize.Y) At = Fit.Num(); Fit.Add(R); }
+		if (Fit.Num()) WantSize = Fit[(At + D + Fit.Num()) % Fit.Num()];
+	});
+	const bool bNew = WantMode != (int32)G->GetFullscreenMode() || (WantMode != 1 && WantSize != G->GetScreenResolution());
+	Row(TEXT("Apply"), bNew ? TEXT("Not applied yet") : TEXT(""), [this, G, Size]() { G->SetFullscreenMode(EWindowMode::ConvertIntToWindowMode(WantMode)); G->SetScreenResolution(Size); G->ApplySettings(false); G->ConfirmVideoMode(); G->SaveSettings(); WantMode = -1; Mode()->Play(TEXT("good")); Redraw(); }, bNew, TEXT("Uses the window and resolution above."));
+	Option(TEXT("Vertical sync"), G->IsVSyncEnabled() ? TEXT("On") : TEXT("Off"), [G](int32) { G->SetVSyncEnabled(!G->IsVSyncEnabled()); Keep(G); }, TEXT("Stops the picture tearing, but controls feel slightly slower."));
+	const int32 Rate = FMath::RoundToInt32(G->GetFrameRateLimit());
+	Option(TEXT("Frame rate limit"), Rate > 0 ? FString::FromInt(Rate) : FString(TEXT("None")), [G, Rate](int32 D) { static const int32 L[] = {30, 60, 75, 90, 120, 144, 0}; int32 At = 6; for (int32 I = 0; I < 6; I++) if (L[I] == Rate) At = I; G->SetFrameRateLimit((float)L[(At + D + 7) % 7]); Keep(G); });
+	Option(TEXT("Show frame rate"), S->bFps ? TEXT("On") : TEXT("Off"), [this, S](int32) { S->bFps = !S->bFps; Mode()->SaveGame(); });
+	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
+}
+void ACtController::PageControls()
+{
+	UCtSave* S = Mode()->Prefs(); Begin(TEXT("Controls and camera")); Page.bFull = bTitle;
+	const auto Speed = [this](float& V, int32 D) { V = FMath::Clamp(FMath::RoundToInt32(V * 10) + D, 2, 30) / 10.f; Mode()->SaveGame(); };
+	Option(TEXT("Mouse speed"), Percent(S->MouseSpeed), [S, Speed](int32 D) { Speed(S->MouseSpeed, D); });
+	Option(TEXT("Gamepad look speed"), Percent(S->PadSpeed), [S, Speed](int32 D) { Speed(S->PadSpeed, D); });
+	Option(TEXT("Invert up and down"), S->bInvert ? TEXT("On") : TEXT("Off"), [this, S](int32) { S->bInvert = !S->bInvert; Mode()->SaveGame(); });
+	Option(TEXT("Field of view"), FString::FromInt(FMath::RoundToInt32(S->Fov)), [this, S](int32 D) { S->Fov = (float)FMath::Clamp(FMath::RoundToInt32(S->Fov) + D * 5, 60, 110); Mode()->SaveGame(); }, TEXT("How wide the camera sees on foot. 80 is normal."));
+	Row(TEXT("Reset these"), TEXT(""), [this, S]() { S->MouseSpeed = S->PadSpeed = 1; S->Fov = 80; S->bInvert = false; Mode()->SaveGame(); Mode()->Play(TEXT("good")); Redraw(); });
+	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
+}
 void ACtController::PagePause()
 {
 	const State& R = Mode()->Rules; Begin(F_("Day %d of %d", R.Day, R.Days)); for (const FCtLine& L : Mode()->Headlines()) Page.Body += (Page.Body.Len() ? TEXT("\n") : TEXT("")) + L.Text;
+	Page.Title = TEXT("Paused"); Page.Body = F_("Day %d of %d", R.Day, R.Days) + (Page.Body.Len() ? TEXT("\n") : TEXT("")) + Page.Body;
 	Row(TEXT("Back to the street"), TEXT(""), [this]() { CloseMenu(); });
 	Row(R.Classic ? TEXT("Your coat") : TEXT("You"), TEXT(""), [this]() { Show([this]() { PageYou(); }); });
 	if (!R.Classic) Row(TEXT("Stocks"), Money(R.StockValue()), [this]() { Show([this]() { PageStocks(); }); });
 	Row(TEXT("Today's prices"), TEXT(""), [this]() { Show([this]() { Begin(F_("Prices in %s", UTF8_TO_TCHAR(Places[Mode()->Rules.At].Name)), TEXT("Find a dealer to trade.")); const State& S = Mode()->Rules; for (int32 G : S.AllGoods()) if (S.Price(G) && (G < MixFrom || S.Inv.Get(G))) { FCtRow& X = Info(U(S.Name(G)), Money(S.Price(G))); X.Bar = FMath::Clamp((float)(S.Price(G) - S.Lo(G)) / FMath::Max(1, S.Hi(G) - S.Lo(G)), 0.02f, 1.f); X.Tone = S.Price(G) > S.Hi(G) ? -1 : S.Price(G) < S.Lo(G) ? 1 : 0; } Row(TEXT("Back"), TEXT(""), [this]() { Back(); }); }); });
+	Row(TEXT("Settings"), TEXT(""), [this]() { Show([this]() { PageSettings(); }); }, true, TEXT("Graphics, display, controls and volume."));
 	Row(TEXT("How to play"), TEXT(""), [this]() { Show([this]() { PageHow(); }); });
 	Row(TEXT("Sound"), Mode()->SoundOn() ? TEXT("On") : TEXT("Off"), [this]() { Mode()->ToggleSound(); Redraw(); });
 	Row(TEXT("Save and go to title"), TEXT(""), [this]() { Mode()->SaveGame(); OpenTitle(); });

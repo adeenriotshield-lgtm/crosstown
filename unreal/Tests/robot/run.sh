@@ -11,9 +11,9 @@ for f in glob.glob('*.h')+glob.glob('*.cpp'):
 t=open(''+__import__('os').environ['SRC']+'/CtGameMode.cpp').read()
 a=t.index('static int64 Today()'); b=t.index('void ACtGameMode::EnsureWorld()'); c=t.index('/* ---------- runs'); d=t.index('/* ---------- sound')
 open('runs.inc','w').write('static const TCHAR* SaveName=TEXT("x");\n'+t[a:b]+t[c:d])
-D='/usr/share/fonts/truetype/liberation/'; o=[]
-for n in ('LiberationSans-Regular.ttf','LiberationSans-Bold.ttf'):
-    F=ImageFont.truetype(D+n,100); o.append('{'+','.join('%.4ff'%(F.getlength(chr(i))/100) if i>31 else '0' for i in range(128))+'}')
+B=os.environ['SRC']+'/../../Content/Fonts/BebasNeue-Regular.ttf'; o=[]
+for n in (B,B):
+    F=ImageFont.truetype(n,100); o.append('{'+','.join('%.4ff'%(F.getlength(chr(i))/100) if i>31 else '0' for i in range(128))+'}')
 open('adv.h','w').write('extern const float Adv[2][128]={'+','.join(o)+'};')
 P
 for f in main CtMenus CtHUD Core/CtRules Core/CtStories; do g++ -std=c++20 -O1 -g -fsanitize=address,undefined -w -Iinc -I. -include shim.h -c $f.cpp -o $(basename $f).o 2>&1 | grep -E "error|note: cand" | head -20 & done; wait

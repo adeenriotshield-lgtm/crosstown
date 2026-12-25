@@ -22,7 +22,7 @@ private:
 	void Menu(const class ACtController* C);
 	void News(const class ACtGameMode* Mode);
 	void RideScreen(const class ACtGameMode* Mode, float W);
-	float K = 1;
+	float K = 1, Fps = 60;
 	/** Bebas Neue: capitals only, one weight. */
 	struct FSlateFontInfo Style(float Size) const;
 	mutable TSharedPtr<const struct FCompositeFont> Bebas;

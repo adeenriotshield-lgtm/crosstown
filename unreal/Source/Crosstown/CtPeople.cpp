@@ -36,7 +36,7 @@ void FCtPeople::Dress(ACharacter* Who, const FLinearColor& Clothes, int32 Body)
 {
 	const FFound& F = Found();
 	USkeletalMeshComponent* M = Who->GetMesh();
-	M->SetRelativeLocationAndRotation(FVector(0, 0, -91), FRotator(0, -90, 0));
+	M->SetRelativeLocationAndRotation(Feet, FRotator(0, -90, 0));
 	if (F.Bodies.IsEmpty()) return;
 	M->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, *F.Bodies[Body < 0 ? FMath::RandRange(0, F.Bodies.Num() - 1) : Body % F.Bodies.Num()]));
 	if (UClass* A = F.Anim.IsEmpty() ? nullptr : LoadClass<UAnimInstance>(nullptr, *F.Anim)) M->SetAnimInstanceClass(A);

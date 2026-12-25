@@ -86,7 +86,7 @@ UAudioComponent* ACtCar::Loop(const TCHAR* Name)
 void ACtCar::Noise(float Dt)
 {
 	const ACtGameMode* M = GetWorld()->GetAuthGameMode<ACtGameMode>(); if (!M) return;
-	const float On = M->SoundOn() ? 1.f : 0.f, V = FMath::Abs(Speed()); const bool bMine = Driver == ECtDriver::Player;
+	const float On = M->Loud(), V = FMath::Abs(Speed()); const bool bMine = Driver == ECtDriver::Player;
 	if (Driver != ECtDriver::Empty && !Motor) Motor = Loop(TEXT("engine"));
 	if (Motor)
 	{

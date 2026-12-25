@@ -14,6 +14,7 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
 #include "Fonts/CompositeFont.h"
+#include "Misc/App.h"
 #include "Misc/Paths.h"
 
 static const FLinearColor White(0.96f, 0.95f, 0.93f), Dim(0.62f, 0.6f, 0.58f), Red(0.8f, 0.05f, 0.05f), Amber(1, 0.6f, 0.1f), Bad(1, 0.22f, 0.16f), Green(0.25f, 0.75f, 0.35f), Shade(0.008f, 0.008f, 0.01f, 0.82f);
@@ -111,7 +112,7 @@ void ACtHUD::Menu(const ACtController* C)
 	}
 	// what goes under the list is measured first, and the list gets the space that is left
 	const FString Tail = P.Rows.IsEmpty() ? FString() : P.Rows[C->Pick].Note; TArray<FString> Foot; Wrap(Tail, In, 20, Foot); const int32 Bright = Foot.Num(); Wrap(P.Note, In, 20, Foot);
-	const bool bAmount = !P.Rows.IsEmpty() && P.Rows[C->Pick].bAmount; Foot.Add(FString(TEXT("Enter choose")) + (bAmount ? TEXT("    A D or type an amount    Q all, half") : TEXT("    W S move")) + (P.bForced ? TEXT("") : TEXT("    Backspace back")));
+	const bool bAmount = !P.Rows.IsEmpty() && P.Rows[C->Pick].bAmount; Foot.Add(FString(TEXT("Enter choose")) + (bAmount ? TEXT("    A D or type an amount    Q all, half") : !P.Rows.IsEmpty() && P.Rows[C->Pick].Change ? TEXT("    A D change    W S move") : TEXT("    W S move")) + (P.bForced ? TEXT("") : TEXT("    Esc back")));
 	const float FootH = Foot.Num() * 27 + 20; const int32 N = P.Rows.Num(), Fits = FMath::Max(3, (int32)((1040 - Y - FootH - 12) / RowH)), Shown = FMath::Min(N, Fits), First = FMath::Clamp(C->Pick - Shown / 2, 0, N - Shown);
 	Block(X, Y, W, Shown * RowH + 12, Shade);
 	for (int32 I = 0; I < Shown; I++)
@@ -152,6 +153,7 @@ void ACtHUD::DrawHUD()
 	const ACtGameMode* Mode = GetWorld()->GetAuthGameMode<ACtGameMode>(); const ACtController* C = Cast<ACtController>(PlayerOwner); const APawn* Me = PlayerOwner ? PlayerOwner->GetPawn() : nullptr;
 	if (!Mode || !Mode->City || !C || !Me || !Canvas) return;
 	K = Canvas->SizeY / 1080.f; const float W = Canvas->SizeX / K, Right = W - 40; const Ct::State& R = Mode->Rules;
+	if (Mode->Prefs() && Mode->Prefs()->bFps) { const float Dt = (float)FApp::GetDeltaTime(); if (Dt > 0) Fps += (1 / Dt - Fps) * FMath::Min(1.f, Dt * 3); Write(FString::FromInt(FMath::RoundToInt32(Fps)) + TEXT(" fps"), 12, 8, 22, Amber); }
 	if (Mode->BannerFor > 0) { Block(0, 0, W, 1080, FLinearColor(0, 0, 0, 0.45f)); Block(0, 440, W, 190, FLinearColor(0, 0, 0, 0.6f)); Write(Mode->Banner, W / 2, 465, 120, Red, 0.5f); return; }
 	if (Mode->RideLeft() > 0.5f) { RideScreen(Mode, W); return; }
 	if (C->bMenu && C->Page.bFull) { Menu(C); return; }
