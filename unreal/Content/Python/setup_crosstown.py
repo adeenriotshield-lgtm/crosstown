@@ -42,7 +42,7 @@ return UV + go * saturate(at);'''
 ROOM = '''float3 v = TransformWorldVectorToTangent(Parameters.TangentToWorld, Parameters.CameraVector);
 float3 d = float3(-v.xy, max(v.z, 0.05)); float turn = frac(Rnd * 77.7) > 0.5 ? 1 : -1;
 float2 box = float2(%(w)g, 1.5); float2 p = (UV - 0.5) * 2 * %(half)g; p.x += (frac(Rnd * 41.3) - 0.5) * (box.x - %(half)g);
-float2 side = (sign(d.xy) * box - p) / (abs(d.xy) < 1e-4 ? 1e-4 : d.xy); float t = min(min(side.x, side.y), %(deep)g / d.z);
+d.xy += 0.00013; float2 side = (sign(d.xy) * box - p) / d.xy; float t = min(min(side.x, side.y), %(deep)g / d.z);
 float3 hit = float3(p + d.xy * t, d.z * t); float2 s = hit.xy * %(cam)g / (%(cam)g + hit.z) / box; s.x *= turn; s = clamp(s * 0.5 + 0.5, 0.004, 0.996);
 float k = floor(Rnd * %(n)g); return float2((s.x + fmod(k, %(c)d)) / %(c)d, (s.y + floor(k / %(c)d)) / %(r)d);'''
 BLIND = '''float kind = frac(Rnd * 191.7); float drop = frac(Rnd * 23.9) * 0.75; float3 cloth = lerp(float3(0.62, 0.58, 0.5), float3(0.42, 0.45, 0.5), frac(Rnd * 11.3)); float lamp = dot(Room, 0.333);

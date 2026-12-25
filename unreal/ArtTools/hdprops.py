@@ -46,6 +46,13 @@ if __name__ == '__main__':
     if not TREE: props(one)
     # the purple trees of a Los Angeles spring: scanned trunk and branches, with blossom hung where its leaves were
     rng = np.random.default_rng(4); k = .5; folder = SRC + '/jacaranda_tree/jacaranda_tree.gltf'; M = material(SRC + '/jacaranda_tree', folder); full = load(folder); at = (0, 0, 0); m = Mesh()
+    def thick(v, n, T):   # triangles of real limbs: there is wood 10 to 40 cm straight behind them
+        c, d = v[T].mean(1), n[T].mean(1); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; out = np.zeros(len(T), bool)
+        for i in np.where(c[:, 2] <= LOW + .4)[0]: w = c - c[i]; k = -w @ d[i]; out[i] = ((k > .1) & (k < .4) & (np.linalg.norm(w + k[:, None] * d[i], axis=1) < .05) & (d @ d[i] < -.3)).any()
+        near = np.zeros(len(T), bool); q = c[out]
+        for i in np.where(c[:, 2] <= LOW + .4)[0]: near[i] = (np.linalg.norm(q - c[i], axis=1) < .16).sum() > 7
+        return near
+    LOW = 3.4   # no thin twigs at head height: up close they look torn
     def thin(part, cell):   # points closer than a cell become one: rough, but quick on millions of triangles
         _, _, v, n, uv, t = next(p for p in full if part in p[1]); v = v * k; key = np.unique(np.round(v / cell).astype(int), axis=0, return_inverse=True)[1].ravel(); q = key.max() + 1; c = np.maximum(np.bincount(key, minlength=q), 1)[:, None]
         mean = lambda a: np.stack([np.bincount(key, a[:, i], q) for i in range(a.shape[1])], 1) / c
@@ -57,7 +64,7 @@ if __name__ == '__main__':
             if (new == root).all(): break
             root = new
         count = np.bincount(root[T[:, 0]], minlength=len(v)); keep = T[count[root[T[:, 0]]] >= least]; print(len(T), 'to', len(keep)); return v, n, uv, keep
-    for part, most in (('trunk', .06), ('branches', .06)): name = M['jacaranda_tree_' + part]; m.raw(name, *whole(*thin(part, most))); textures(name, M['jacaranda_tree_' + part, 'f']); USED.add(name)
+    for part, most in (('trunk', .06), ('branches', .06)): name = M['jacaranda_tree_' + part]; v, n, uv, T = thin(part, most); m.raw(name, *whole(v, n, uv, T if part == 'trunk' else T[(v[T][..., 2].min(1) > LOW) | thick(v, n, T)])); textures(name, M['jacaranda_tree_' + part, 'f']); USED.add(name)
     _, _, v, _, _, t = next(p for p in full if 'leaves' in p[1]); C = v[t[:, 0]]; C = C[C[:, 2] * k > 3.6]; C = C[rng.choice(len(C), 14000, False)] * k; mid = C.mean(0)
     for c in C: d = (c - mid) / 5 + rng.normal(size=3) * .8; leaf(m, c, d, rng.uniform(.26, .44), .2, .35, 'Bloom' if rng.random() < .88 else 'Leaf')
     out('SM_Jacaranda', m, 3); new = {k: v for k, v in MATS.items() if k in USED}
