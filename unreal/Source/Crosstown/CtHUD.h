@@ -23,4 +23,9 @@ private:
 	void News(const class ACtGameMode* Mode);
 	void RideScreen(const class ACtGameMode* Mode, float W);
 	float K = 1;
+	/** Bebas Neue: capitals only, one weight. */
+	struct FSlateFontInfo Style(float Size) const;
+	mutable TSharedPtr<const struct FCompositeFont> Bebas;
+	/** Unreal skips a text item that has no engine font, whatever style it carries. */
+	UPROPERTY() TObjectPtr<class UFont> Face;
 };

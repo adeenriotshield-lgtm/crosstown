@@ -8,20 +8,29 @@
 #include "CtSky.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
+#include "Engine/Font.h"
 #include "EngineUtils.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/SlateRenderer.h"
-#include "Styling/CoreStyle.h"
+#include "Fonts/CompositeFont.h"
+#include "Misc/Paths.h"
 
 static const FLinearColor White(0.96f, 0.95f, 0.93f), Dim(0.62f, 0.6f, 0.58f), Red(0.8f, 0.05f, 0.05f), Amber(1, 0.6f, 0.1f), Bad(1, 0.22f, 0.16f), Green(0.25f, 0.75f, 0.35f), Shade(0.008f, 0.008f, 0.01f, 0.82f);
 static FString Usd(int64 N) { return (N < 0 ? TEXT("-$") : TEXT("$")) + FText::AsNumber(FMath::Abs(N)).ToString(); }
 
+FSlateFontInfo ACtHUD::Style(float Size) const
+{
+	if (!Bebas) Bebas = MakeShared<FStandaloneCompositeFont>(NAME_None, FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Fonts/BebasNeue-Regular.ttf")), EFontHinting::Default, EFontLoadingPolicy::LazyLoad);
+	return FSlateFontInfo(Bebas, FMath::Max(9, FMath::RoundToInt32(Size * K * 0.84f)));
+}
 void ACtHUD::Write(const FString& Text, float X, float Y, float Size, const FLinearColor& Color, float Align, bool bBold)
 {
-	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FMath::Max(8, FMath::RoundToInt32(Size * K * 0.75f)));
+	const FSlateFontInfo Font = Style(Size);
 	const FVector2D Box(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font));
 	FCanvasTextItem T(FVector2D(X * K - Box.X * Align, Y * K), FText::FromString(Text), Font, Color);
+	if (!Face) Face = LoadObject<UFont>(nullptr, TEXT("/Engine/EngineFonts/Roboto.Roboto"));
+	T.Font = Face;
 	T.EnableShadow(FLinearColor(0, 0, 0, 0.8f)); T.BlendMode = SE_BLEND_Translucent;
 	Canvas->DrawItem(T);
 }
@@ -59,7 +68,7 @@ void ACtHUD::Map(const ACtGameMode* Mode, const APawn* Me)
 
 float ACtHUD::Wide(const FString& Text, float Size, bool bBold) const
 {
-	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle(bBold ? "Bold" : "Regular", FMath::Max(8, FMath::RoundToInt32(Size * K * 0.75f)));
+	const FSlateFontInfo Font = Style(Size);
 	return (float)FVector2D(FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Text, Font)).X / K;
 }
 void ACtHUD::Wrap(const FString& Text, float Width, float Size, TArray<FString>& Out) const
