@@ -33,6 +33,7 @@ UInstancedStaticMeshComponent* ACtCity::Add(const FString& Mesh, const FString& 
 	C->SetStaticMesh(Asset);
 	C->NumCustomDataFloats = 3;
 	C->SetCollisionProfileName(Collide ? TEXT("BlockAll") : TEXT("NoCollision"));
+	if (Mesh == TEXT("SM_Turf")) { C->SetCullDistances(2600, 4200); C->SetCastShadow(false); C->bAffectDistanceFieldLighting = false; C->bAffectDynamicIndirectLighting = false; }
 	C->SetupAttachment(RootComponent);
 	C->AddInstances(Where, false);
 	for (int32 I = 0; I < Tint.Num(); I++) for (int32 K = 0; K < 3; K++) C->SetCustomDataValue(I, K, Tint[I][K], false);
@@ -59,7 +60,7 @@ void ACtCity::Stand(const TArray<FTransform>& Where, const TArray<FVector3f>& Ti
 			if (K == 0)
 			{
 				const int32 Slot = C->GetMaterialIndex(TEXT("veh_carPaint")); const FString Key = S.Kind + S.Paint.ToString();
-				if (Slot >= 0 && !Coats.Contains(Key)) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(C->GetMaterial(Slot), this); M->SetVectorParameterValue(TEXT("BaseColor"), S.Paint); Coats.Add(Key, M); }
+				if (Slot >= 0 && !Coats.Contains(Key)) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(C->GetMaterial(Slot), this); ACtCar::Spray(M, S.Paint); Coats.Add(Key, M); }
 				if (Slot >= 0) C->SetMaterial(Slot, Coats[Key]);
 			}
 			C->RegisterComponent(); StandParts.Add(C); S.Parts++;
@@ -147,7 +148,7 @@ bool ACtCity::Build(int32 InPlace)
 		L->SetMobility(EComponentMobility::Movable);
 		L->SetIntensityUnits(ELightUnits::Candelas);
 		L->SetIntensity(0); L->SetLightColor(FLinearColor(1, 0.68f, 0.38f)); L->SetAttenuationRadius(2600); L->SetOuterConeAngle(72); L->SetInnerConeAngle(30); L->SetCastShadows(I < 4);
-		L->SetVolumetricScatteringIntensity(1.5f);
+		L->SetVolumetricScatteringIntensity(2.2f);
 		L->SetupAttachment(RootComponent); L->SetWorldRotation(FRotator(-90, 0, 0)); L->RegisterComponent(); Lamps.Add(L);
 	}
 	return true;

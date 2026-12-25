@@ -127,6 +127,14 @@ for a in range(4):
     c = Mesh(); [c.quad('Paint', (x, -RW / 2 - .1, .007), (x + .5, -RW / 2 - .1, .007), (x + .5, -RW / 2 + 2.9, .007), (x, -RW / 2 + 2.9, .007)) for x in np.arange(-RW / 2 + 3.4, RW / 2 - 3.4, 1.02)]; m.add(c, yaw=a * math.pi / 2)
 m.cyl('DarkMetal', 1.8, 1.2, 0, .008, .38, seg=24); put('SM_Cross', m)
 m = Mesh(); m.quad('Grass', (-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)); put('SM_Lawn', m)
+def turf(n=2300):   # two metres of lawn: single blades, mown to about seven centimetres
+    r = np.random.default_rng(8); x, y = r.uniform(-1, 1, (2, n)); a = r.uniform(0, math.tau, n); h = r.uniform(.035, .085, n); w = r.uniform(.0035, .006, n); lean = r.uniform(.1, .7, n) * h; b = r.uniform(0, math.tau, n); u = r.random(n)
+    s = np.stack([np.cos(a), np.sin(a), 0 * a], 1); t = np.stack([np.cos(b), np.sin(b), 0 * b], 1) * lean[:, None]; o = np.stack([x, y, 0 * x], 1); up = np.array([0, 0, 1.])
+    v = np.stack([o - s * w[:, None], o + s * w[:, None], o + t * .35 + up * h[:, None] * .6 + s * w[:, None] * .75, o + t * .35 + up * h[:, None] * .6 - s * w[:, None] * .75, o + t + up * h[:, None]], 1)
+    f = np.cross(s, up + t); f /= np.linalg.norm(f, axis=1, keepdims=True); nn = up * .85 + f * .5; nn /= np.linalg.norm(nn, axis=1, keepdims=True)
+    uv = np.stack([np.repeat(u[:, None], 5, 1), np.tile([0, 0, .6, .6, 1.], (n, 1))], 2); T = (np.arange(n)[:, None, None] * 5 + np.array([[0, 1, 2], [0, 2, 3], [3, 2, 4]])).reshape(-1, 3)
+    return Mesh().raw('Blade', v.reshape(-1, 3), np.repeat(nn, 5, 0), uv.reshape(-1, 2), T)
+put('SM_Turf', turf(), 0)
 put('SM_Path', Mesh().quad('Limestone', (-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)))
 
 # ---------------------------------------------------------------- street furniture

@@ -35,6 +35,8 @@ public:
 	static FString Cop();
 	static bool OwnPaint(const FString& Kind) { return Kind == TEXT("vehCar_vehicle12") || Kind == TEXT("vehCar_vehicle13"); } // taxi and police
 	/** 0 body, 1 glass, 2 to 5 wheels: front left, front right, rear left, rear right. Null if the pack or the part is missing. */
+	/** Gives a paint material of the pack a colour. */
+	static void Spray(class UMaterialInstanceDynamic* Coat, const FLinearColor& Paint);
 	static UStaticMesh* Part(const FString& Kind, int32 Which);
 
 	ECtDriver Driver = ECtDriver::Empty;
@@ -67,6 +69,7 @@ private:
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HeadGlass;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PackLight; // the lamps of the pack's cars are one material
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Glass;
+	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Bulbs; // two headlights behind the clear glass
 	UPROPERTY() TObjectPtr<class UPointLightComponent> Beacon; // red and blue on a police roof
 	bool bDark = false; float TailNow = -1;
 	void Lights(float Dt);

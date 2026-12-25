@@ -13,6 +13,9 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
+#include "Engine/Texture2D.h"
+#include "StaticMeshResources.h"
+#include "UObject/StrongObjectPtr.h"
 #include "PhysicsEngine/BodySetup.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -37,6 +40,37 @@ FString ACtCar::Pick(float Roll, bool bParked, bool bShort)
 	int32 Left = FMath::Clamp((int32)(Roll * All), 0, All - 1);
 	for (const FCtModel& M : Models) if (!bShort || M.bShort) { Left -= bParked ? M.Parked : M.Traffic; if (Left < 0) return M.Id; }
 	return Models[4].Id;
+}
+void ACtCar::Spray(UMaterialInstanceDynamic* Coat, const FLinearColor& Paint)
+{	// the pack picks its paint from a colour chart, so it gets a chart with one colour on it
+	static TMap<FString, TStrongObjectPtr<UTexture2D>> Charts; const FString Key = Paint.ToString();
+	TStrongObjectPtr<UTexture2D>& Chart = Charts.FindOrAdd(Key);
+	if (!Chart.IsValid())
+	{
+		UTexture2D* T = UTexture2D::CreateTransient(4, 4, PF_FloatRGBA); if (!T) return;
+		T->SRGB = false; T->Filter = TF_Nearest; T->NeverStream = true;
+		FFloat16Color* To = static_cast<FFloat16Color*>(T->GetPlatformData()->Mips[0].BulkData.Lock(LOCK_READ_WRITE)); for (int32 I = 0; I < 16; I++) To[I] = FFloat16Color(Paint);
+		T->GetPlatformData()->Mips[0].BulkData.Unlock(); T->UpdateResource(); Chart.Reset(T);
+	}
+	Coat->SetTextureParameterValue(TEXT("Paint Var Tex"), Chart.Get()); Coat->SetVectorParameterValue(TEXT("BaseColor"), Paint);
+}
+/** Where the headlights are: the middle of the clear glass at the front, on the right. */
+static FVector FrontLamp(const FString& Kind, const UStaticMesh* Glass, float Nose, float Half)
+{
+	static TMap<FString, FVector> Known; if (const FVector* P = Known.Find(Kind)) return *P;
+	FVector At(Nose - 22, Half * 0.72f, 70);
+	const FStaticMeshRenderData* D = Glass ? Glass->GetRenderData() : nullptr;
+	if (D && D->LODResources.Num())
+	{
+		const FStaticMeshLODResources& L = D->LODResources[0]; const FPositionVertexBuffer& V = L.VertexBuffers.PositionVertexBuffer; FBox B(ForceInit);
+		if (V.GetVertexData()) for (const FStaticMeshSection& S : L.Sections)
+		{
+			const FString Slot = Glass->GetStaticMaterials().IsValidIndex(S.MaterialIndex) ? Glass->GetStaticMaterials()[S.MaterialIndex].MaterialSlotName.ToString() : FString();
+			if (Slot == TEXT("veh_glass_inner") || Slot == TEXT("veh_glass")) for (uint32 I = S.MinVertexIndex; I <= S.MaxVertexIndex && I < V.GetNumVertices(); I++) { const FVector P(V.VertexPosition(I)); if (P.X > Nose * 0.72f && P.Y > Half * 0.35f && P.Z > 48 && P.Z < 125) B += P; }
+		}
+		if (B.IsValid) { At = B.GetCenter(); At.X = FMath::Min(At.X, B.Max.X - 9); }
+	}
+	return Known.Add(Kind, At);
 }
 FString ACtCar::Cop() { return HasPack() ? TEXT("vehCar_vehicle13") : TEXT("SM_CarPolice"); }
 UStaticMesh* ACtCar::Part(const FString& Kind, int32 Which)
@@ -79,14 +113,19 @@ ACtCar::ACtCar()
 	for (int32 I = 0; I < 2; I++)
 	{
 		USpotLightComponent* L = CreateDefaultSubobject<USpotLightComponent>(*FString::Printf(TEXT("Beam%d"), I));
-		L->SetupAttachment(Body); L->SetRelativeLocation(FVector(225, I ? 62 : -62, 72)); L->SetRelativeRotation(FRotator(-5, 0, 0));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(130); L->SetAttenuationRadius(4500); L->SetOuterConeAngle(28); L->SetInnerConeAngle(8); L->SetLightColor(FLinearColor(1, 0.93f, 0.8f)); L->SetCastShadows(false); L->SetVisibility(false);
+		L->SetupAttachment(Body); L->SetRelativeLocation(FVector(225, I ? 62 : -62, 72)); L->SetRelativeRotation(FRotator(-3.5f, 0, 0));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(520); L->SetAttenuationRadius(6000); L->SetOuterConeAngle(30); L->SetInnerConeAngle(6); L->SetVolumetricScatteringIntensity(1.4f); L->SetLightColor(FLinearColor(1, 0.93f, 0.8f)); L->SetCastShadows(false); L->SetVisibility(false);
 		Beams.Add(L);
 	}
 	Tail = CreateDefaultSubobject<UPointLightComponent>("Tail");
 	Tail->SetupAttachment(Body); Tail->SetRelativeLocation(FVector(-250, 0, 62)); Tail->SetIntensityUnits(ELightUnits::Candelas); Tail->SetIntensity(0); Tail->SetAttenuationRadius(900); Tail->SetLightColor(FLinearColor(1, 0.03f, 0.015f)); Tail->SetCastShadows(false); Tail->SetVisibility(false);
 	Glass = CreateDefaultSubobject<UStaticMeshComponent>("Glass");
 	Glass->SetupAttachment(Body); Glass->SetCollisionEnabled(ECollisionEnabled::NoCollision); Glass->SetCastShadow(false); Glass->SetCullDistance(14000);
+	for (int32 I = 0; I < 2; I++)
+	{
+		UStaticMeshComponent* B = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Bulb%d"), I));
+		B->SetupAttachment(Body); B->SetCollisionEnabled(ECollisionEnabled::NoCollision); B->SetCastShadow(false); B->SetVisibility(false); B->SetRelativeScale3D(FVector(0.05f, 0.1f, 0.1f)); Bulbs.Add(B);
+	}
 	Beacon = CreateDefaultSubobject<UPointLightComponent>("Beacon");
 	Beacon->SetupAttachment(Body); Beacon->SetRelativeLocation(FVector(0, 0, 200)); Beacon->SetIntensityUnits(ELightUnits::Candelas); Beacon->SetIntensity(45); Beacon->SetAttenuationRadius(1600); Beacon->SetCastShadows(false); Beacon->SetVisibility(false);
 	Arm = CreateDefaultSubobject<USpringArmComponent>("Arm");
@@ -107,7 +146,7 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 	if (!bPack) Shell = LoadObject<UStaticMesh>(nullptr, *(TEXT("/Game/City/Meshes/") + Kind));
 	Body->SetStaticMesh(Shell);
 	const int32 Slot = Body->GetMaterialIndex(bPack ? TEXT("veh_carPaint") : TEXT("CarPaint"));
-	if (!bPack || !OwnPaint(Kind)) if (UMaterialInstanceDynamic* M = Slot >= 0 ? Body->CreateDynamicMaterialInstance(Slot) : nullptr) M->SetVectorParameterValue(bPack ? TEXT("BaseColor") : TEXT("Paint"), Paint);
+	if (!bPack || !OwnPaint(Kind)) if (UMaterialInstanceDynamic* M = Slot >= 0 ? Body->CreateDynamicMaterialInstance(Slot) : nullptr) { if (bPack) Spray(M, Paint); else M->SetVectorParameterValue(TEXT("Paint"), Paint); }
 	const auto Lamp = [this](const TCHAR* Name) { const int32 I = Body->GetMaterialIndex(Name); return I >= 0 ? Body->CreateDynamicMaterialInstance(I) : nullptr; };
 	TailGlass = bPack ? nullptr : Lamp(TEXT("TailLight")); HeadGlass = bPack ? nullptr : Lamp(TEXT("HeadLight")); PackLight = bPack ? Lamp(TEXT("veh_light")) : nullptr;
 	if (PackLight)
@@ -116,6 +155,17 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 		PackLight->SetScalarParameterValue(TEXT("PoliceLight Brightness"), 400); PackLight->SetScalarParameterValue(TEXT("PoliceLight Amt"), Driver == ECtDriver::Police ? 1 : 0);
 	}
 	Glass->SetStaticMesh(bPack ? Part(Kind, 1) : nullptr);
+	if (bPack)
+	{	// the pack's lamps are run by its own traffic system, which is not here: our lamp material goes behind its red glass, and two bulbs behind the clear glass
+		if (UMaterialInterface* Red = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/City/Materials/M_TailLight")))
+		{
+			TailGlass = UMaterialInstanceDynamic::Create(Red, this); const int32 I = Glass->GetMaterialIndex(TEXT("veh_glass_red_inner")); if (I >= 0) Glass->SetMaterial(I, TailGlass);
+		}
+		if (UMaterialInterface* White = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/City/Materials/M_HeadLight"))) HeadGlass = UMaterialInstanceDynamic::Create(White, this);
+		UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere"));
+		const FBox S = Shell->GetBoundingBox(); const FVector At = FrontLamp(Kind, Glass->GetStaticMesh(), S.Max.X, S.GetSize().Y * 0.43f);
+		for (int32 I = 0; I < 2; I++) { Bulbs[I]->SetStaticMesh(Ball); Bulbs[I]->SetMaterial(0, HeadGlass); Bulbs[I]->SetRelativeLocation(FVector(At.X, I ? At.Y : -At.Y, At.Z)); }
+	}
 	UStaticMesh* Hatch = bPack ? nullptr : LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_WheelHatch"));
 	for (int32 I = 0; I < 4; I++)
 	{
@@ -129,7 +179,7 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 	{
 		const FBox S = Shell->GetBoundingBox(); Nose = S.Max.X; Rear = S.Min.X; Half = S.GetSize().Y * 0.43f;
 		for (int32 I = 0; I < 2; I++) Beams[I]->SetRelativeLocation(FVector(Nose + 12, (I ? 0.68f : -0.68f) * Half, 72));
-		Tail->SetRelativeLocation(FVector(Rear - 40, 0, 66)); Beacon->SetRelativeLocation(FVector(-10, 0, S.Max.Z + 14));
+		Tail->SetRelativeLocation(FVector(Rear - 75, 0, 60)); Beacon->SetRelativeLocation(FVector(-10, 0, S.Max.Z + 14));
 		Arm->SetRelativeLocation(FVector(0, 0, FMath::Max(130.f, (float)S.Max.Z * 0.85f))); ArmLength = 620 + FMath::Max(0.f, Nose - Rear - 420) * 0.6f; Arm->TargetArmLength = ArmLength;
 	}
 	Body->SetSimulatePhysics(true);
@@ -166,9 +216,10 @@ void ACtCar::Lights(float Dt)
 	const bool bCop = Driver == ECtDriver::Police; Beacon->SetVisibility(bCop); if (bCop) Beacon->SetLightColor(FMath::Fmod(Age, 0.5f) < 0.25f ? FLinearColor(1, 0.02f, 0.02f) : FLinearColor(0.03f, 0.1f, 1));
 	const float Want = !bOn ? 0 : bSlowing ? 1.f : bDark ? 0.25f : 0.f, Now = TailNow < 0 ? Want : FMath::FInterpTo(TailNow, Want, Dt, 14);
 	if (FMath::Abs(Now - TailNow) < 0.002f) return;
-	TailNow = Now; Tail->SetVisibility(bDark && Now > 0.01f); Tail->SetIntensity(Now * 16);
+	TailNow = Now; Tail->SetVisibility(bDark && Now > 0.01f); Tail->SetIntensity(Now * 7);
 	if (TailGlass) TailGlass->SetScalarParameterValue(TEXT("On"), Now * 26);
 	if (HeadGlass) HeadGlass->SetScalarParameterValue(TEXT("On"), bOn && bDark ? 14.f : 0.f);
+	for (UStaticMeshComponent* B : Bulbs) B->SetVisibility(PackLight && bOn && bDark);
 	if (PackLight)
 	{
 		PackLight->SetScalarParameterValue(TEXT("Headlight Amt LE"), bOn && bDark ? 1.f : 0.f); PackLight->SetScalarParameterValue(TEXT("Run Amt LE"), bOn && bDark ? 1.f : 0.f);

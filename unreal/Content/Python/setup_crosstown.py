@@ -57,6 +57,25 @@ if (kind > 0.6 && edge < wide) { float fold = 0.55 + 0.45 * sin(edge * 130 + sin
 return Room;'''
 
 
+PATCHES = '''float2 p = At * %g; float sum = 0; float amp = 0.5;
+for (int i = 0; i < 4; i++) { float2 c = floor(p); float2 f = frac(p); f = f * f * (3 - 2 * f); float4 h = frac(sin(float4(dot(c, float2(12.99, 78.23)), dot(c + float2(1, 0), float2(12.99, 78.23)), dot(c + float2(0, 1), float2(12.99, 78.23)), dot(c + 1, float2(12.99, 78.23)))) * 43758.5);
+sum += amp * lerp(lerp(h.x, h.y, f.x), lerp(h.z, h.w, f.x), f.y); amp *= 0.5; p = p * 2.03 + 17.1; } return saturate((sum / 0.9375 - 0.5) * 2 + 0.5);'''
+ROAD = '''float2 p = Pos.xy / 100; float3 o = float3(1, 0, 0); float px = Far * 0.000012; float near = saturate((9000 - Far) / 4000);
+float2 cell = float2(9.3, 4.7); float2 id = floor(p / cell); float r = frac(sin(dot(id, float2(12.99, 78.23))) * 43758.5);
+if (r < 0.2) { float2 f = frac(p / cell) * cell; float2 a = cell * float2(0.08 + r, 0.14); float2 b = cell * float2(0.6 + r * 1.7, 0.8); float2 e = min(f - a, b - f); float d = min(e.x, e.y); float in_ = smoothstep(-px, px + 0.01, d); o.x *= lerp(1, r < 0.12 ? 0.72 : 1.16, in_); o.x *= 1 - 0.45 * near * smoothstep(0.03 + px, 0.0, abs(d)); }
+id = floor(p / 2.7); r = frac(sin(dot(id, float2(39.35, 11.14))) * 24634.6); if (r < 0.16) { float d = length(frac(p / 2.7) - 0.5 + 0.03 * sin(p.yx * 23)); float s = smoothstep(0.05 + r, 0.02, d); o.x *= 1 - 0.38 * s; o.y += 0.5 * s; }
+if (near > 0) { float2 q = p / 3.6 + 0.11 * sin(p.yx * 2.1) + 0.035 * sin(p.yx * 7.3 + 1); float2 c = floor(q); float2 f = frac(q); float n1 = 9; float n2 = 9;
+for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 g = float2(x, y); float2 h = frac(sin(float2(dot(c + g, float2(127.1, 311.7)), dot(c + g, float2(269.5, 183.3)))) * 43758.5); float d = length(g + h - f); if (d < n1) { n2 = n1; n1 = d; } else if (d < n2) n2 = d; }
+float w = 0.012 + 0.012 * Worn; float k = smoothstep(w + px, w * 0.5, n2 - n1) * near * smoothstep(0.42, 0.55, Worn); o.x *= 1 - 0.62 * k; o.y += 0.7 * k; }
+o.y = saturate(o.y); o.z = smoothstep(0.5, 0.74, Worn) * Night; return o;'''
+GUM = '''float2 p = Pos.xy / 100; float2 q = p / 0.31; float2 id = floor(q); float r = frac(sin(dot(id, float2(12.99, 78.23))) * 43758.5); float r2 = frac(r * 731.7); float s = 0;
+if (r < 0.2) { float d = length(frac(q) - 0.3 - 0.4 * float2(r2, frac(r2 * 57.3))) * 0.31; float px = Far * 0.000012; s = smoothstep(0.018 + px, 0.012 - px * 0.5, d) * saturate(1 - Far / 3500) * (0.3 + 0.35 * r2); }
+return (1 - s) * lerp(0.8, 1.08, Worn);'''
+LAWN = 'float dry = saturate((Worn - 0.45) * 1.6); float g = dot(Col, float3(0.3, 0.59, 0.11)); return lerp(lerp(g.xxx, Col, 0.8) * float3(0.86, 0.95, 0.8), g * float3(1.25, 1.06, 0.62), dry * 0.75) * lerp(0.82, 1.08, Worn);'
+BLADE = '''float dry = saturate((Worn - 0.45) * 1.6) * 0.7; dry = max(dry, step(0.86, UV.x)); float3 c = lerp(float3(0.052, 0.092, 0.018), float3(0.105, 0.128, 0.034), UV.x);
+return lerp(c, float3(0.24, 0.19, 0.085), dry) * lerp(0.28, 1.15, UV.y);'''
+
+
 class Graph:
     """Small helper for building one material."""
     def __init__(self, name):
@@ -100,6 +119,10 @@ class Graph:
             e.set_editor_property('sampler_type', kind)
         self.link(uv, e, 'UVs', 'Coordinates')
         return e
+
+    def worn(self, at, fine=6):
+        """Big soft patches, 0 to 1, that never repeat. at is where, fine is how many patches there are in one unit of it."""
+        return self.code(PATCHES % fine, 1, At=at)
 
     def night(self):
         return self.node(unreal.MaterialExpressionCollectionParameter, collection=LIB.load_asset('/Game/City/MPC_City'), parameter_name='Night')
@@ -191,6 +214,7 @@ def material(name, d):
         else:
             at = g.code('return UV / %g;' % d['tile'], 2, UV=uv)
         t = 'T_' + d['tex']
+        flat = None
         if d.get('relief'):   # the eye sees into the joints: follow the view ray down the scanned height, near the camera only
             at = g.code(RELIEF % {'deep': d['relief'] / d['tile'], 'texel': d['tile'] * 100 / 2048}, 2, UV=at, Tex=g.node(unreal.MaterialExpressionTextureObject, texture=LIB.load_asset('/Game/City/Textures/' + t + '_H'), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS), Far=g.node(unreal.MaterialExpressionPixelDepth))
         big = g.sample(t + '_BC', g.code('return UV * 0.137 + 0.31;', 2, UV=at))
@@ -199,20 +223,24 @@ def material(name, d):
         if d.get('wall'):   # rain streaks, soot under the ledges, splash near the pavement, and big faded patches
             pos, up = g.node(unreal.MaterialExpressionWorldPosition), g.node(unreal.MaterialExpressionVertexNormalWS)
             side = 'float3 n = abs(Up); float s = n.x > n.y ? Pos.y : Pos.x; '
-            run = g.sample('T_Concrete_BC', g.code(side + 'return float2(s / 420, Pos.z / 4200);', 2, Pos=pos, Up=up))
-            patch = g.sample('T_Concrete_BC', g.code(side + 'return float2(s, Pos.z) / 2600 + 0.37;', 2, Pos=pos, Up=up))
-            dirt = g.code(side + 'float r = saturate((0.62 - Run.g) * 3.2); float p = saturate((Patch.g - 0.35) * 2.2); float low = saturate(1 - (Pos.z - 16) / 190); float splash = low * low * (0.55 + 0.45 * p); float d = saturate(r * 0.42 * (0.4 + 0.6 * p) + splash * 0.55 + (1 - p) * 0.16); return n.z > 0.7 ? 0.25 + 0.2 * p : d;', 1, Pos=pos, Up=up, Run=run, Patch=patch)
-            col = g.code('float g = dot(Col, float3(0.3, 0.59, 0.11)); float3 aged = lerp(g.xxx, Col, 0.72) * float3(0.52, 0.47, 0.41); return lerp(Col * lerp(0.94, 1.08, Patch.g), aged, Dirt * %g);' % d['wall'], 3, Col=col, Dirt=dirt, Patch=patch)
+            run = g.worn(g.code(side + 'return float2(s / 420, Pos.z / 4200);', 2, Pos=pos, Up=up), 22)
+            patch = g.worn(g.code(side + 'return float2(s, Pos.z) / 2600 + 0.37;', 2, Pos=pos, Up=up))
+            dirt = g.code(side + 'float r = saturate((0.42 - Run) * 2.4); float p = Patch; float low = saturate(1 - (Pos.z - 16) / 190); float splash = low * low * (0.55 + 0.45 * p); float d = saturate(r * 0.42 * (0.4 + 0.6 * p) + splash * 0.55 + (1 - p) * 0.16); return n.z > 0.7 ? 0.25 + 0.2 * p : d;', 1, Pos=pos, Up=up, Run=run, Patch=patch)
+            col = g.code('float g = dot(Col, float3(0.3, 0.59, 0.11)); float3 aged = lerp(g.xxx, Col, 0.72) * float3(0.52, 0.47, 0.41); return lerp(Col * lerp(0.88, 1.08, Patch), aged, Dirt * %g);' % d['wall'], 3, Col=col, Dirt=dirt, Patch=patch)
             g.out(g.code('return saturate(Orm.g + Dirt * 0.18);', 1, Orm=orm, Dirt=dirt), P.MP_ROUGHNESS)
-        elif d.get('sheen'):   # worn, oily patches that shine, and a little damp after dark
-            patch = g.sample('T_Concrete_BC', g.code('return Pos.xy / 1700;', 2, Pos=g.node(unreal.MaterialExpressionWorldPosition)))
-            wet = g.code('return saturate((Patch.g - 0.35) * 2.2) * lerp(0.35, 1, Night);', 1, Patch=patch, Night=g.night())
-            g.out(g.code('return Orm.g * lerp(lerp(0.95, 0.72, Night), 0.34, Wet);', 1, Orm=orm, Wet=wet, Night=g.night()), P.MP_ROUGHNESS)
-            col = g.code('return Col * lerp(1, 0.78, Wet);', 3, Col=col, Wet=wet)
+        elif d.get('sheen'):   # asphalt: repairs, oil spots and tar-sealed cracks by day, and damp low spots that mirror the lights after dark
+            pos, night = g.node(unreal.MaterialExpressionWorldPosition), g.night()
+            road = g.code(ROAD, 3, Pos=pos, Far=g.node(unreal.MaterialExpressionPixelDepth), Worn=g.worn(g.code('return Pos.xy / 2300;', 2, Pos=pos)), Night=night)
+            g.out(g.code('return lerp(lerp(Orm.g * lerp(1, 0.62, Night), 0.4, Road.y), 0.07, Road.z);', 1, Orm=orm, Road=road, Night=night), P.MP_ROUGHNESS)
+            col = g.code('return Col * Road.x * lerp(1, 0.8, Night) * lerp(1, 0.6, Road.z);', 3, Col=col, Road=road, Night=night)
+            flat = g.code('return normalize(lerp(N, float3(0, 0, 1), Road.z * 0.92));', 3, N=g.sample(t + '_N', at, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), Road=road)
         else:
             g.out(orm, P.MP_ROUGHNESS, 'G')
+        if d.get('gum') or d.get('lawn'):
+            pos = g.node(unreal.MaterialExpressionWorldPosition); worn = g.worn(g.code('return Pos.xy / 2300;', 2, Pos=pos))
+            col = g.code(LAWN, 3, Col=col, Worn=worn) if d.get('lawn') else g.code('return Col * Gum;', 3, Col=col, Gum=g.code(GUM, 1, Pos=pos, Far=g.node(unreal.MaterialExpressionPixelDepth), Worn=worn))
         g.out(col, P.MP_BASE_COLOR)
-        g.out(g.sample(t + '_N', at, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
+        g.out(flat or g.sample(t + '_N', at, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
         g.out(orm, P.MP_AMBIENT_OCCLUSION, 'R')
         g.out(orm, P.MP_METALLIC, 'B')
         if d.get('night'):   # far windows that light up after dark
@@ -241,7 +269,12 @@ def material(name, d):
         if not d.get('flat'):   # panes are never perfectly flat, which breaks up the reflections
             g.out(g.code('return normalize(float3((frac(Rnd * 317.1) - 0.5) * 0.022, (frac(Rnd * 731.9) - 0.5) * 0.022, 1));', 3, Rnd=rnd), P.MP_NORMAL)
     else:
-        g.out(g.code('return %s * Inst.rgb;' % tint, 3, Inst=inst), P.MP_BASE_COLOR)
+        if d.get('blade'):   # grass: dark at the root, drier in the same patches as the ground under it
+            blade = g.code(BLADE, 3, UV=uv, Worn=g.worn(g.code('return Pos.xy / 2300;', 2, Pos=g.node(unreal.MaterialExpressionWorldPosition))))
+            g.out(blade, P.MP_BASE_COLOR)
+            g.out(g.code('return Col * 0.7;', 3, Col=blade), P.MP_SUBSURFACE_COLOR)
+        else:
+            g.out(g.code('return %s * Inst.rgb;' % tint, 3, Inst=inst), P.MP_BASE_COLOR)
         g.out(g.node(unreal.MaterialExpressionConstant, r=d['rough']), P.MP_ROUGHNESS)
         g.out(g.node(unreal.MaterialExpressionConstant, r=d['metal']), P.MP_METALLIC)
         if d.get('wave'):    # the sea: seven sets of ripples running in different directions, calmer far away
@@ -258,7 +291,7 @@ def material(name, d):
 
 SKY = '''float3 v = normalize(Pos - Cam); float up = asin(clamp(v.z, -1, 1)) / 1.5707963; float2 uv = float2(frac(atan2(v.y, v.x) / 6.2831853 + Turn), 1 - clamp(up, 0.002, 1));
 float3 day = Texture2DSampleLevel(Day, DaySampler, uv, 0).rgb; float3 eve = Texture2DSampleLevel(Set, SetSampler, uv, 0).rgb; float3 dusk = Texture2DSampleLevel(Dusk, DuskSampler, uv, 0).rgb;
-float3 c = day * Mix.x + eve * Mix.y + dusk * Mix.z; float hot = saturate(dot(v, normalize(ToSun)));
+day = lerp(dot(day, float3(0.3, 0.59, 0.11)).xxx, day, 0.8); float3 c = day * Mix.x + eve * Mix.y + dusk * Mix.z; float hot = saturate(dot(v, normalize(ToSun)));
 c += float3(1, 0.82, 0.6) * (pow(hot, 900) * 1.5 + pow(hot, 60) * 0.12) * saturate(1 - Mix.w); c += float3(1, 0.93, 0.82) * smoothstep(0.99995, 0.99998, hot) * 60 * step(0, ToSun.z) * saturate(1 - Mix.w);
 float3 g = v * 190; float3 id = floor(g); float r = frac(sin(dot(id, float3(12.9898, 78.233, 37.719))) * 43758.5453); float d = length(frac(g) - 0.5); float star = step(0.994, r) * smoothstep(0.22, 0.02, d) * saturate(v.z * 3);
 float3 night = lerp(float3(0.022, 0.017, 0.016), float3(0.0025, 0.0035, 0.0075), saturate(sqrt(max(v.z, 0)) * 1.5)) + dusk * 0.004 + star * 0.12 * frac(r * 917);

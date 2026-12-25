@@ -405,7 +405,26 @@ def build(place):
 def write(folder):
     for p in range(8): build(p); save(folder)
     build(3)
+THIN = ('SM_Lawn', 'SM_Block', 'SM_Tree', 'SM_Palm', 'SM_Jacaranda', 'SM_Bush', 'SM_Flowers', 'SM_Shrub', 'SM_HillShrub', 'SM_Road', 'SM_Cross', 'SM_Tar', 'SM_Far', 'SM_Mountains', 'SM_StreetLamp', 'SM_Signal', 'SM_Ground')   # grass may grow under these
+def turf():   # real blades on every lawn, except where a path, a building or a court lies on it
+    lawns = np.array(INST.get('SM_Lawn', []), float).reshape(-1, 10); hard = []
+    if not len(lawns): return []
+    for n, L in INST.items():
+        if n.startswith(THIN): continue
+        V = np.concatenate([v for P in KIT[n][0].parts.values() for v, *_ in P]); A = np.array(L, float); x0, y0, x1, y1 = V[:, 0].min(), V[:, 1].min(), V[:, 0].max(), V[:, 1].max()
+        C = np.stack([np.stack([A[:, 0] + np.cos(A[:, 3]) * a * A[:, 4] - np.sin(A[:, 3]) * b * A[:, 5], A[:, 1] + np.sin(A[:, 3]) * a * A[:, 4] + np.cos(A[:, 3]) * b * A[:, 5]], 1) for a in (x0, x1) for b in (y0, y1)], 1)
+        hard.append(np.hstack([C.min(1), C.max(1)])[(A[:, 2] < 1.5) | (n == 'SM_Roof')])
+    hard = np.concatenate(hard); hard = hard[(hard[:, 2] - hard[:, 0] < 90) & (hard[:, 3] - hard[:, 1] < 90)]; out = []; r = np.random.default_rng(4)
+    for l in lawns:
+        X, Y, w, d = l[0], l[1], l[4], l[5]; H_ = hard[(hard[:, 0] < X + w / 2) & (hard[:, 2] > X - w / 2) & (hard[:, 1] < Y + d / 2) & (hard[:, 3] > Y - d / 2)]
+        free = lambda x, y, h: ~((H_[:, 0] < x[:, None] + h) & (H_[:, 2] > x[:, None] - h) & (H_[:, 1] < y[:, None] + h) & (H_[:, 3] > y[:, None] - h)).any(1) & (abs(x - X) + h <= w / 2 + .01) & (abs(y - Y) + h <= d / 2 + .01)
+        x, y = [q.ravel() for q in np.meshgrid(np.arange(X - w / 2 + 1, X + w / 2 + 1, 2), np.arange(Y - d / 2 + 1, Y + d / 2 + 1, 2))]; ok = free(x, y, 1.)
+        sx = (x[~ok][:, None] + [-.5, .5, -.5, .5]).ravel(); sy = (y[~ok][:, None] + [-.5, -.5, .5, .5]).ravel(); k = free(sx, sy, .5); sx, sy = sx[k], sy[k]
+        for a, b, s in ((x[ok], y[ok], 1.), (sx, sy, .5)): out += [(p, q, l[2], r.integers(4) * math.pi / 2, s, s, 1., 1., 1., 1.) for p, q in zip(a, b)]
+    return out
 def save(folder):
+    INST['SM_Turf'] = turf()
+    if not INST['SM_Turf']: del INST['SM_Turf']
     os.makedirs(folder, exist_ok=True); f = open(f'{folder}/place{PLACE}.bin', 'wb'); f.write(struct.pack('<4si', b'CTL1', len(INST)))
     for n, L in sorted(INST.items()):
         a = np.array(L, '<f4'); a[:, :3] *= [100, -100, 100]; a[:, 3] = np.degrees(-a[:, 3]); b = n.encode(); f.write(struct.pack('<i', len(b)) + b + struct.pack('<ii', len(a), KIT[n][1]) + a.tobytes())
