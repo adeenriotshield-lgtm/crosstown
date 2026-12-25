@@ -66,6 +66,7 @@
  "P_shrub_04": {
   "car": 1,
   "tex": "P_shrub_04",
+  "cut": 1,
   "leaf": 1
  },
  "P_outdoor_table_chair_set_01_chair": {
@@ -107,7 +108,8 @@
  "P_pachira_aquatica_01_leaves": {
   "car": 1,
   "tex": "P_pachira_aquatica_01_leaves",
-  "leaf": 1
+  "leaf": 1,
+  "cut": 1
  },
  "P_potted_plant_04": {
   "car": 1,
@@ -132,5 +134,75 @@
  "P_jacaranda_tree_trunk": {
   "car": 1,
   "tex": "P_jacaranda_tree_trunk"
+ },
+ "P_street_lamp_01": {
+  "car": 1,
+  "tex": "P_street_lamp_01"
+ },
+ "LanternGlass": {
+  "tint": [
+   1.0,
+   0.86,
+   0.62
+  ],
+  "rough": 0.15,
+  "metal": 0,
+  "glow": 9,
+  "night": 1
+ },
+ "P_didelta_spinosa": {
+  "car": 1,
+  "tex": "P_didelta_spinosa",
+  "leaf": 1
+ },
+ "P_flower_gazania": {
+  "car": 1,
+  "tex": "P_flower_gazania",
+  "leaf": 1
+ },
+ "P_searsia_burchellii_leaves": {
+  "car": 1,
+  "tex": "P_searsia_burchellii_leaves",
+  "leaf": 1,
+  "cut": 1
+ },
+ "P_searsia_burchellii": {
+  "car": 1,
+  "tex": "P_searsia_burchellii"
+ },
+ "P_searsia_burchellii_twigs": {
+  "car": 1,
+  "tex": "P_searsia_burchellii_twigs",
+  "cut": 1,
+  "leaf": 1
+ },
+ "P_tree_small_02_branches": {
+  "car": 1,
+  "tex": "P_tree_small_02_branches"
+ },
+ "P_tree_small_02_leaves": {
+  "car": 1,
+  "tex": "P_tree_small_02_leaves",
+  "leaf": 1
+ },
+ "P_tree_small_02_trunk": {
+  "car": 1,
+  "tex": "P_tree_small_02_trunk"
+ },
+ "P_wild_rooibos_bush_twigs": {
+  "car": 1,
+  "tex": "P_wild_rooibos_bush_twigs",
+  "cut": 1,
+  "leaf": 1
+ },
+ "P_wild_rooibos_bush_leaves": {
+  "car": 1,
+  "tex": "P_wild_rooibos_bush_leaves",
+  "leaf": 1,
+  "cut": 1
+ },
+ "P_wild_rooibos_bush": {
+  "car": 1,
+  "tex": "P_wild_rooibos_bush"
  }
 }

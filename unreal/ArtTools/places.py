@@ -95,3 +95,35 @@ def picture(path):
         d.text((x + 256, y + 100), t, fg, font(s), anchor='mm')
     A.save(path, quality=94)
 if __name__ == '__main__': import sys; picture(sys.argv[1] + '/T_Signs.jpg')
+# what lies past the streets you can drive: nobody gets there, so it is all one mesh with no collision
+def far_city(towers):   # goes out along +Y from 0; about 1.8 km deep
+    m = Mesh(); r = np.random.default_rng(5 + towers); box = {k: [] for k in ('FarA', 'FarB', 'FarC')}
+    m.quad('Asphalt', (-430, 0, .02), (430, 0, .02), (2300, 1900, .02), (-2300, 1900, .02))
+    for j in range(22):
+        y0 = 14 + j * 84.
+        for i in range(-24, 25):
+            x0 = i * 104. + 9
+            if abs(x0 + 42) > 400 + y0: continue
+            m.quad('Mountain' if r.random() < .3 else 'Concrete', (x0, y0, .12), (x0 + 86, y0, .12), (x0 + 86, y0 + 66, .12), (x0, y0 + 66, .12)); n = int(r.integers(2, 5)) if y0 < 900 else 2
+            for a, b in zip(np.linspace(0, 86, n + 1), np.linspace(0, 86, n + 1)[1:]):
+                for c, d in ((3, 30), (36, 63)):
+                    if r.random() < .12: continue
+                    h = 3.2 * max(1, int(r.gamma(3.2, .75))); hub = math.exp(-((x0 - 250) ** 2 + (y0 - 900) ** 2) / 2 / 170 ** 2)
+                    if towers and r.random() < hub * .8: h = 3.2 * int(r.uniform(14, 30 + 45 * hub))
+                    k = 'FarC' if h > 45 and r.random() < .7 else ['FarA', 'FarA', 'FarB', 'FarC'][r.integers(4)]; e = r.uniform(.5, 5); w = (x0 + a + e * .4, x0 + b - e * .4, y0 + c + e * .5, y0 + d - e * .5)
+                    if h > 60: q = (b - a) * .12; w = (w[0] + q, w[1] - q, w[2], w[3])
+                    m.box(k, *w, .1, h + .1, skip='zZ'); m.box('Roof', *w, h + .05, h + .1, skip='xXyYz')
+                    if r.random() < .5: u, v = r.uniform(w[0] + 2, w[1] - 5), r.uniform(w[2] + 2, w[3] - 5); m.box('Concrete', u, u + 3, v, v + 3, h, h + r.uniform(1.5, 3), skip='z')
+    return m
+put('SM_FarCity', far_city(0), 0); put('SM_FarTowers', far_city(1), 0)
+def mountains():   # a range along the north and east, 2 to 7 km out
+    from scipy.ndimage import zoom
+    A, D = 420, 90; r = np.random.default_rng(3); h = np.zeros((D, A)); amp = 1.
+    for o in range(7): k = 2 ** o; g = r.random((3 * k + 2, 9 * k + 2)); z = zoom(g, (D / g.shape[0], A / g.shape[1]), order=3)[:D, :A].clip(0, 1); h += amp * (1 - np.abs(2 * z - 1)) ** 1.6 * (1 if o == 0 else np.clip(h / 1.4, .25, 1)); amp *= .6
+    h /= h.max(); u = np.linspace(0, 1, D)[:, None]; t = np.linspace(0, 1, A)[None]; h = h * np.clip(u / .75, 0, 1) ** 1.15 * np.minimum(1, np.minimum(t, 1 - t) * 7) ** .8 * 860
+    ang = math.radians(-35) + t * math.radians(205); R = 2100 + u * 5200; P = np.stack([R * np.cos(ang), R * np.sin(ang), h - 3], -1); P = np.concatenate([np.stack([450 * np.cos(ang), 450 * np.sin(ang), 0 * ang - 4], -1), P]); D += 1; N = np.cross(np.gradient(P, axis=0), np.gradient(P, axis=1)); N *= np.sign(N[..., 2:]); N /= np.linalg.norm(N, axis=2, keepdims=True) + 1e-9; f = []
+    i, j = np.mgrid[0:D - 1, 0:A - 1]; k = (i * A + j).ravel(); f = np.concatenate([np.stack([k, k + A, k + A + 1], 1), np.stack([k, k + A + 1, k + 1], 1)]); q = P.reshape(-1, 3); g = np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]])
+    f[g[:, 2] < 0] = f[g[:, 2] < 0][:, ::-1]; m = Mesh(); m.raw('Mountain', q, N.reshape(-1, 3), q[:, :2], f); return m
+put('SM_Mountains', mountains(), 0)
+# a square of soil in the pavement for a street tree
+m = Mesh(); m.quad('Soil', (-.7, -.7, .012), (.7, -.7, .012), (.7, .7, .012), (-.7, .7, .012)); [m.box('Galvanised', *b, 0, .022, skip='z') for b in ((-.75, .75, -.75, -.7), (-.75, .75, .7, .75), (-.75, -.7, -.7, .7), (.7, .75, -.7, .7))]; put('SM_TreeWell', m, 0)

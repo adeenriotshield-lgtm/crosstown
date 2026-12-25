@@ -47,6 +47,7 @@ def material(name, d, night):
             b.inputs['Roughness'].default_value = .45; tr = n('ShaderNodeBsdfTranslucent', Color=col); a = n('ShaderNodeMixShader', Fac=.35, _1=b.outputs[0], _2=tr.outputs[0]); t.links.new(a.outputs[0], out.inputs[0])
     elif d.get('car'):
         c = n('ShaderNodeCombineXYZ', X=n('ShaderNodeSeparateXYZ', Vector=uv).outputs[0], Y=n.math('SUBTRACT', 1., n('ShaderNodeSeparateXYZ', Vector=uv).outputs[1])).outputs[0]; im = lambda k, dt: n('ShaderNodeTexImage', {'image': image(f"{TEX}T_{d['tex']}_{k}.jpg" if not d.get('plain') or k != 'BC' or os.path.isfile(f"{TEX}T_{d['tex']}_BC.jpg") else f"{TEX}T_{d['tex']}.jpg", dt)}, Vector=c).outputs[0]; col = im('BC', 0); n.link(n.mul(col, it) if d.get('paint') and it else col, b.inputs['Base Color'])
+        if d.get('cut'): n.link(im('M', 1), b.inputs['Alpha'])
         if not d.get('plain'): o = n('ShaderNodeSeparateColor', Color=im('ORM', 1)); n.link(o.outputs[1], b.inputs['Roughness']); n.link(o.outputs[2], b.inputs['Metallic'])
     elif d.get('clear'): b.inputs['Alpha'].default_value = .12; b.inputs['Roughness'].default_value = .03
     elif d.get('atlas'):
@@ -83,6 +84,10 @@ def city(night, place=3):
         except Exception: getattr(md.properties.inputs, ident).value = src
     return layout
 def world(kind):
+    if os.environ.get('SKY') and kind != 'night':   # a photographed sky, turned so its sun is at el, az
+        w = D.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; t = w.node_tree; t.nodes.clear(); n = N(t); az, el, u = {'day': (235, 32, .6), 'dusk': (262, 3.2, .61)}[kind]
+        d = n('ShaderNodeTexCoord').outputs['Generated']; turn = math.radians(90 - az) - (.5 - u) * math.tau; r = n('ShaderNodeVectorRotate', {'rotation_type': 'Z_AXIS'}, Vector=d, Angle=-turn).outputs[0]; bg = n('ShaderNodeBackground', Color=n('ShaderNodeTexEnvironment', {'image': image(os.environ['SKY'])}, Vector=r).outputs[0], Strength=1.15); t.links.new(bg.outputs[0], n('ShaderNodeOutputWorld').inputs[0])
+        l = D.lights.new('sun', 'SUN'); l.energy = {'day': 5.2, 'dusk': 2.6}[kind]; l.color = {'day': (1, .93, .82), 'dusk': (1, .5, .22)}[kind]; l.angle = .01; ob = D.objects.new('sun', l); ob.rotation_euler = (math.radians(90 - el), 0, math.radians(180 - az)); bpy.context.scene.collection.objects.link(ob); return
     w = D.worlds.new('w'); bpy.context.scene.world = w; w.use_nodes = True; t = w.node_tree; t.nodes.clear(); n = N(t); el, az = {'day': (32, 235), 'dusk': (3.2, 262), 'night': (-4, 262)}[kind]
     sky = n('ShaderNodeTexSky', {'sky_type': 'MULTIPLE_SCATTERING', 'sun_elevation': math.radians(max(el, 1.5)), 'sun_rotation': math.radians(az), 'sun_disc': False, 'aerosol_density': 1.6 if kind != 'day' else 1.1})
     d = n('ShaderNodeTexCoord').outputs['Generated']; s = n('ShaderNodeSeparateXYZ', Vector=d); z = n.math('ADD', n.math('MAXIMUM', s.outputs[2], 0.), .12); p = n('ShaderNodeCombineXYZ', X=n.math('DIVIDE', s.outputs[0], z), Y=n.math('DIVIDE', s.outputs[1], n.math('MULTIPLY', z, .45))).outputs[0]
@@ -92,12 +97,12 @@ def world(kind):
         l = D.lights.new('sun', 'SUN'); l.energy = {'day': 5.2, 'dusk': 2.6}[kind]; l.color = {'day': (1, .93, .82), 'dusk': (1, .5, .22)}[kind]; l.angle = .01; ob = D.objects.new('sun', l); ob.rotation_euler = (math.radians(90 - el), 0, math.radians(180 - az)); bpy.context.scene.collection.objects.link(ob)
 VIEWS = {  # position, look-at, lens
     'street': ((-59, -46, 1.75), (60, -38, 16), 24), 'park': ((28, -36.5, 2.2), (-60, 6, 27), 22), 'above': ((-215, -205, 88), (20, 20, 40), 30), '0street': ((-59, -46, 1.75), (60, -38, 14), 24), '1sign': ((-53, 95, 2.4), (-51, 430, 72), 26), '2top': ((-46, -40, 2.4), (10, 8, 12), 24), '4pier': ((-272, -46, 2.6), (-345, 4, 9), 22), '4above': ((-150, -140, 60), (-330, 40, 0), 24), '5beach': ((-262, 34, 2.4), (-262, 200, 3), 22), '6quad': ((-46, -42, 2.2), (30, 20, 12), 22), '7port': ((92, -251, 2.4), (-40, -279, 18), 20), 'over': ((-420, -420, 230), (20, 20, 0), 24),
-    'shop': None,
+    'shop': None, '0far': ((-51, -58, 1.8), (-51, 300, 40), 28), '0high': ((-215, -260, 130), (-60, 300, 60), 24), '0lawn': ((-20, -40, 1.7), (40, 25, 3), 24),
     'car': ((49.6, -46.5, 1.5), (43.5, -36, .9), 30), 'avenue': ((52.5, -112, 2.0), (49, 60, 26), 22)}
 def shopview(L):   # in front of the first shop, or inside with a minus kind
     k = int(os.environ.get('SHOP', 0)); i, a, b, w, c, d = L.SHOPS[k]; s = 1 if b > d else -1; o = float(os.environ.get('BACK', 12)); return (c + (4 if o > 4 else .4), d - s * (3.2 + o - 3), 1.9), (c, d + s * 2, 1.7), 20
 def shoot(view, out, w, h, spp, kind, place=3):
-    t0 = time.time(); L = city({'day': 0, 'dusk': .6, 'night': 1}[kind], place); s = cycles(w, h, spp); world(kind); p, q, lens = VIEWS[view] or shopview(L); c = D.cameras.new('c'); c.lens = lens; c.clip_end = 4000; o = D.objects.new('c', c); s.collection.objects.link(o); s.camera = o; from mathutils import Vector
+    t0 = time.time(); L = city({'day': 0, 'dusk': .6, 'night': 1}[kind], place); s = cycles(w, h, spp); world(kind); p, q, lens = VIEWS[view] or shopview(L); c = D.cameras.new('c'); c.lens = lens; c.clip_end = 12000; o = D.objects.new('c', c); s.collection.objects.link(o); s.camera = o; from mathutils import Vector
     o.location = p; o.rotation_euler = (Vector(q) - Vector(p)).to_track_quat('-Z', 'Y').to_euler()
     if kind != 'day':
         for x, y, z in L.LAMPS:

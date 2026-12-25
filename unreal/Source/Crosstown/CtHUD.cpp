@@ -110,9 +110,12 @@ void ACtHUD::Menu(const ACtController* C)
 		for (int32 I = 0; I < 4; I++) Block(X + W - 78 + I * 8, 138 - I * 4 - 4, 5, 4 + I * 4, White); Block(X + W - 42, 126, 24, 12, White); Block(X + W - 18, 129, 3, 6, White);
 	}
 	if (P.bFull) { Block(0, 0, Canvas->SizeX / K, 1080, FLinearColor(0, 0, 0, 0.45f)); }
+	C->Areas.Reset(); const auto Area = [&](float AX, float AY, float AW, float AH, int32 Id) { FCtArea A; A.Box = FBox2D(FVector2D(AX, AY) * K, FVector2D(AX + AW, AY + AH) * K); A.Id = Id; C->Areas.Add(A); };
 	Block(X, Y, W, TopH, P.Color); const float Shift = P.Face.A > 0 ? 62 : 0;
 	if (Shift > 0) { Block(X + 20, Y + 14, 50, 50, P.Face); Write(P.Title.Left(1), X + 45, Y + 19, 32, White, 0.5f); }
-	const float Fit = FMath::Min(bBig ? 88.f : 36.f, (In - Shift) / FMath::Max(1.f, Wide(P.Title, 36, true)) * 36); Write(P.Title, X + 24 + Shift, Y + (TopH - Fit * 1.25f) / 2, Fit, White); Y += TopH;
+	const float Fit = FMath::Min(bBig ? 88.f : 36.f, (In - Shift - (P.bForced || bBig ? 0 : 44)) / FMath::Max(1.f, Wide(P.Title, 36, true)) * 36); Write(P.Title, X + 24 + Shift, Y + (TopH - Fit * 1.25f) / 2, Fit, White);
+	if (!P.bForced && !bBig) { const bool bOver = C->Under() == FCtArea::Close; Block(X + W - 56, Y + 16, 40, TopH - 32, FLinearColor(0, 0, 0, bOver ? 0.7f : 0.3f)); Write(TEXT("X"), X + W - 36, Y + TopH / 2 - 16, 24, White, 0.5f); Area(X + W - 56, Y + 16, 40, TopH - 32, FCtArea::Close); }
+	Y += TopH;
 	TArray<FString> Lines; Wrap(P.Body, In, 22, Lines);
 	if (Lines.Num()) { Block(X, Y, W, Lines.Num() * 30 + 24, Shade); for (int32 I = 0; I < Lines.Num(); I++) Write(Lines[I], X + 24, Y + 12 + I * 30, 22, White, 0, false); Y += Lines.Num() * 30 + 24; }
 	if (bPhone && P.Rows.Num() && P.Chat.Num())
@@ -135,12 +138,13 @@ void ACtHUD::Menu(const ACtController* C)
 	}
 	// what goes under the list is measured first, and the list gets the space that is left
 	const FString Tail = P.Rows.IsEmpty() ? FString() : P.Rows[C->Pick].Note; TArray<FString> Foot; Wrap(Tail, In, 20, Foot); const int32 Bright = Foot.Num(); Wrap(P.Note, In, 20, Foot);
-	const bool bAmount = !P.Rows.IsEmpty() && P.Rows[C->Pick].bAmount; Foot.Add(FString(TEXT("Enter choose")) + (bPhone ? bAmount ? TEXT("    A D or type    Q all") : TEXT("") : bAmount ? TEXT("    A D or type an amount    Q all, half") : !P.Rows.IsEmpty() && P.Rows[C->Pick].Change ? TEXT("    A D change    W S move") : TEXT("    W S move")) + (P.bForced ? TEXT("") : TEXT("    Esc back")));
-	const float FootH = Foot.Num() * 27 + 20; const int32 N = P.Rows.Num(), Fits = FMath::Max(3, (int32)((Floor - Y - FootH - 12) / RowH)), Shown = FMath::Min(N, Fits), First = FMath::Clamp(C->Pick - Shown / 2, 0, N - Shown);
+	const bool bAmount = !P.Rows.IsEmpty() && P.Rows[C->Pick].bAmount; const bool bSteps = bAmount || (!P.Rows.IsEmpty() && P.Rows[C->Pick].Change); Foot.Add(FString(TEXT("Click or Enter choose")) + (bPhone ? bAmount ? TEXT("    A D or type    Q all") : TEXT("") : bAmount ? TEXT("    A D or type an amount    Q all, half") : !P.Rows.IsEmpty() && P.Rows[C->Pick].Change ? TEXT("    A D change    W S move") : TEXT("    W S move")) + (P.bForced ? TEXT("") : TEXT("    Esc back")));
+	const float FootH = Foot.Num() * 27 + 20 + (bSteps ? 48 : 0); const int32 N = P.Rows.Num(), Fits = FMath::Max(3, (int32)((Floor - Y - FootH - 12) / RowH)), Shown = FMath::Min(N, Fits); ListTop = FMath::Clamp(ListTop, FMath::Max(0, C->Pick - Shown + 1), FMath::Max(0, C->Pick)); const int32 First = ListTop = FMath::Clamp(ListTop, 0, N - Shown); // the list only moves when the pick would leave it
 	Block(X, Y, W, Shown * RowH + 12, Shade);
 	for (int32 I = 0; I < Shown; I++)
 	{
 		const FCtRow& R = P.Rows[First + I]; const float RY = Y + 6 + I * RowH; const bool bPick = First + I == C->Pick && !R.bText;
+		if (!R.bText) Area(X, RY, W, RowH, First + I);
 		if (bPick) Block(X, RY, W, RowH, FLinearColor(0.93f, 0.92f, 0.9f, 0.96f));
 		const FLinearColor Ink = !R.bOn ? FLinearColor(0.36f, 0.35f, 0.34f) : bPick ? FLinearColor(0.02f, 0.02f, 0.02f) : R.bText ? FLinearColor(0.8f, 0.79f, 0.77f) : White, Tone = R.Tone > 0 ? Green : R.Tone < 0 ? Bad : Ink;
 		const float Size = R.bText ? 20 : 24, VW = Wide(R.Value, Size, true), Room = In - VW - (R.Spark.Num() ? 130 : 0) - 16; float LS = Size; const float LW = Wide(R.Label, Size, !R.bText); if (LW > Room && Room > 60) LS = FMath::Max(13.f, Size * Room / LW);
@@ -151,6 +155,11 @@ void ACtHUD::Menu(const ACtController* C)
 	if (First > 0) Write(TEXT("more above"), X + W - 24, Y - 2, 14, Amber, 1); if (First + Shown < N) Write(TEXT("more below"), X + W - 24, Y + Shown * RowH - 6, 14, Amber, 1);
 	Y += Shown * RowH + 12; Block(X, Y, W, FootH, FLinearColor(0.02f, 0.02f, 0.025f, 0.92f));
 	for (int32 I = 0; I < Foot.Num(); I++) Write(Foot[I], X + 24, Y + 10 + I * 27, I == Foot.Num() - 1 ? 17 : 20, I == Foot.Num() - 1 ? Dim : I < Bright ? White : Amber, 0, false);
+	if (bSteps)
+	{
+		const TCHAR* const Names[] = {TEXT("-"), TEXT("+"), TEXT("ALL")}; const int32 Ids[] = {FCtArea::Less, FCtArea::More, FCtArea::All}; const int32 Now = C->Under();
+		for (int32 I = 0; I < (bAmount ? 3 : 2); I++) { const float BX = X + 24 + I * 92, BY = Y + FootH - 50; Block(BX, BY, 82, 38, Now == Ids[I] ? FLinearColor(0.93f, 0.92f, 0.9f) : FLinearColor(0.12f, 0.12f, 0.14f)); Write(Names[I], BX + 41, BY + 4, 24, Now == Ids[I] ? FLinearColor(0.02f, 0.02f, 0.02f) : White, 0.5f); Area(BX, BY, 82, 38, Ids[I]); }
+	}
 }
 void ACtHUD::News(const ACtGameMode* Mode)
 {

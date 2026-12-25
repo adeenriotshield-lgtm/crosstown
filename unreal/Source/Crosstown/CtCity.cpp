@@ -143,7 +143,7 @@ const FCtExit* ACtCity::ExitAt(const FVector& P) const
 bool ACtCity::FindParked(const FVector& P, float Range, FCtParked& Out) const
 {
 	float Best = Range;
-	for (const TCHAR* Kind : {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarSport"), TEXT("SM_CarTaxi"), TEXT("SM_CarHatch"), TEXT("SM_CarCoupe")})
+	for (const TCHAR* Kind : {TEXT("SM_CarHatch")})
 	{
 		const TObjectPtr<UInstancedStaticMeshComponent>* C = Placed.Find(Kind);
 		if (!C) continue;
@@ -162,7 +162,7 @@ void ACtCity::TakeParked(const FCtParked& Car)
 {
 	const FTransform Gone(FRotator::ZeroRotator, FVector(0, 0, -9000), FVector(0.01));
 	Placed[Car.Mesh]->UpdateInstanceTransform(Car.Index, Gone, true, true, true);
-	for (const TCHAR* Kind : {TEXT("SM_WheelSedan"), TEXT("SM_WheelSuv"), TEXT("SM_WheelSport")}) if (const TObjectPtr<UInstancedStaticMeshComponent>* W = Placed.Find(Kind))
+	for (const TCHAR* Kind : {TEXT("SM_WheelHatch")}) if (const TObjectPtr<UInstancedStaticMeshComponent>* W = Placed.Find(Kind))
 		for (int32 I : (*W)->GetInstancesOverlappingSphere(Car.Where.GetLocation(), 250, true))
 		{
 			FTransform T; (*W)->GetInstanceTransform(I, T, true);
@@ -196,6 +196,6 @@ void ACtCity::Tick(float Dt)
 	{
 		const bool bOn = NightNow > 0.05f && I < Near.Num();
 		Lamps[I]->SetVisibility(bOn);
-		if (bOn) { Lamps[I]->SetWorldLocation(LampAt[Near[I].Value]); Lamps[I]->SetIntensity(55 * NightNow); }
+		if (bOn) { Lamps[I]->SetWorldLocation(LampAt[Near[I].Value]); Lamps[I]->SetIntensity(55 * NightNow * FMath::Clamp((float)FMath::Square(LampAt[Near[I].Value].Z / 830), 0.35f, 1.f)); /* low lanterns need less */ }
 	}
 }

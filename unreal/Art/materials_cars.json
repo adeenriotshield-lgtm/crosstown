@@ -1,24 +1,4 @@
 {
- "PoliceWhite": {
-  "tint": [
-   0.82,
-   0.82,
-   0.8
-  ],
-  "rough": 0.28,
-  "metal": 0.1,
-  "coat": 1
- },
- "GlossBlack": {
-  "tint": [
-   0.015,
-   0.015,
-   0.017
-  ],
-  "rough": 0.16,
-  "metal": 0.2,
-  "coat": 1
- },
  "Alloy": {
   "tint": [
    0.42,
@@ -27,51 +7,6 @@
   ],
   "rough": 0.3,
   "metal": 0.9
- },
- "TaxiGlow": {
-  "tint": [
-   1,
-   0.85,
-   0.45
-  ],
-  "rough": 0.4,
-  "metal": 0.0,
-  "glow": 6
- },
- "SuvTrim": {
-  "car": 1,
-  "tex": "SuvTrim"
- },
- "SuvWheel": {
-  "car": 1,
-  "tex": "SuvWheel"
- },
- "CarPaintSuv": {
-  "car": 1,
-  "tex": "CarPaintSuv",
-  "paint": 1
- },
- "SuvLight": {
-  "car": 1,
-  "tex": "SuvLight",
-  "plain": 1
- },
- "CarPaintTruck": {
-  "car": 1,
-  "tex": "CarPaintTruck",
-  "paint": 1
- },
- "TruckTrailer": {
-  "car": 1,
-  "tex": "TruckTrailer"
- },
- "Bus": {
-  "car": 1,
-  "tex": "Bus"
- },
- "BusWheel": {
-  "car": 1,
-  "tex": "BusWheel"
  },
  "Lens": {
   "tint": [

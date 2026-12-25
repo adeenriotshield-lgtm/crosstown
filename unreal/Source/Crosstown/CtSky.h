@@ -27,4 +27,6 @@ private:
 	UPROPERTY() TObjectPtr<USkyLightComponent> Ambient;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Look;
+	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Dome;
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Photo;
 };

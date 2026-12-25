@@ -58,7 +58,7 @@ void ACtController::Check(float Dt)
 	if (Now()) CheckFor = -14;
 	if (Now()) { const ACtNpc* D = M->Runner(); if (D) SetControlRotation(FRotator(-4, (D->GetActorLocation() - GetPawn()->GetActorLocation()).Rotation().Yaw, 0)); UE_LOG(LogTemp, Display, TEXT("CtCheck dealer is %.0f cm away"), D ? FVector::Dist2D(D->GetActorLocation(), GetPawn()->GetActorLocation()) : -1.0); }
 	if (Now()) Shot(TEXT("07_dealer.png"));
-	if (Now() && M->City->Exits.Num()) { const FCtExit& E = M->City->Exits[0]; const FVector In = E.Out * -1.0; if (ACtCar* Car = M->SpawnCar(TEXT("SM_CarSedan"), FLinearColor(0.42f, 0.02f, 0.02f), FTransform(FRotator(0, (float)E.Out.Rotation().Yaw, 0), E.At + In * 2600 + FVector(0, 0, 12)), 0)) { Car->Driver = ECtDriver::Empty; Board(Car); } }
+	if (Now() && M->City->Exits.Num()) { const FCtExit& E = M->City->Exits[0]; const FVector In = E.Out * -1.0; if (ACtCar* Car = M->SpawnCar(TEXT("SM_CarHatch"), FLinearColor(0.42f, 0.02f, 0.02f), FTransform(FRotator(0, (float)E.Out.Rotation().Yaw, 0), E.At + In * 2600 + FVector(0, 0, 12)), 0)) { Car->Driver = ECtDriver::Empty; Board(Car); } }
 	if (Now()) Shot(TEXT("08_exit.png"));
 	if (Now()) { if (ACtCar* Car = Cast<ACtCar>(GetPawn())) Car->SetActorLocation(M->City->Exits[0].At + M->City->Exits[0].Out * 200 + FVector(0, 0, 12), false, nullptr, ETeleportType::TeleportPhysics); AtExit(); }
 	if (Now()) Shot(TEXT("09_where_to.png"));
@@ -78,7 +78,8 @@ void ACtController::PlayerTick(float Dt)
 {
 	Super::PlayerTick(Dt);
 	ACtGameMode* M = Mode();
-	if (CheckStep >= 0) { Check(Dt); return; }
+	if (CheckStep >= 0) { Check(Dt); Pointer(); return; }
+	Pointer();
 	if (!M || !GetPawn() || bFrozen) return;
 	if (bMenu) { MenuKeys(Dt); return; }
 	if (Hit(EKeys::P, EKeys::Gamepad_Special_Right) || Hit(EKeys::Tab, EKeys::Escape)) { Show([this]() { PagePause(); }); SetPause(true); return; }

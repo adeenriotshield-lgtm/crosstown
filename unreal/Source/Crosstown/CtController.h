@@ -22,6 +22,8 @@ struct FCtRow
 	TArray<float> Spark;
 };
 struct FCtBubble { FString Text; int32 Day = 0; bool bMine = false; };
+/** A place on the screen the mouse can press: a row of the open page, or a button. */
+struct FCtArea { FBox2D Box; int32 Id = 0; enum { Less = -1, More = -2, All = -3, Close = -4, None = -9 }; };
 struct FCtPage
 {
 	FString Title, Body, Note;
@@ -53,6 +55,8 @@ public:
 	void OpenTitle();
 	void CloseAll();
 	FCtPage Page;
+	mutable TArray<FCtArea> Areas; // filled in by the HUD as it draws
+	int32 Under() const; // the area the mouse is over
 	UPROPERTY() TObjectPtr<ACtNpc> Friend; // who you are talking to
 	FString Prompt;
 	int32 Pick = 0;
@@ -63,6 +67,9 @@ private:
 	void OnFoot(float Dt);
 	void Driving(float Dt);
 	void MenuKeys(float Dt);
+	/** Shows the mouse pointer while a page is open and hides it again in the street. */
+	void Pointer();
+	FVector2D MouseWas = FVector2D(-1, -1); bool bPointer = false; float PressTimer = 0; int32 Pressed = 0;
 	void EnterCar();
 	void Use();
 	void Talk(class ACtNpc* To);

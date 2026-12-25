@@ -23,5 +23,13 @@
  "SM_Spray": 0,
  "SM_Bat": 0,
  "SM_Console": 0,
- "SM_Jacaranda": 3
+ "SM_Jacaranda": 3,
+ "SM_StreetLantern": 1,
+ "SM_BushBig": 0,
+ "SM_BushMid": 0,
+ "SM_BushSmall": 0,
+ "SM_Flowers": 0,
+ "SM_HillShrub": 0,
+ "SM_Tree": 3,
+ "SM_BushDry": 0
 }

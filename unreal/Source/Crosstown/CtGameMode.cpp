@@ -342,10 +342,8 @@ void ACtGameMode::Traffic()
 		bool bFree = true; for (ACtCar* C : Cars) if (IsValid(C) && FVector::Dist2D(C->GetActorLocation(), At) < 900) { bFree = false; break; }
 		if (!bFree) continue;
 		static const FLinearColor Paints[] = {FLinearColor(0.8f, 0.8f, 0.78f), FLinearColor(0.02f, 0.02f, 0.025f), FLinearColor(0.32f, 0.33f, 0.35f), FLinearColor(0.42f, 0.02f, 0.02f), FLinearColor(0.03f, 0.07f, 0.22f), FLinearColor(0.75f, 0.5f, 0.03f)};
-		static const TCHAR* Kinds[] = {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarHatch"), TEXT("SM_CarSport"), TEXT("SM_CarTaxi"), TEXT("SM_CarCoupe"), TEXT("SM_CarHatch")};
 		const Ct::Vec W = Ct::Grid::Dir(D);
-		const int32 Kind = FMath::RandRange(0, 6);
-		if (ACtCar* C = SpawnCar(Kinds[Kind], Kind == 4 ? FLinearColor(0.75f, 0.42f, 0.02f) : Paints[FMath::RandRange(0, 5)], FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Traffic)) { C->SetRoute(I, J, D, L); C->Body->SetPhysicsLinearVelocity(FVector(W.X, W.Y, 0) * 800); Count++; }
+		if (ACtCar* C = SpawnCar(TEXT("SM_CarHatch"), Paints[FMath::RandRange(0, 5)], FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Traffic)) { C->SetRoute(I, J, D, L); C->Body->SetPhysicsLinearVelocity(FVector(W.X, W.Y, 0) * 800); Count++; }
 	}
 }
 

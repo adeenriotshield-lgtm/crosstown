@@ -95,8 +95,45 @@ bool ACtController::Do(const Action& A, const TCHAR* Sound)
 	if (M->Rules.Over.On && !bWas) { Open.Reset(); M->Finished(); } else M->Play(Sound);
 	M->SaveGame(); return true;
 }
+void ACtController::Pointer()
+{
+	if (bPointer == bMenu) return;
+	bPointer = bMenu; bShowMouseCursor = bMenu; Areas.Reset(); MouseWas = FVector2D(-1, -1);
+	if (bMenu)
+	{
+		FInputModeGameAndUI Both; Both.SetHideCursorDuringCapture(false); Both.SetLockMouseToViewportBehavior(EMouseLockMode::LockInFullscreen); SetInputMode(Both);
+		int32 W = 0, H = 0; GetViewportSize(W, H); SetMouseLocation(W / 2, H / 2);
+	}
+	else SetInputMode(FInputModeGameOnly());
+}
+int32 ACtController::Under() const
+{
+	float X = 0, Y = 0; if (!GetMousePosition(X, Y)) return FCtArea::None;
+	for (int32 I = Areas.Num() - 1; I >= 0; I--) if (Areas[I].Box.IsInside(FVector2D(X, Y))) return Areas[I].Id;
+	return FCtArea::None;
+}
 void ACtController::MenuKeys(float Dt)
 {
+	// the mouse: whatever it moves over is picked, a click chooses it
+	const int32 On = Under(); const bool bClick = WasInputKeyJustPressed(EKeys::LeftMouseButton); float MX = 0, MY = 0; GetMousePosition(MX, MY);
+	if (On == FCtArea::Close && bClick) { Back(); return; }
+	if (!MouseWas.Equals(FVector2D(MX, MY), 1.0) || bClick)
+	{
+		const bool bFirst = MouseWas.X < 0; MouseWas = FVector2D(MX, MY);
+		if (!bFirst && Page.Rows.IsValidIndex(On) && !Page.Rows[On].bText && On != Pick) { Pick = On; TypeTimer = 0; Redraw(); if (!bClick || !Page.Rows.IsValidIndex(Pick)) return; }
+	}
+	if (On <= FCtArea::Less && On >= FCtArea::All && Page.Rows.IsValidIndex(Pick))
+	{
+		const FCtRow B = Page.Rows[Pick]; const int32 Way = On == FCtArea::Less ? -1 : 1;
+		if (On == FCtArea::All) { if (bClick) { Amount = Most; Redraw(); } if (bClick) return; }
+		else if (B.Change) { if (bClick) { B.Change(Way); Mode()->Play(TEXT("tap")); Redraw(); return; } }
+		else if (IsInputKeyDown(EKeys::LeftMouseButton))
+		{	// holding the button runs faster and faster
+			if (!bClick && (PressTimer += Dt) < 0.35f) return;
+			if (bClick) { PressTimer = 0; Pressed = 0; } else { PressTimer -= 0.05f; Pressed++; }
+			const int64 By = Pressed < 12 ? Unit : FMath::Max(Unit, Most / (Pressed < 40 ? 200 : 50) / Unit * Unit); Amount = FMath::Clamp<int64>(Amount + Way * By, FMath::Min<int64>(1, Most), Most); Redraw(); return;
+		}
+	}
 	if (Page.Rows.IsEmpty()) { if (HasBack()) Back(); return; }
 	if (Page.bPhone && Hit(EKeys::T, EKeys::T)) { CloseMenu(); return; }
 	const int32 N = Page.Rows.Num(); int32 Step = 0; ACtGameMode* M = Mode();
@@ -131,7 +168,7 @@ void ACtController::MenuKeys(float Dt)
 		}
 	}
 	else { HoldTimer = 0; HeldSteps = 0; }
-	if (Hit(EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom) || Hit(EKeys::E, EKeys::LeftMouseButton)) { if (R.bOn && R.Go) R.Go(); else M->Play(TEXT("bad")); return; }
+	if (Hit(EKeys::Enter, EKeys::Gamepad_FaceButton_Bottom) || WasInputKeyJustPressed(EKeys::E) || (bClick && On == Pick)) { if (R.bOn && R.Go) R.Go(); else M->Play(TEXT("bad")); return; }
 	if (HasBack() && (Hit(EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right) || Hit(EKeys::RightMouseButton, EKeys::P) || Hit(EKeys::Tab, EKeys::Escape) || WasInputKeyJustPressed(EKeys::Gamepad_Special_Right))) Back();
 }
 

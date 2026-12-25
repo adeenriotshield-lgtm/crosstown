@@ -130,8 +130,18 @@ m = Mesh(); m.quad('Grass', (-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 
 put('SM_Path', Mesh().quad('Limestone', (-.5, -.5, 0), (.5, -.5, 0), (.5, .5, 0), (-.5, .5, 0)))
 
 # ---------------------------------------------------------------- street furniture
-m = Mesh(); m.cyl('DarkMetal', 0, 0, 0, .5, .2, .13, 12); arc = [(0, 0, .5), (0, 0, 7.4)] + [(0, -2.2 * math.sin(t), 7.4 + 1.1 * (1 - math.cos(t)) * 1) for t in np.linspace(.25, 1.45, 7)]
-m.tube('DarkMetal', arc, [.1, .075] + [.055] * 7, 10); m.box('DarkMetal', -.16, .16, -2.95, -2.05, 8.28, 8.42); m.box('LampGlow', -.12, .12, -2.9, -2.15, 8.25, 8.28); put('SM_StreetLamp', m, 3)
+def lamp():   # the usual Los Angeles street light: an eight-sided cast concrete pole, a galvanised arm and a cobra head
+    m = Mesh(); m.tube('PoleConcrete', [(0, 0, 0), (0, 0, .06), (0, 0, .09), (0, 0, .62), (0, 0, .70), (0, 0, 7.75), (0, 0, 7.8)], [.21, .21, .185, .165, .128, .078, .07], 8)
+    m.box('Galvanised', -.055, .055, -.176, -.15, .24, .5); [m.cyl('Galvanised', x, y, .06, .1, .017, seg=6) for x in (-.15, .15) for y in (-.15, .15)]   # hand hole and bolts
+    for z in (7.18, 7.62): m.cyl('Galvanised', 0, 0, z, z + .07, .097, seg=16); m.box('Galvanised', -.03, .03, -.14, -.08, z + .005, z + .065)
+    m.cyl('Galvanised', 0, 0, 7.8, 7.86, .082, .03, 16); arm = [(0, -.12, 7.65)] + [(0, -.12 - 2.0 * t, 7.65 + .78 * math.sin(t * math.pi / 2)) for t in np.linspace(.08, 1, 12)]; m.tube('Galvanised', arm, np.linspace(.038, .03, 13), 12); m.tube('Galvanised', [(0, -.1, 7.22), (0, -.62, 7.98)], .014, 8)
+    y = np.array([-2.0, -2.05, -2.2, -2.36, -2.56, -2.74, -2.84, -2.87]); w = np.array([.035, .055, .085, .135, .15, .135, .085, .02]); up = np.array([.03, .05, .065, .08, .078, .06, .03, .004]); dn = np.array([.03, .035, .04, .045, .045, .04, .025, .004]); a = np.linspace(0, math.tau, 25); z0 = 8.44
+    P = np.array([[(w[i] * math.copysign(abs(math.cos(t)) ** .8, math.cos(t)), y[i], z0 + (up[i] if math.sin(t) > 0 else dn[i]) * math.copysign(abs(math.sin(t)) ** .8, math.sin(t))) for t in a] for i in range(8)]); du = np.gradient(P, axis=0); dv = np.gradient(P, axis=1); dv[:, 0] = dv[:, -1] = (P[:, 1] - P[:, -2]) / 2; n = np.cross(du, dv); n /= np.linalg.norm(n, axis=2, keepdims=True) + 1e-9; c = P.mean(1, keepdims=True); n *= np.sign((n * (P - c)).sum((1, 2)))[:, None, None] + 1e-9; n /= np.linalg.norm(n, axis=2, keepdims=True); f = []
+    for i in range(7):
+        for j in range(24): k = i * 25 + j; f += [[k, k + 25, k + 26], [k, k + 26, k + 1]]
+    q = P.reshape(-1, 3); t = np.array(f); g = np.cross(q[t[:, 1]] - q[t[:, 0]], q[t[:, 2]] - q[t[:, 0]]); flip = (g * n.reshape(-1, 3)[t[:, 0]]).sum(1) < 0; t[flip] = t[flip][:, ::-1]; m.raw('Galvanised', q, n.reshape(-1, 3), q[:, :2], t)
+    m.box('LampGlow', -.095, .095, -2.72, -2.4, z0 - .052, z0 - .04); m.cyl('Black', 0, -2.3, z0 + .075, z0 + .13, .035, seg=12); return m   # the lens, and the light sensor on top
+put('SM_StreetLamp', lamp(), 3)
 m = Mesh(); m.cyl('DarkMetal', 0, 0, 0, 5.6, .11, .09, 12); m.tube('DarkMetal', [(0, 0, 5.4), (0, -2, 5.75), (0, -6.4, 5.95)], [.07, .06, .045], 8)
 for y in (-3.3, -6.3):
     m.box('DarkMetal', -.17, .17, y - .17, y + .17, 5.05, 6.15); 
@@ -186,7 +196,6 @@ def tree(h, R, n):
     for i in range(n):
         u = rng.normal(size=3); u /= np.linalg.norm(u); rad = R * rng.uniform(.62, 1.) * (1 + .18 * math.sin(5 * u[0] + 3 * u[1]) + .12 * math.sin(7 * u[2])); c = np.array([0, 0, h + R * .15]) + u * rad * [1, 1, .72]; leaf(m, c, u + rng.normal(size=3) * .9, rng.uniform(.16, .26), .12, .3)
     return m
-put('SM_Tree', tree(3.4, 2.3, 6500), 3)
 m = Mesh(); m.box('Concrete', -.6, .6, -.6, .6, 0, .55); [leaf(m, (rng.uniform(-.5, .5), rng.uniform(-.5, .5), .5), (rng.normal() * .6, rng.normal() * .6, 1), rng.uniform(.35, .7), .06, .5) for _ in range(420)]; put('SM_Planter', m, 1)
 m = Mesh(); m.box('DarkMetal', -.02, .18, -.013, .013, .02, .055); m.box('Black', -.03, .02, -.012, .012, -.09, .03); m.box('DarkMetal', .02, .07, -.004, .004, -.02, .02); put('SM_Pistol', m, 0)   # points along +X
 m = Mesh(); m.cyl('MarkerGlow', 0, 0, 0, .9, .75, .75, 40, False); put('SM_Marker', m, 0)

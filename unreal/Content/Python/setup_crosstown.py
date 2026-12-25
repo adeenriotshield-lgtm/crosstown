@@ -26,6 +26,10 @@ def textures():
         tex = LIB.load_asset('/Game/City/Textures/' + name)
         if not tex:
             raise RuntimeError('texture did not import: ' + name)
+        if name.startswith('T_Sky'):   # always whole and sharp
+            tex.set_editor_property('never_stream', True)
+            tex.set_editor_property('mip_gen_settings', unreal.TextureMipGenSettings.TMGS_NO_MIPMAPS)
+            tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_BC7)
         if name.endswith('_N'):
             tex.set_editor_property('srgb', False)
             tex.set_editor_property('compression_settings', unreal.TextureCompressionSettings.TC_NORMALMAP)
@@ -164,6 +168,9 @@ def material(name, d):
             g.out(orm, P.MP_AMBIENT_OCCLUSION, 'R')
             g.out(orm, P.MP_ROUGHNESS, 'G')
             g.out(orm, P.MP_METALLIC, 'B')
+        if d.get('cut'):   # leaves drawn on cards
+            m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
+            g.out(g.sample(t + '_M', uv, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS), P.MP_OPACITY_MASK, 'R')
         if d.get('leaf'):
             g.out(g.code('return Col.rgb * float3(0.9, 1.1, 0.4) * 0.6;', 3, Col=tex), P.MP_SUBSURFACE_COLOR)
         if d.get('paint'):
@@ -203,6 +210,8 @@ def material(name, d):
         g.out(g.sample(t + '_N', at, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
         g.out(orm, P.MP_AMBIENT_OCCLUSION, 'R')
         g.out(orm, P.MP_METALLIC, 'B')
+        if d.get('night'):   # far windows that light up after dark
+            g.out(g.code('return Tex.rgb * Night * 1.6;', 3, Tex=g.sample('T_' + d['night'], at), Night=g.night()), P.MP_EMISSIVE_COLOR)
         if d.get('leaf'):
             g.out(g.code('return Col * float3(0.9, 1.1, 0.4) * 0.6;', 3, Col=col), P.MP_SUBSURFACE_COLOR)
     elif d.get('atlas'):    # windows, shops and signs: one picture per pane, picked at random
@@ -239,6 +248,29 @@ def material(name, d):
             paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
             g.out(g.code('return %s * Paint.rgb * Glow * %s;' % (tint, 'Night * 0.3' if d.get('night') else '0.3' if d.get('always') else 'lerp(1, 0.25, Night)'), 3, Glow=glow, Paint=paint, Night=g.night()), P.MP_EMISSIVE_COLOR)
     g.done(('MATUSAGE_INSTANCED_STATIC_MESHES',) if d.get('clear') else ('MATUSAGE_INSTANCED_STATIC_MESHES', 'MATUSAGE_NANITE'))
+
+
+SKY = '''float3 v = normalize(Pos - Cam); float up = asin(clamp(v.z, -1, 1)) / 1.5707963; float2 uv = float2(frac(atan2(v.y, v.x) / 6.2831853 + Turn), 1 - clamp(up, 0.002, 1));
+float3 day = Texture2DSampleLevel(Day, DaySampler, uv, 0).rgb; float3 eve = Texture2DSampleLevel(Set, SetSampler, uv, 0).rgb; float3 dusk = Texture2DSampleLevel(Dusk, DuskSampler, uv, 0).rgb;
+float3 c = day * Mix.x + eve * Mix.y + dusk * Mix.z; float hot = saturate(dot(v, normalize(ToSun)));
+c += float3(1, 0.82, 0.6) * (pow(hot, 900) * 1.5 + pow(hot, 60) * 0.12) * saturate(1 - Mix.w); c += float3(1, 0.93, 0.82) * smoothstep(0.99995, 0.99998, hot) * 60 * step(0, ToSun.z) * saturate(1 - Mix.w);
+float3 g = v * 190; float3 id = floor(g); float r = frac(sin(dot(id, float3(12.9898, 78.233, 37.719))) * 43758.5453); float d = length(frac(g) - 0.5); float star = step(0.994, r) * smoothstep(0.22, 0.02, d) * saturate(v.z * 3);
+float3 night = lerp(float3(0.022, 0.017, 0.016), float3(0.0025, 0.0035, 0.0075), saturate(sqrt(max(v.z, 0)) * 1.5)) + dusk * 0.004 + star * 0.12 * frac(r * 917);
+return c * Power + night * Mix.w;'''
+
+
+def sky():
+    g = Graph('SkyPhoto'); m = g.m
+    m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property('two_sided', True)
+    m.set_editor_property('is_sky', True)
+    tex = lambda n: g.node(unreal.MaterialExpressionTextureObject, texture=LIB.load_asset('/Game/City/Textures/T_' + n), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    par = lambda n, v: g.node(unreal.MaterialExpressionVectorParameter, parameter_name=n, default_value=unreal.LinearColor(*v))
+    mix = par('Mix', (1, 0, 0, 0))
+    all4 = g.node(unreal.MaterialExpressionAppendVector); g.link(mix, all4, 'A'); g.link(mix, all4, 'B', out='A')
+    g.out(g.code(SKY, 3, Pos=g.node(unreal.MaterialExpressionWorldPosition), Cam=g.node(unreal.MaterialExpressionCameraPositionWS), Turn=g.node(unreal.MaterialExpressionScalarParameter, parameter_name='Turn', default_value=0.0),
+                 Power=g.node(unreal.MaterialExpressionScalarParameter, parameter_name='Power', default_value=2.0), ToSun=par('ToSun', (0, 0, 1, 0)), Mix=all4, Day=tex('SkyDay'), Set=tex('SkySunset'), Dusk=tex('SkyDusk')), P.MP_EMISSIVE_COLOR)
+    g.done(())
 
 
 def collection():
@@ -315,7 +347,7 @@ def level():
 
 
 try:
-    steps = (('textures', textures), ('settings', collection), ('materials', materials), ('meshes', meshes), ('sounds', sounds), ('people', people), ('level', level))
+    steps = (('textures', textures), ('settings', collection), ('materials', materials), ('sky', sky), ('meshes', meshes), ('sounds', sounds), ('people', people), ('level', level))
     for title, step in steps:
         unreal.log('Crosstown setup: ' + title)
         step()

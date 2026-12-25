@@ -10,7 +10,7 @@
 #include "CtNpc.h"
 #undef private
 #undef protected
-const FVector FVector::ZeroVector; AGameModeBase* TheMode; APlayerController* TheC; std::string Pressed; FILE* Out; static UWorld W0; UWorld* AActor::GetWorld() const { return &W0; }
+const FVector FVector::ZeroVector; AGameModeBase* TheMode; APlayerController* TheC; std::string Pressed; FVector2D Mouse; FILE* Out; static UWorld W0; UWorld* AActor::GetWorld() const { return &W0; }
 #include "adv.h"
 void ACtCity::Tick(float) {} ACtCity::ACtCity() {} void ACtNpc::Tick(float) {} void ACtSky::Tick(float) {} void ACtSky::BeginPlay() {} ACtSky::ACtSky() {} float ACtSky::Night() const { return 0; } ACtGameMode::ACtGameMode() {} void ACtGameMode::StartPlay() {} void ACtGameMode::RestartPlayer(AController*) {}
 void ACtGameMode::Tick(float Dt) { if (Riding > 0) { Riding = 0; Arrived(); ((ACtController*)TheC)->bFrozen = false; ((ACtController*)TheC)->Flow(); } }
@@ -42,7 +42,12 @@ int main(int argc, char** argv)
 		if (!Any && !C.HasBack()) { printf("NO WAY OUT %s | %s\n", *C.Page.Title, *C.Page.Body); return 1; }
 		if (C.Page.Rows[C.Pick].bText && Any) { printf("PICK ON TEXT %s\n", *C.Page.Title); return 1; }
 		std::string Key = C.Page.Title.S.substr(0, 14); if (!Seen[Key]++ ) { std::string F = Key; for (char& X : F) if (!isalnum(X)) X = '_'; Shot(F); } if (M.Rules.Over.On && !C.bTitle) Ends += Seen["end" + std::to_string(M.Rules.Seed)]++ == 0;
-		Rows += C.Page.Rows.Num(); static const char* Keys[] = {"Enter", "Enter", "Enter", "Enter", "S", "S", "S", "W", "A", "D", "D", "Q", "Five", "BackSpace", "Escape", "Tab", "T"}; Pressed = Keys[rand() % 17];
+		Rows += C.Page.Rows.Num(); static const char* Keys[] = {"Enter", "Enter", "Enter", "Enter", "S", "S", "S", "W", "A", "D", "D", "Q", "Five", "BackSpace", "Escape", "Tab", "T", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton"}; Pressed = Keys[rand() % 23];
+		if (Pressed == "LeftMouseButton")
+		{	// moves to one of the things that can be pressed, or anywhere, and clicks it
+			C.Pointer(); static FILE* Nul = fopen("/dev/null", "w"); Out = Nul; H.DrawHUD(); Out = nullptr; static long Clicks; if (C.Areas.Num() && rand() % 8) { Clicks++; const FCtArea& A = C.Areas[rand() % C.Areas.Num()]; Mouse = (A.Box.Min + A.Box.Max) * 0.5; if (C.Under() != A.Id) { printf("AREAS OVERLAP %d %d\n", C.Under(), A.Id); return 1; } } else Mouse = FVector2D(rand() % 1920, rand() % 1080);
+			std::string Keep = Pressed; Pressed.clear(); C.MenuKeys(0.016f); Pressed = Keep; if (C.bTitle && C.Page.Rows[C.Pick].Label == "Quit") { Pressed.clear(); continue; }
+		}
 		if (C.bTitle && C.Page.Title == "CROSSTOWN" && Pressed == "Enter" && C.Page.Rows[C.Pick].Label == "Quit") continue; const int Was = C.Pick; C.MenuKeys(0.016f); Pressed.clear(); C.MenuKeys(0.016f); (void)Was;
 		const auto& R = M.Rules; if (R.Cash < 0 || R.Bank < 0 || R.Debt < 0 || R.Health > R.MaxHp() || R.Used() < 0) { printf("BAD STATE cash %lld debt %lld health %d\n", (long long)R.Cash, (long long)R.Debt, R.Health); return 1; }
 	}

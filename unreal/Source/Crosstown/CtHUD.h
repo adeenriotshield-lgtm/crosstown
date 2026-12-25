@@ -11,6 +11,7 @@ class CROSSTOWN_API ACtHUD : public AHUD
 public:
 	virtual void DrawHUD() override;
 private:
+	int32 ListTop = 0; // first row of a long list that is on screen
 	/** Align: 0 left, 0.5 centre, 1 right. Sizes are for a 1080 line screen and scale with it. */
 	void Write(const FString& Text, float X, float Y, float Size, const FLinearColor& Color, float Align = 0, bool bBold = true);
 	float Wide(const FString& Text, float Size, bool bBold) const;
