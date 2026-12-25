@@ -4,7 +4,7 @@ The whole of Crosstown on foot and by car, in eight Los Angeles neighborhoods, f
 
 ## Get it running
 
-1. Install Unreal Engine **5.8** (Epic Games Launcher) and **Visual Studio 2026** with *Game development with C++*.
+1. Install Unreal Engine **5.8** (Epic Games Launcher) and **Visual Studio 2026** with *Game development with C++*, plus these from its *Individual components* tab: *MSVC Build Tools v14.50 for x64/x86* (Unreal 5.8 does not build with 14.51), *Windows 11 SDK (10.0.26100)* and *.NET Framework 4.8 SDK*.
 2. Download this branch (green **Code** button, **Download ZIP**) and unzip it somewhere with a short path, such as `C:\Crosstown`.
 3. Open the `unreal` folder and double-click **Setup.bat**. It builds the code, copies in Unreal's mannequins and imports the city.
 4. Double-click **Play.bat**.

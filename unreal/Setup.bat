@@ -15,7 +15,8 @@ call "%UE%\Engine\Build\BatchFiles\Build.bat" CrosstownEditor Win64 Development 
 if errorlevel 1 (
   echo.
   echo The build failed. Please send Claude the file: "%~dp0Saved\build.txt"
-  findstr /i /c:"error" Saved\build.txt
+  echo The last lines of it:
+  powershell -NoProfile -Command "Get-Content -LiteralPath 'Saved\build.txt' -Tail 25"
   pause & exit /b 1
 )
 
