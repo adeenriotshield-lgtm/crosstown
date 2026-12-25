@@ -27,6 +27,8 @@ private:
 	UPROPERTY() TObjectPtr<USkyLightComponent> Ambient;
 	UPROPERTY() TObjectPtr<UExponentialHeightFogComponent> Fog;
 	UPROPERTY() TObjectPtr<UPostProcessComponent> Look;
+	void Grade(float Up); // colour, glow and lens for the sun's height in degrees
+	int32 Smooth = -1; float Sharp = -1;
 	UPROPERTY() TObjectPtr<class UStaticMeshComponent> Dome;
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> Photo;
 };

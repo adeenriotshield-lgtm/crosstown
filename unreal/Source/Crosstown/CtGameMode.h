@@ -57,6 +57,15 @@ public:
 	UPROPERTY() float Fov = 80;
 	UPROPERTY() bool bInvert = false;
 	UPROPERTY() bool bFps = false;
+	// the picture: 0 summer, 1 natural, 2 old film; strengths where 1 is normal; 0 TSR, 1 TAA, 2 FXAA, 3 none
+	UPROPERTY() int32 Colour = 0;
+	UPROPERTY() float Glow = 1;
+	UPROPERTY() float Grain = 1;
+	UPROPERTY() float Blur = 1;
+	UPROPERTY() float Sharp = 1;
+	UPROPERTY() bool bLens = true;
+	UPROPERTY() int32 Smooth = 0;
+	UPROPERTY() int32 Tuned = 0; // which set of recommended graphics this player last got
 	UPROPERTY() TArray<FCtText> Texts;
 	UPROPERTY() int32 TextDay = 0;    // the last day the phone buzzed for
 	UPROPERTY() int64 TextRun = 0;    // and in which run

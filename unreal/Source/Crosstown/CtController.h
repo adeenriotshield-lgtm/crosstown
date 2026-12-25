@@ -132,7 +132,7 @@ private:
 	void PagePause();
 	void PageSettings();
 	void PageGraphics();
-	void PageDisplay();
+	void PageDisplay(); void PagePicture();
 	void PageControls();
 	FCtRow& Option(const FString& Label, const FString& Value, TFunction<void(int32)> Change, const FString& Note = FString());
 	void PageFinish();

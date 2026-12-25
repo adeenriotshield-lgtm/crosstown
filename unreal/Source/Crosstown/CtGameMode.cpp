@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/AudioComponent.h"
+#include "GameFramework/GameUserSettings.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/DateTime.h"
 #include "Sound/SoundAttenuation.h"
@@ -34,6 +35,12 @@ void ACtGameMode::EnsureWorld()
 	Store = Cast<UCtSave>(UGameplayStatics::LoadGameFromSlot(SaveName, 0));
 	if (!Store) Store = Cast<UCtSave>(UGameplayStatics::CreateSaveGameObject(UCtSave::StaticClass()));
 	bLoaded = Rules.Load(TCHAR_TO_UTF8(*Store->Rules)); Sky->Hour = Store->Hour;
+	if (Store->Tuned < 1)
+	{	// new recommended graphics, unless this player chose their own render scale
+		Store->Tuned = 1; float Part = 0, Now = 0, Low = 0, High = 0; UGameUserSettings* G = UGameUserSettings::GetGameUserSettings();
+		if (G) G->GetResolutionScaleInformationEx(Part, Now, Low, High);
+		if (G && FMath::Abs(Now - 70) < 1) { G->SetResolutionScaleValueEx(80); G->SetPostProcessingQuality(3); G->ApplyNonResolutionSettings(); G->SaveSettings(); }
+	}
 	Falloff = NewObject<USoundAttenuation>(this);
 	Falloff->Attenuation.AttenuationShapeExtents = FVector(350, 0, 0); Falloff->Attenuation.FalloffDistance = 6500;
 	LoadPlace(Rules.At);

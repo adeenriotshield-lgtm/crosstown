@@ -4,6 +4,7 @@
 #include "CtGameMode.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -35,6 +36,8 @@ ACtCar::ACtCar()
 		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(130); L->SetAttenuationRadius(4500); L->SetOuterConeAngle(28); L->SetInnerConeAngle(8); L->SetLightColor(FLinearColor(1, 0.93f, 0.8f)); L->SetCastShadows(false); L->SetVisibility(false);
 		Beams.Add(L);
 	}
+	Tail = CreateDefaultSubobject<UPointLightComponent>("Tail");
+	Tail->SetupAttachment(Body); Tail->SetRelativeLocation(FVector(-250, 0, 62)); Tail->SetIntensityUnits(ELightUnits::Candelas); Tail->SetIntensity(0); Tail->SetAttenuationRadius(900); Tail->SetLightColor(FLinearColor(1, 0.03f, 0.015f)); Tail->SetCastShadows(false); Tail->SetVisibility(false);
 	Arm = CreateDefaultSubobject<USpringArmComponent>("Arm");
 	Arm->SetupAttachment(Body); Arm->SetRelativeLocation(FVector(0, 0, 130)); Arm->TargetArmLength = 620; Arm->bUsePawnControlRotation = true;
 	Arm->bEnableCameraLag = true; Arm->CameraLagSpeed = 14; Arm->ProbeSize = 14;
@@ -53,6 +56,8 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 	Track = 72; Base = 125.4f; WheelRadius = 31.3f; // every car is the hatchback for now, the police one too
 	const int32 Slot = Body->GetMaterialIndex(Coat);
 	if (UMaterialInstanceDynamic* M = Slot >= 0 ? Body->CreateDynamicMaterialInstance(Slot) : nullptr) M->SetVectorParameterValue(TEXT("Paint"), Paint);
+	const int32 Back = Body->GetMaterialIndex(TEXT("TailLight")), Front = Body->GetMaterialIndex(TEXT("HeadLight"));
+	TailGlass = Back >= 0 ? Body->CreateDynamicMaterialInstance(Back) : nullptr; HeadGlass = Front >= 0 ? Body->CreateDynamicMaterialInstance(Front) : nullptr; TailNow = -1;
 	UStaticMesh* W = LoadObject<UStaticMesh>(nullptr, *(FString(TEXT("/Game/City/Meshes/")) + Wheel));
 	for (UStaticMeshComponent* C : Wheels) C->SetStaticMesh(W);
 	Body->SetSimulatePhysics(true);
@@ -61,7 +66,7 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 }
 void ACtCar::SetRoute(int32 I, int32 J, int32 D, int32 InLane) { CrossI = I; CrossJ = J; Heading = D; Lane = InLane; Stage = 0; }
 float ACtCar::Speed() const { return FVector::DotProduct(Body->GetPhysicsLinearVelocity(), GetActorForwardVector()); }
-void ACtCar::SetNight(bool bNight) { for (USpotLightComponent* L : Beams) L->SetVisibility(bNight && Driver != ECtDriver::Empty); }
+void ACtCar::SetNight(bool bNight) { bDark = bNight; for (USpotLightComponent* L : Beams) L->SetVisibility(bNight && Driver != ECtDriver::Empty); }
 
 void ACtCar::Hurt(float Damage)
 {
@@ -75,9 +80,19 @@ void ACtCar::Tick(float Dt)
 	if (Driver == ECtDriver::Traffic || Driver == ECtDriver::Police) Drive(Dt);
 	if (Driver == ECtDriver::Empty) { Throttle = 0; Steer = 0; bHandbrake = true; }
 	Physics(FMath::Min(Dt, 0.05f));
-	Noise(Dt);
+	Noise(Dt); Lights(Dt);
 	HurtTimer -= Dt;
 	if (FMath::Abs(Speed()) > 350 && HurtTimer <= 0) HitPeople();
+}
+
+void ACtCar::Lights(float Dt)
+{	// lamps on after dark, brighter while slowing down
+	const bool bOn = Driver != ECtDriver::Empty; const float V = Speed(); const bool bSlowing = bOn && (Throttle * V < -20 || (bHandbrake && FMath::Abs(V) > 30) || (Driver != ECtDriver::Player && bHandbrake));
+	const float Want = !bOn ? 0 : bSlowing ? 1.f : bDark ? 0.25f : 0.f, Now = TailNow < 0 ? Want : FMath::FInterpTo(TailNow, Want, Dt, 14);
+	if (FMath::Abs(Now - TailNow) < 0.002f) return;
+	TailNow = Now; Tail->SetVisibility(bDark && Now > 0.01f); Tail->SetIntensity(Now * 16);
+	if (TailGlass) TailGlass->SetScalarParameterValue(TEXT("On"), Now * 26);
+	if (HeadGlass) HeadGlass->SetScalarParameterValue(TEXT("On"), bOn && bDark ? 14.f : 0.f);
 }
 
 UAudioComponent* ACtCar::Loop(const TCHAR* Name)

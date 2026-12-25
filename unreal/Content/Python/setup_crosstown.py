@@ -204,6 +204,11 @@ def material(name, d):
             dirt = g.code(side + 'float r = saturate((0.62 - Run.g) * 3.2); float p = saturate((Patch.g - 0.35) * 2.2); float low = saturate(1 - (Pos.z - 16) / 190); float splash = low * low * (0.55 + 0.45 * p); float d = saturate(r * 0.42 * (0.4 + 0.6 * p) + splash * 0.55 + (1 - p) * 0.16); return n.z > 0.7 ? 0.25 + 0.2 * p : d;', 1, Pos=pos, Up=up, Run=run, Patch=patch)
             col = g.code('float g = dot(Col, float3(0.3, 0.59, 0.11)); float3 aged = lerp(g.xxx, Col, 0.72) * float3(0.52, 0.47, 0.41); return lerp(Col * lerp(0.94, 1.08, Patch.g), aged, Dirt * %g);' % d['wall'], 3, Col=col, Dirt=dirt, Patch=patch)
             g.out(g.code('return saturate(Orm.g + Dirt * 0.18);', 1, Orm=orm, Dirt=dirt), P.MP_ROUGHNESS)
+        elif d.get('sheen'):   # worn, oily patches that shine, and a little damp after dark
+            patch = g.sample('T_Concrete_BC', g.code('return Pos.xy / 1700;', 2, Pos=g.node(unreal.MaterialExpressionWorldPosition)))
+            wet = g.code('return saturate((Patch.g - 0.35) * 2.2) * lerp(0.35, 1, Night);', 1, Patch=patch, Night=g.night())
+            g.out(g.code('return Orm.g * lerp(lerp(0.95, 0.72, Night), 0.34, Wet);', 1, Orm=orm, Wet=wet, Night=g.night()), P.MP_ROUGHNESS)
+            col = g.code('return Col * lerp(1, 0.78, Wet);', 3, Col=col, Wet=wet)
         else:
             g.out(orm, P.MP_ROUGHNESS, 'G')
         g.out(col, P.MP_BASE_COLOR)
@@ -246,7 +251,8 @@ def material(name, d):
         if 'glow' in d:
             glow = g.node(unreal.MaterialExpressionScalarParameter, parameter_name='Glow', default_value=d['glow'])
             paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
-            g.out(g.code('return %s * Paint.rgb * Glow * %s;' % (tint, 'Night * 0.3' if d.get('night') else '0.3' if d.get('always') else 'lerp(1, 0.25, Night)'), 3, Glow=glow, Paint=paint, Night=g.night()), P.MP_EMISSIVE_COLOR)
+            on = g.node(unreal.MaterialExpressionScalarParameter, parameter_name='On', default_value=0.0)   # set on cars that are driven
+            g.out(g.code('return %s * (Paint.rgb * Glow * %s + On);' % (tint, 'Night * 0.3' if d.get('night') else '0.3' if d.get('always') else 'lerp(1, 0.25, Night)'), 3, On=on, Glow=glow, Paint=paint, Night=g.night()), P.MP_EMISSIVE_COLOR)
     g.done(('MATUSAGE_INSTANCED_STATIC_MESHES',) if d.get('clear') else ('MATUSAGE_INSTANCED_STATIC_MESHES', 'MATUSAGE_NANITE'))
 
 

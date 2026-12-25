@@ -6,7 +6,8 @@
    0.42,
    0.42,
    0.44
-  ]
+  ],
+  "sheen": 1
  },
  "Pavement": {
   "tex": "Pavement",
@@ -491,7 +492,7 @@
   ],
   "rough": 0.5,
   "metal": 0.0,
-  "glow": 25,
+  "glow": 0.4,
   "night": 1
  },
  "TailLight": {
@@ -502,7 +503,7 @@
   ],
   "rough": 0.2,
   "metal": 0.0,
-  "glow": 2.2,
+  "glow": 0.5,
   "night": 1
  },
  "SignalGreen": {

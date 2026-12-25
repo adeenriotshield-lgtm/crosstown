@@ -53,6 +53,11 @@ private:
 	void SteerTo(const FVector2D& P, float Want);
 	UPROPERTY() TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY() TArray<TObjectPtr<USpotLightComponent>> Beams;
+	UPROPERTY() TObjectPtr<class UPointLightComponent> Tail; // the red glow on the road behind
+	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> TailGlass;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HeadGlass;
+	bool bDark = false; float TailNow = -1;
+	void Lights(float Dt);
 	UPROPERTY() TObjectPtr<ACtCity> City;
 	float Track = 80, Base = 138, WheelRadius = 34.5f, SteerNow = 0, Spin = 0, HurtTimer = 0;
 	int32 CrossI = 0, CrossJ = 0, Heading = 0, NextHeading = 0, Lane = 1, Stage = 0;

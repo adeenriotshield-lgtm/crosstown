@@ -72,7 +72,19 @@ void ACtController::Check(float Dt)
 	if (Now()) Show([this]() { PageGraphics(); });
 	if (Now()) Shot(TEXT("12_graphics.png"));
 	if (Now()) CloseAll();
-	if (Now()) { UE_LOG(LogTemp, Display, TEXT("CtCheck %.1f pictures a second"), 1 / FMath::Max(0.001f, Pace)); M->Sky->Hour = 17.55f; }
+	// how fast it can go with the limit off, at three render scales
+	static const float Scales[] = {70, 80, 100};
+	for (int32 K = 0; K < 3; K++)
+	{
+		if (Now()) { ConsoleCommand(TEXT("t.MaxFPS 0")); ConsoleCommand(FString::Printf(TEXT("r.ScreenPercentage %d"), (int32)Scales[K])); }
+		if (Now()) Pace = 0.02f;
+		if (Now()) UE_LOG(LogTemp, Display, TEXT("CtCheck scale %d: %.1f pictures a second"), (int32)Scales[K], 1 / FMath::Max(0.001f, Pace));
+	}
+	if (Now()) { ConsoleCommand(TEXT("t.MaxFPS 60")); ConsoleCommand(TEXT("r.ScreenPercentage 80")); }
+	if (Now()) Show([this]() { PagePicture(); });
+	if (Now()) Shot(TEXT("15_picture.png"));
+	if (Now()) CloseAll();
+	if (Now()) M->Sky->Hour = 17.2f;
 	if (Now()) Shot(TEXT("13_sunset.png"));
 	if (Now()) M->Sky->Hour = 22;
 	if (Now()) Shot(TEXT("14_night.png"));

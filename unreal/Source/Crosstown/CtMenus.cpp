@@ -579,6 +579,7 @@ void ACtController::PageSettings()
 {
 	UCtSave* S = Mode()->Prefs(); Begin(TEXT("Settings")); Page.bFull = bTitle;
 	Row(TEXT("Graphics"), TEXT(""), [this]() { Show([this]() { PageGraphics(); }); }, true, TEXT("Shadows, lighting, textures and how sharp the picture is."));
+	Row(TEXT("Picture"), TEXT(""), [this]() { Show([this]() { PagePicture(); }); }, true, TEXT("Colour, glow, film grain, motion blur and smooth edges."));
 	Row(TEXT("Display"), TEXT(""), [this]() { WantMode = -1; Show([this]() { PageDisplay(); }); }, true, TEXT("Window, resolution, vertical sync and frame rate."));
 	Row(TEXT("Controls and camera"), TEXT(""), [this]() { Show([this]() { PageControls(); }); }, true, TEXT("Look speed, inverted look and field of view."));
 	Option(TEXT("Volume"), Mode()->SoundOn() ? Percent(S->Volume) : FString(TEXT("Off")), [this, S](int32 D) { const int32 Was = Mode()->SoundOn() ? FMath::RoundToInt32(S->Volume * 10) : 0, V = FMath::Clamp(Was + D, 0, 10); S->bSound = V > 0; if (V) S->Volume = V / 10.f; Mode()->SaveGame(); });
@@ -592,7 +593,7 @@ static const FCtQuality Qualities[] = {
 	{TEXT("Textures"), TEXT("Surface detail. Uses graphics memory more than speed."), &UGameUserSettings::GetTextureQuality, &UGameUserSettings::SetTextureQuality, 3},
 	{TEXT("Edges"), TEXT("Smooths jagged edges and fills in detail when render scale is below 100%."), &UGameUserSettings::GetAntiAliasingQuality, &UGameUserSettings::SetAntiAliasingQuality, 3},
 	{TEXT("Effects"), TEXT("Sky, haze and lights in the air."), &UGameUserSettings::GetVisualEffectQuality, &UGameUserSettings::SetVisualEffectQuality, 2},
-	{TEXT("Post processing"), TEXT("Glow, motion blur and lens effects."), &UGameUserSettings::GetPostProcessingQuality, &UGameUserSettings::SetPostProcessingQuality, 2},
+	{TEXT("Post processing"), TEXT("Glow, motion blur and lens effects."), &UGameUserSettings::GetPostProcessingQuality, &UGameUserSettings::SetPostProcessingQuality, 3},
 	{TEXT("View distance"), TEXT("How far away small things are drawn."), &UGameUserSettings::GetViewDistanceQuality, &UGameUserSettings::SetViewDistanceQuality, 2},
 	{TEXT("Shading"), TEXT("Detail in how surfaces take the light."), &UGameUserSettings::GetShadingQuality, &UGameUserSettings::SetShadingQuality, 2}};
 static FString Level(int32 N) { static const TCHAR* const L[] = {TEXT("Low"), TEXT("Medium"), TEXT("High"), TEXT("Epic"), TEXT("Cinematic")}; return N < 0 ? TEXT("Custom") : L[FMath::Min(N, 4)]; }
@@ -601,11 +602,26 @@ static float Scale(const UGameUserSettings* G) { float Part = 0, Now = 0, Low = 
 void ACtController::PageGraphics()
 {
 	UGameUserSettings* G = UGameUserSettings::GetGameUserSettings(); Begin(TEXT("Graphics"), TEXT("Changes show straight away. If the game stutters, lower render scale first, then lighting.")); Page.bFull = bTitle; if (!G) { Row(TEXT("Back"), TEXT(""), [this]() { Back(); }); return; }
-	int32 All = (G->*Qualities[0].Get)(); bool bBest = FMath::RoundToInt32(Scale(G)) == 70; for (const FCtQuality& Q : Qualities) { const int32 N = (G->*Q.Get)(); if (N != All) All = -1; bBest = bBest && N == Q.Best; }
-	Row(TEXT("Recommended"), bBest ? TEXT("In use") : TEXT(""), [this, G]() { for (const FCtQuality& Q : Qualities) (G->*Q.Set)(Q.Best); G->SetResolutionScaleValueEx(70); Keep(G); Mode()->Play(TEXT("good")); Redraw(); }, true, TEXT("A balance for an RTX 3060 class card at 1080p."));
+	int32 All = (G->*Qualities[0].Get)(); bool bBest = FMath::RoundToInt32(Scale(G)) == 80; for (const FCtQuality& Q : Qualities) { const int32 N = (G->*Q.Get)(); if (N != All) All = -1; bBest = bBest && N == Q.Best; }
+	Row(TEXT("Recommended"), bBest ? TEXT("In use") : TEXT(""), [this, G]() { for (const FCtQuality& Q : Qualities) (G->*Q.Set)(Q.Best); G->SetResolutionScaleValueEx(80); Keep(G); Mode()->Play(TEXT("good")); Redraw(); }, true, TEXT("A balance for an RTX 3060 class card at 1080p."));
 	Option(TEXT("Everything"), Level(All), [G, All](int32 D) { const int32 N = All < 0 ? (D > 0 ? 3 : 0) : (All + D + 4) % 4; for (const FCtQuality& Q : Qualities) (G->*Q.Set)(N); Keep(G); }, TEXT("Sets every line below at once, apart from render scale."));
 	Option(TEXT("Render scale"), FString::FromInt(FMath::RoundToInt32(Scale(G))) + TEXT("%"), [G](int32 D) { int32 N = FMath::RoundToInt32(Scale(G) / 5) * 5 + D * 5; N = N > 100 ? 50 : N < 50 ? 100 : N; G->SetResolutionScaleValueEx((float)N); Keep(G); }, TEXT("How much of the screen's resolution is really drawn. Lower is faster and softer."));
 	for (const FCtQuality& Q : Qualities) { const FCtQuality* P = &Q; Option(Q.Name, Level((G->*Q.Get)()), [G, P](int32 D) { (G->*P->Set)((FMath::Clamp((G->*P->Get)(), 0, 3) + D + 4) % 4); Keep(G); }, Q.Note); }
+	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
+}
+void ACtController::PagePicture()
+{
+	UCtSave* S = Mode()->Prefs(); Begin(TEXT("Picture"), TEXT("Changes show straight away.")); Page.bFull = bTitle;
+	static const TCHAR* const Styles[] = {TEXT("Summer"), TEXT("Natural"), TEXT("Old film")}; static const TCHAR* const Ways[] = {TEXT("TSR"), TEXT("TAA"), TEXT("FXAA"), TEXT("Off")};
+	const auto Step = [this](float& V, int32 D) { V = FMath::Clamp(FMath::RoundToInt32(V * 4) + D, 0, 8) / 4.f; Mode()->SaveGame(); };
+	Option(TEXT("Colour"), Styles[FMath::Clamp(S->Colour, 0, 2)], [this, S](int32 D) { S->Colour = (S->Colour + D + 3) % 3; Mode()->SaveGame(); }, TEXT("Summer is warm and sunny. Natural leaves colours alone. Old film is faded."));
+	Option(TEXT("Glow"), Percent(S->Glow), [S, Step](int32 D) { Step(S->Glow, D); }, TEXT("How much bright lights and the sun bleed into the picture."));
+	Option(TEXT("Film grain"), Percent(S->Grain), [S, Step](int32 D) { Step(S->Grain, D); }, TEXT("Fine noise, strongest in the shadows."));
+	Option(TEXT("Motion blur"), Percent(S->Blur), [S, Step](int32 D) { Step(S->Blur, D); });
+	Option(TEXT("Lens effects"), S->bLens ? TEXT("On") : TEXT("Off"), [this, S](int32) { S->bLens = !S->bLens; Mode()->SaveGame(); }, TEXT("Darker corners, a hint of flare and colour at the edges."));
+	Option(TEXT("Smooth edges"), Ways[FMath::Clamp(S->Smooth, 0, 3)], [this, S](int32 D) { S->Smooth = (S->Smooth + D + 4) % 4; Mode()->SaveGame(); }, TEXT("TSR looks best. FXAA is fastest but shimmers."));
+	Option(TEXT("Sharpness"), Percent(S->Sharp), [S, Step](int32 D) { Step(S->Sharp, D); });
+	Row(TEXT("Reset these"), TEXT(""), [this, S]() { S->Colour = S->Smooth = 0; S->Glow = S->Grain = S->Blur = S->Sharp = 1; S->bLens = true; Mode()->SaveGame(); Mode()->Play(TEXT("good")); Redraw(); });
 	Row(TEXT("Back"), TEXT(""), [this]() { Back(); });
 }
 void ACtController::PageDisplay()
