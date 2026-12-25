@@ -209,6 +209,7 @@ void ACtHUD::DrawHUD()
 		const double D = FVector::Dist(S.At, Me->GetActorLocation()); if (D > 520) continue;
 		const FVector P = Canvas->Project(S.At + FVector(0, 0, 46)); if (P.Z <= 0) continue;
 		const int64 Price = R.Price(S.Good); const float A = (float)FMath::Clamp((520 - D) / 160, 0.0, 1.0); FLinearColor Ink = White, Cost = !Price ? Dim : Price < R.Lo(S.Good) ? Green : Price > R.Hi(S.Good) ? Bad : Amber; Ink.A = Cost.A = A;
+		const float TagW = FMath::Max(Wide(UTF8_TO_TCHAR(R.Name(S.Good).c_str()), 19, true), 60.f) + 16; Block((float)P.X / K - TagW / 2, (float)P.Y / K - 26, TagW, 48, FLinearColor(0.015f, 0.015f, 0.02f, 0.82f * A));
 		Write(UTF8_TO_TCHAR(R.Name(S.Good).c_str()), (float)P.X / K, (float)P.Y / K - 22, 19, Ink, 0.5f); Write(Price ? Usd(Price) : FString(TEXT("Sold out")), (float)P.X / K, (float)P.Y / K, 19, Cost, 0.5f);
 	}
 	if (const int32 New = Mode->Unread()) { const FString T = FString::Printf(TEXT("T  %d new %s"), New, New == 1 ? TEXT("text") : TEXT("texts")); const float TW = Wide(T, 22, true) + 28; Block(36, 1080 - 36 - 210 - 22 - 48, TW, 36, FLinearColor(0.02f, 0.2f, 0.62f, 0.85f)); Write(T, 50, 1080 - 36 - 210 - 22 - 43, 22, White); }

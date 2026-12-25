@@ -106,12 +106,12 @@ def person(name, d):
         paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
         g.out(g.code('return Tex.rgb * lerp(float3(1, 1, 1), Paint.rgb, Mask.r);', 3, Tex=tex, Paint=paint, Mask=g.sample(t + '_M', uv, unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)), P.MP_BASE_COLOR)
     else:
-        g.out(tex, P.MP_BASE_COLOR, 'RGB')
+        g.out(g.code('return lerp(dot(Tex.rgb, float3(0.3, 0.59, 0.11)).xxx, Tex.rgb, 0.8) * 0.85;', 3, Tex=tex) if kind == 'skin' else tex, P.MP_BASE_COLOR, '' if kind == 'skin' else 'RGB')
     if d.get('normal'):
         g.out(g.sample(t + '_N', uv, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
     if kind == 'skin':   # light passes a little way into skin
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_PREINTEGRATED_SKIN)
-        g.out(g.code('return Tex.rgb * float3(0.75, 0.3, 0.2);', 3, Tex=tex), P.MP_SUBSURFACE_COLOR)
+        g.out(g.code('return Tex.rgb * float3(0.22, 0.07, 0.045);', 3, Tex=tex), P.MP_SUBSURFACE_COLOR)
         g.out(g.node(unreal.MaterialExpressionConstant, r=.35), P.MP_OPACITY)
     g.out(g.node(unreal.MaterialExpressionConstant, r=d['rough']), P.MP_ROUGHNESS)
     g.done(('MATUSAGE_SKELETAL_MESH',))

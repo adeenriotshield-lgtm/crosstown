@@ -121,7 +121,7 @@ def park(X, Y):
     for _ in range(26):
         x, y = rng.uniform(-33, 33), rng.choice([-1, 1]) * rng.uniform(9, 23)
         if abs(x) > 5 and not (x > 12 and x < 28 and y < -12): put('SM_Tree', X + x, Y + y, CURB, rng.uniform(0, 6.28), (rng.uniform(.9, 1.5),) * 3)
-    [put('SM_Jacaranda', X + a, Y + b, CURB, a, (1, 1, 1)) for a, b in ((-24, 17), (24, 17), (-24, -17))]; station(X, Y)
+    [put('SM_Jacaranda', X + a, Y + b, CURB, a, (1, 1, 1)) for a, b in ((-24, 17), (24, 17))]; station(X, Y)
 def station(X, Y):
     put('SM_Metro', X + 20, Y - 23.5, CURB, 0); put('SM_Path', X + 20, Y - 21, CURB + .03, 0, (9, 13, 1)); SPOTS.append(('metro', X + 20, Y - 29.2, 'Metro')); SPOTS.append(('start', X + 12, Y - 29.5, ''))
 
@@ -130,7 +130,7 @@ def side(x, y, dx, dy, L):   # one kerb: (x, y) start, direction, length; the ro
     yaw = math.atan2(dy, dx); nx, ny = dy, -dx; at = lambda t, o: (x + dx * t + nx * o, y + dy * t + ny * o)
     palms = rng.random() < .5; bloom = rng.random() < .55; o = -.75
     for t in np.arange(9, L - 6, 23.): p = at(t, o); put('SM_StreetLamp', *p, CURB, yaw); LAMPS.append((p[0] + nx * 2.5, p[1] + ny * 2.5, 8.1))
-    for t in np.arange(16, L - 9, 11.5): p = at(t, o - .25); k = 'SM_PalmTall' if palms else 'SM_Jacaranda' if bloom else 'SM_Tree'; put(k, *p, CURB, rng.uniform(0, 6.28), (rng.uniform(.8, 1.05) * (.62 if bloom and not palms else 1),) * 3)
+    for t in np.arange(16, L - 9, 11.5): p = at(t, o - .25); k = 'SM_PalmTall' if palms else 'SM_Jacaranda' if bloom else 'SM_Tree'; put(k, *p, CURB, rng.uniform(0, 6.28), (rng.uniform(.85, 1.05) * (.8 if bloom and not palms else 1),) * 3)
     for n, c in (('SM_Bin' if rng.random() < .6 else 'SM_BinRust', 2), ('SM_Hydrant', 1), ('SM_NewsBox', 1), ('SM_UtilityBox', 1), ('SM_UtilityBox2', 1)):
         for _ in range(c): put(n, *at(rng.uniform(11, L - 9), o + .05), CURB, yaw)
     put('SM_Manhole', *at(rng.uniform(14, L - 12), 4.6), .012, rng.uniform(0, 6)); taken = (-9, -9)

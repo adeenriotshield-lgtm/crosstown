@@ -95,7 +95,7 @@ if os.path.isfile(H + '/Art/Meshes/SM_Register.ctm'):
         q = Mesh()
         if g in (0, 1, 6, 7): brick(q, ('SignWhite', 'BunBrown', 'Bark', 'Wood')[(0, 1, 6, 7).index(g)], 7 + g % 3)
         elif g in (5, 8, 9): [J(q, x, y, .075, .2, {5: 'BunBrown', 8: 'Grass', 9: 'DryLeaf'}[g]) for x, y in ((-.12, .05), (.08, .07), (0, -.1))]
-        else: [(q.cyl(('Beacon', 'YellowPaint', 'SkyPaint', 'BluePaint', 'RedPaint')[g % 5], x, y, 0, .1, .034, seg=12), q.cyl('SignWhite', x, y, .1, .125, .036, seg=12)) for x in (-.14, -.05, .05, .14) for y in (-.08, .02, .12)]
+        else: [(q.cyl(('Black', 'YellowPaint', 'SkyPaint', 'BluePaint', 'RedPaint')[g % 5], x, y, 0, .1, .034, seg=12), q.cyl('SignWhite', x, y, .1, .125, .036, seg=12)) for x in (-.14, -.05, .05, .14) for y in (-.08, .02, .12)]
         q.box('SignWhite', -.13, .13, -.235, -.225, 0, .09); put('SM_Good_%d' % g, q, 0)
     KEEPER = {'smoke': (0, 6.05), 'shark': (0, 6.0), 'guns': (0, 5.8), 'pub': (0, 5.8), 'bank': (0, 5.8), 'kitchen': (0, 5.8)}; DESK = {'smoke': 4.2, 'guns': 3.4, 'pub': 2.9, 'bank': 3.6, 'shark': 3.3, 'kitchen': 3.6}
 def pictures(folder):

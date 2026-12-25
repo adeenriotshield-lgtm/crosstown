@@ -97,7 +97,7 @@ bool ACtCity::Build(int32 InPlace)
 		Wall->SetRelativeLocation(FVector((X0 + X1) / 2, (Y0 + Y1) / 2, 0));
 		Wall->RegisterComponent();
 	}
-	if (UStaticMesh* Ring = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_Marker"))) for (const FCtSpot& S : Spots) if (S.Name.Len())
+	if (UStaticMesh* Ring = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_Marker"))) for (const FCtSpot& S : Spots) if (S.Name.Len() && !S.bShop) // a shop has its sign and its keeper
 	{
 		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this);
 		M->SetStaticMesh(Ring); M->SetCollisionEnabled(ECollisionEnabled::NoCollision); M->SetCastShadow(false);
@@ -107,7 +107,7 @@ bool ACtCity::Build(int32 InPlace)
 	for (const FCtSpot& S : Spots) if (S.bShop) // shops are lit day and night
 	{
 		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
-		L->SetMobility(EComponentMobility::Movable); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(16); L->SetLightColor(FLinearColor(1, 0.9f, 0.76f)); L->SetAttenuationRadius(900); L->SetCastShadows(false);
+		L->SetMobility(EComponentMobility::Movable); L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(7); L->SetLightColor(FLinearColor(1, 0.93f, 0.84f)); L->SetAttenuationRadius(900); L->SetCastShadows(false);
 		L->SetupAttachment(RootComponent); L->SetWorldLocation(S.At + FVector(0, 0, 300)); L->RegisterComponent();
 	}
 	// a pool of real lights that follows the player; the lamps further away only glow

@@ -42,7 +42,7 @@ void ACtController::Check(float Dt)
 	const FCtSpot* Shop = M->City->Spots.FindByPredicate([](const FCtSpot& S) { return S.bShop && S.Kind == TEXT("dealer"); }); const FVector Inward = Shop ? (Shop->Keeper - Shop->At).GetSafeNormal2D() : FVector(1, 0, 0); const float InYaw = (float)Inward.Rotation().Yaw;
 	if (Now()) M->StartRun(0);
 	if (Now()) CloseAll();
-	if (Now()) { M->Rules.Q.clear(); M->Rules.Cash = 60000; CloseAll(); Feet(TEXT("standing")); if (C) SetControlRotation(FRotator(-4, C->GetActorRotation().Yaw + 180, 0)); }
+	if (Now()) { M->Rules.Q.clear(); M->Rules.Cash = 60000; CloseAll(); Feet(TEXT("standing")); M->Sky->Hour = 15.5f; if (C) SetControlRotation(FRotator(-4, C->GetActorRotation().Yaw + 180, 0)); }
 	if (Now()) Shot(TEXT("01_player.png"));
 	if (Now() && Shop) Go(Shop->At - Inward * 1500, InYaw, 3);
 	if (Now()) Shot(TEXT("02_shop_front.png"));
@@ -62,6 +62,7 @@ void ACtController::Check(float Dt)
 	if (Now()) Shot(TEXT("08_exit.png"));
 	if (Now()) { if (ACtCar* Car = Cast<ACtCar>(GetPawn())) Car->SetActorLocation(M->City->Exits[0].At + M->City->Exits[0].Out * 200 + FVector(0, 0, 12), false, nullptr, ETeleportType::TeleportPhysics); AtExit(); }
 	if (Now()) Shot(TEXT("09_where_to.png"));
+	if (Now()) M->Sky->Hour = 11;
 	if (Now()) { bAtExit = false; M->DriveTo(4); }
 	if (Now()) { M->Rules.Q.clear(); M->Rules.Fight.On = false; CloseAll(); UE_LOG(LogTemp, Display, TEXT("CtCheck arrived at place %d, day %d, driving %d"), M->City->Place, M->Rules.Day, InCar() ? 1 : 0); }
 	if (Now()) Shot(TEXT("10_arrived.png"));

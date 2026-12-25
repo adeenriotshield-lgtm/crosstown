@@ -1,4 +1,5 @@
 #include "CtGameMode.h"
+#include "AssetCompilingManager.h"
 #include "CtCar.h"
 #include "CtCharacter.h"
 #include "CtCity.h"
@@ -52,10 +53,13 @@ void ACtGameMode::LoadPlace(int32 Place)
 	if (!City->Build(Place)) Say(TEXT("The city files are missing. Close Unreal and run Setup.bat."), 60);
 	for (const FCtSpot& S : City->Spots) if (S.Name.Len() && S.Kind != TEXT("metro"))
 	{
-		const FTransform At(FRotator(0, S.bShop ? S.Facing : FMath::FRandRange(0.f, 360.f), 0), (S.bShop ? S.Keeper : S.At) + FVector(0, 0, 97));
-		if (ACtNpc* N = GetWorld()->SpawnActorDeferred<ACtNpc>(ACtNpc::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn)) { N->FinishSpawning(At); N->Setup(City, false, true); Keepers.Add(N); }
+		const FTransform At(FRotator(0, S.bShop ? S.Facing : FMath::FRandRange(0.f, 360.f), 0), S.bShop ? S.Keeper + FVector(0, 0, 94.5) : S.At + FVector(0, 0, 97)); // a keeper stands still behind the counter
+		if (ACtNpc* N = GetWorld()->SpawnActorDeferred<ACtNpc>(ACtNpc::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn)) { N->FinishSpawning(At); N->Setup(City, false, true); if (S.bShop) N->GetCharacterMovement()->DisableMovement(); Keepers.Add(N); }
 	}
 	GoTo(TEXT("start"));
+#if WITH_EDITOR
+	FAssetCompilingManager::Get().FinishAllCompilation(); // the first start after an import: drawing half-prepared meshes can hang the graphics card
+#endif
 }
 void ACtGameMode::StartPlay() { EnsureWorld(); Super::StartPlay(); }
 void ACtGameMode::RestartPlayer(AController* Player)
