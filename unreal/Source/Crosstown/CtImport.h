@@ -16,7 +16,7 @@ public:
 	/** Reads a mesh file and makes, or remakes, the asset PackagePath/Name. Materials are looked up as MaterialPath/M_<name>. */
 	UFUNCTION(BlueprintCallable, Category = "Crosstown")
 	static UStaticMesh* ImportMesh(const FString& File, const FString& PackagePath, const FString& Name, const FString& MaterialPath, bool bNanite);
-	/** Reads a .ctp person made by ArtTools/people.py. The new mesh is a copy of Like, so it keeps that skeleton and its animations. */
+	/** Reads a .ctp person made by ArtTools/people.py. It shares Like's skeleton, so the same animations fit. */
 	UFUNCTION(BlueprintCallable, Category = "Crosstown")
 	static USkeletalMesh* ImportPerson(const FString& File, const FString& PackagePath, const FString& Name, const FString& MaterialPath, USkeletalMesh* Like);
 };

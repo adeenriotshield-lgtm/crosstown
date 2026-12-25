@@ -9,8 +9,8 @@
 #include "BoneWeights.h"
 #include "MeshDescription.h"
 #include "ReferenceSkeleton.h"
-#include "Rendering/SkeletalMeshLODImporterData.h"
 #include "SkeletalMeshAttributes.h"
+#include "StaticToSkeletalMeshConverter.h"
 #include "StaticMeshAttributes.h"
 #include "UObject/Package.h"
 #include "UObject/UnrealType.h"
@@ -127,14 +127,11 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 	UPackage* Package = CreatePackage(*(PackagePath / Name));
 	Package->FullyLoad();
 	const bool bNew = FindObject<USkeletalMesh>(Package, *Name) == nullptr;
-	USkeletalMesh* Mesh = DuplicateObject<USkeletalMesh>(Like, Package, *Name); // over the old one, if there is one
-	Mesh->SetFlags(RF_Public | RF_Standalone);
-	{
-	FScopedSkeletalMeshPostEditChange Hold(Mesh); // builds the mesh once, at the end
-	Mesh->SetNumSourceModels(1);
+	USkeletalMesh* Mesh = NewObject<USkeletalMesh>(Package, *Name, RF_Public | RF_Standalone); // over the old one, if there is one
+	Mesh->SetSkeleton(Like->GetSkeleton());
 
 	// the joints move to this body's; their directions stay the mannequin's
-	FReferenceSkeleton Ref = Mesh->GetRefSkeleton();
+	FReferenceSkeleton Ref = Like->GetRefSkeleton();
 	TArray<FTransform> World;
 	{
 		FReferenceSkeletonModifier Change(Ref, Mesh->GetSkeleton());
@@ -147,9 +144,6 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 			Change.UpdateRefPoseTransform(I, Local);
 		}
 	}
-	Mesh->SetRefSkeleton(Ref);
-	Mesh->GetRefBasesInvMatrix().Reset();
-	Mesh->CalculateInvRefMatrices();
 
 	TArray<int32> Used; for (int32 I = 0, N = Int(); I < N; I++) Used.Add(FMath::Max(0, Ref.FindBoneIndex(FName(*Text()))));
 	FMeshDescription Desc;
@@ -160,7 +154,7 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 	TVertexInstanceAttributesRef<FVector2f> UVs = Attr.GetVertexInstanceUVs();
 	TPolygonGroupAttributesRef<FName> Slots = Attr.GetPolygonGroupMaterialSlotNames();
 	FSkinWeightsVertexAttributesRef Skin = Attr.GetVertexSkinWeights();
-	TArray<FSkeletalMaterial> Materials; FBox Bounds(ForceInit);
+	TArray<FSkeletalMaterial> Materials;
 	for (int32 P = 0; P < Parts; P++)
 	{
 		const FString Mat = Text(); const int32 VertCount = Int(), TriCount = Int();
@@ -173,7 +167,7 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 		for (int32 I = 0; I < VertCount; I++)
 		{
 			const FVertexID Id = Desc.CreateVertex(); Ids.Add(Id);
-			Positions[Id] = FVector3f(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]); Bounds += FVector(Positions[Id]);
+			Positions[Id] = FVector3f(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]);
 			TArray<UE::AnimationCore::FBoneWeight> Pull;
 			for (int32 K = 0; K < 4; K++) if (W[I * 4 + K] > 0.001f) Pull.Add(UE::AnimationCore::FBoneWeight((FBoneIndexType)Used[B[I * 4 + K]], W[I * 4 + K]));
 			Skin.Set(Id, Pull);
@@ -189,17 +183,10 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 			Desc.CreateTriangle(Group, Corners);
 		}
 	}
-	Mesh->SetMaterials(Materials);
-	if (FSkeletalMeshLODInfo* Info = Mesh->GetLODInfo(0))
-	{
-		Info->BuildSettings.bRecomputeNormals = false; Info->BuildSettings.bRecomputeTangents = true; Info->BuildSettings.bUseMikkTSpace = true; Info->BuildSettings.bUseFullPrecisionUVs = true;
-		Info->LODMaterialMap.Reset(); Info->ReductionSettings.NumOfTrianglesPercentage = 1; Info->ReductionSettings.NumOfVertPercentage = 1;
-	}
-	Mesh->CreateMeshDescription(0, MoveTemp(Desc));
-	Mesh->CommitMeshDescription(0);
-	Mesh->SetPostProcessAnimBlueprint(nullptr); // its corrections are shaped for the mannequin's own body
-	Mesh->SetImportedBounds(FBoxSphereBounds(Bounds));
-	}
+	FStaticToSkeletalMeshConverter::FInitializationParams How; How.Materials = Materials;
+	TArray<const FMeshDescription*> Lods; Lods.Add(&Desc);
+	if (!FStaticToSkeletalMeshConverter::InitializeSkeletalMeshFromMeshDescriptions(Mesh, Lods, Ref, How)) return nullptr;
+	Mesh->SetPhysicsAsset(Like->GetPhysicsAsset()); // lets them fall over; the mannequin's corrective animation is left out on purpose
 	Mesh->MarkPackageDirty();
 	if (bNew) FAssetRegistryModule::AssetCreated(Mesh);
 	return Mesh;
