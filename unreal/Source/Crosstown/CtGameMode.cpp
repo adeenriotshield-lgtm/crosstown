@@ -341,7 +341,7 @@ void ACtGameMode::Traffic()
 		if (Gap < 4500 || Gap > 21000 || !OutOfSight(GetWorld(), At, 4500, 13000)) continue;
 		bool bFree = true; for (ACtCar* C : Cars) if (IsValid(C) && FVector::Dist2D(C->GetActorLocation(), At) < 900) { bFree = false; break; }
 		if (!bFree) continue;
-		static const FLinearColor Paints[] = {FLinearColor(0.8f, 0.8f, 0.78f), FLinearColor(0.02f, 0.02f, 0.025f), FLinearColor(0.32f, 0.33f, 0.35f), FLinearColor(0.42f, 0.02f, 0.02f), FLinearColor(0.03f, 0.07f, 0.22f), FLinearColor(0.75f, 0.5f, 0.03f)};
+		static const FLinearColor Paints[] = {FLinearColor(0.8f, 0.8f, 0.78f), FLinearColor(0.02f, 0.02f, 0.025f), FLinearColor(0.32f, 0.33f, 0.35f), FLinearColor(0.42f, 0.02f, 0.02f), FLinearColor(0.03f, 0.07f, 0.22f), FLinearColor(0.1f, 0.13f, 0.11f)};
 		const Ct::Vec W = Ct::Grid::Dir(D);
 		if (ACtCar* C = SpawnCar(TEXT("SM_CarHatch"), Paints[FMath::RandRange(0, 5)], FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Traffic)) { C->SetRoute(I, J, D, L); C->Body->SetPhysicsLinearVelocity(FVector(W.X, W.Y, 0) * 800); Count++; }
 	}

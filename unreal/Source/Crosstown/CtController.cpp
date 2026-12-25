@@ -32,6 +32,7 @@ void ACtController::BeginPlay()
 /** Started with -CtCheck: walks through the new things, takes a picture of each and quits. Use -saveddirsuffix=Check with it to leave the real save alone. */
 void ACtController::Check(float Dt)
 {
+	static float Pace = 0.02f; const float Took = (float)FApp::GetDeltaTime(); if (Took < 0.2f) Pace += (Took - Pace) * 0.02f;
 	ACtGameMode* M = Mode(); if (!M || !GetPawn() || !M->City || M->RideLeft() > 0 || (CheckFor += (float)FApp::GetDeltaTime()) < (CheckStep ? 2.f : 12.f)) return;
 	CheckFor = 0; int32 N = 0; const int32 At = CheckStep++; ACtCharacter* C = Cast<ACtCharacter>(GetPawn());
 	UE_LOG(LogTemp, Display, TEXT("CtCheck step %d, menu %d, paused %d"), At, bMenu ? 1 : 0, GetWorld()->IsPaused() ? 1 : 0);
@@ -71,6 +72,10 @@ void ACtController::Check(float Dt)
 	if (Now()) Show([this]() { PageGraphics(); });
 	if (Now()) Shot(TEXT("12_graphics.png"));
 	if (Now()) CloseAll();
+	if (Now()) { UE_LOG(LogTemp, Display, TEXT("CtCheck %.1f pictures a second"), 1 / FMath::Max(0.001f, Pace)); M->Sky->Hour = 17.55f; }
+	if (Now()) Shot(TEXT("13_sunset.png"));
+	if (Now()) M->Sky->Hour = 22;
+	if (Now()) Shot(TEXT("14_night.png"));
 	if (Now()) { UE_LOG(LogTemp, Display, TEXT("CtCheck finished")); UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false); }
 }
 

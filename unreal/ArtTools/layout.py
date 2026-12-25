@@ -139,7 +139,7 @@ def park(X, Y):
 def station(X, Y):
     put('SM_Metro', X + 20, Y - 23.5, CURB, 0); put('SM_Path', X + 20, Y - 21, CURB + .03, 0, (9, 13, 1)); SPOTS.append(('metro', X + 20, Y - 29.2, 'Metro')); SPOTS.append(('start', X + 12, Y - 29.5, ''))
 
-PAINT = [(.82, .82, .8), (.03, .03, .035), (.35, .36, .38), (.5, .03, .03), (.04, .09, .25), (.12, .2, .15), (.6, .5, .32), (.75, .32, .05)]
+PAINT = [(.82, .82, .8), (.03, .03, .035), (.35, .36, .38), (.5, .03, .03), (.04, .09, .25), (.12, .2, .15), (.3, .27, .22), (.1, .1, .11)]
 def light(x, y, z, yaw, nx=0, ny=1):   # old lanterns in Downtown, Venice and Westwood, tall lights elsewhere
     if PLACE in (3, 5, 6): put('SM_StreetLantern', x, y, z, yaw + math.pi / 2); LAMPS.append((x + nx * .55, y + ny * .55, z + 4.7))
     else: put('SM_StreetLamp', x, y, z, yaw); LAMPS.append((x + nx * 2.55, y + ny * 2.55, z + 8.3))
