@@ -48,10 +48,10 @@ float3 d = float3(-v.xy, max(v.z, 0.05)); float2 box = float2(%(w)g, 1.5); float
 d.xy += 0.00013; float2 side = (sign(d.xy) * box - p) / d.xy; float t = min(min(side.x, side.y), %(deep)g / d.z);
 float k = floor(Rnd * %(n)g); %(pick)s float turn = k < %(flip)d && frac(Rnd * 77.7) > 0.5 ? -1 : 1; float2 at = float2(fmod(k, %(c)d), floor(k / %(c)d));'''
 FAR = ROOM + '''
-float3 hit = float3(p + d.xy * t, d.z * t); float2 s = hit.xy * %(cam)g / (%(cam)g + hit.z) / box; s.x *= turn; s = clamp(s * 0.5 + 0.5, 0.004, 0.996); return (s + at) / float2(%(c)d, %(r)d);'''
+float3 hit = float3(p + d.xy * t, d.z * t); float2 s = hit.xy * %(cam)g / (%(cam)g + hit.z) / box; s.x *= turn; s = clamp(s * 0.5 + 0.5, 0.009, 0.991); return (s + at) / float2(%(c)d, %(r)d);'''
 # what stands just behind the glass is a second picture with gaps in it, on a plane of its own. The third number says whether the ray gets that far
 CLOSE = ROOM + '''
-float2 q = p + d.xy * 0.34 / d.z; float2 s = q * %(cam)g / (%(cam)g + 0.34) / box; s.x *= turn; float2 e = saturate((1 - abs(s)) * 60); s = clamp(s * 0.5 + 0.5, 0.004, 0.996); return float3((s + at) / float2(%(c)d, %(r)d), (1 - door) * e.x * e.y);'''
+float2 q = p + d.xy * 0.34 / d.z; float2 s = q * %(cam)g / (%(cam)g + 0.34) / box; s.x *= turn; float2 e = saturate((1 - abs(s)) * 60); s = clamp(s * 0.5 + 0.5, 0.009, 0.991); return float3((s + at) / float2(%(c)d, %(r)d), (1 - door) * e.x * e.y);'''
 BLIND = '''float kind = frac(Rnd * 191.7); float drop = frac(Rnd * 23.9) * 0.75; float3 cloth = lerp(float3(0.62, 0.58, 0.5), float3(0.42, 0.45, 0.5), frac(Rnd * 11.3)); float lamp = dot(Room, 0.333);
 float day = lerp(0.16, 0.012, Night); float soft = saturate((Far - 700) / 1500);
 if (kind < 0.4 && UV.y < drop) { float slat = lerp(smoothstep(0, 0.25, frac(UV.y * 30)) * (1.1 - 0.5 * frac(UV.y * 30)), 0.75, soft); return cloth * (day * (0.45 + 0.6 * slat) + lamp * 0.5 * slat); }
@@ -193,7 +193,8 @@ def person(name, d):
             m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_CLOTH)   # a soft light edge, as threads give
             g.out(e, P.MP_BASE_COLOR)
             g.out(g.code('return Col * 0.6 + 0.012;', 3, Col=e), P.MP_SUBSURFACE_COLOR)
-            g.out(g.code('return (1 - Mask.b) * 0.55;', 1, Mask=mask), P.MP_CUSTOM_DATA0)
+            if hasattr(P, 'MP_CUSTOM_DATA0'):   # how much of it is cloth
+                MEL.connect_material_property(g.code('return (1 - Mask.b) * 0.55;', 1, Mask=mask), '', P.MP_CUSTOM_DATA0)
             g.out(g.code('return lerp(%g, 0.52, Mask.b);' % d['rough'], 1, Mask=mask), P.MP_ROUGHNESS)
             if bump:
                 g.out(g.code(WEAVE, 3, Nor=bump, Mask=mask, UV=uv, Far=far), P.MP_NORMAL)
