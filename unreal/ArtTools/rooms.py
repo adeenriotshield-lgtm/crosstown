@@ -145,7 +145,7 @@ def vitrine(x0, x1, y0, y1, fill, h=1.15, body=None):   # a lit glass case
     for z in (.4, .76): [fill(x, (y0 + y1) / 2, z) for x in np.arange(x0 + .16, x1 - .1, .27)]
 def plants(L, z=0.):
     for x, y, k in L:
-        n = R.choice(['potted_plant_01', 'potted_plant_02', 'potted_plant_04']); y = max(y, .1 + .36 * k) if NEAR else y; x = max(-W + .4 * k, min(W - .4 * k, x)); put(n, x, y, z, R.uniform(0, 360), k); z and NEAR and box(x - .2, x + .2, y - .2, y + .2, 0, z, WOOD((.55, .42, .32)))   # up on a stand
+        n = R.choice(['potted_plant_01', 'potted_plant_02', 'potted_plant_04']); y = max(y, .1 + .36 * k) if NEAR else y; x = max(-W + .4 * k, min(W - .4 * k, x)); put(n, x, y, z, R.uniform(0, 360), k); z and NEAR and box(x - .2, x + .2, y - .2, y + .2, 0, z - .003, WOOD((.55, .42, .32)))   # up on a stand
 def frames(L, side=0): [put(R.choice(['fancy_picture_frame_01', 'fancy_picture_frame_02', 'hanging_picture_frame_03']), x, y, z, 90 * side, k, hang=True) for x, y, z, k in L]
 def ledge(m=None): box(-W, W, .02, .62, 0, .5, m or WOOD())
 def neon(t, x, z, c, size=.32): cu = D.curves.new('t', 'FONT'); cu.body = t; cu.size = size; cu.align_x = 'CENTER'; cu.extrude = .004; cu.font = D.fonts.load(H + '/Content/Fonts/BebasNeue-Regular.ttf', check_existing=True); cu.fill_mode = 'BOTH'; cu.materials.append(mat(tuple(min(1, max(.02, v)) for v in c), .5, 0., 1.5)); o = add(D.objects.new('t', cu)); o.location = (x, .12, z); o.rotation_euler = (math.pi / 2, 0, 0)
