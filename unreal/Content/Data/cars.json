@@ -28,5 +28,17 @@
   "track": 97.0,
   "radius": 38.5,
   "wheel": "SM_WheelSport"
+ },
+ "SM_CarHatch": {
+  "base": 125.4,
+  "track": 72.0,
+  "radius": 31.3,
+  "wheel": "SM_WheelHatch"
+ },
+ "SM_CarCoupe": {
+  "base": 136.5,
+  "track": 75.5,
+  "radius": 31.3,
+  "wheel": "SM_WheelCoupe"
  }
 }

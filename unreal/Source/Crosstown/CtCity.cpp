@@ -143,7 +143,7 @@ const FCtExit* ACtCity::ExitAt(const FVector& P) const
 bool ACtCity::FindParked(const FVector& P, float Range, FCtParked& Out) const
 {
 	float Best = Range;
-	for (const TCHAR* Kind : {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarSport"), TEXT("SM_CarTaxi")})
+	for (const TCHAR* Kind : {TEXT("SM_CarSedan"), TEXT("SM_CarSUV"), TEXT("SM_CarSport"), TEXT("SM_CarTaxi"), TEXT("SM_CarHatch"), TEXT("SM_CarCoupe")})
 	{
 		const TObjectPtr<UInstancedStaticMeshComponent>* C = Placed.Find(Kind);
 		if (!C) continue;

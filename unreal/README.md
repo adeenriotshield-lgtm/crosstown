@@ -45,7 +45,7 @@ Not in it yet: music, voices and gun poses. People walk with the animations of U
 
 ## How it is made
 
-- `ArtTools/`: Python that makes every texture, model and the city layout. `textures.py`, `scans.py` (real scanned surfaces from Poly Haven, CC0), `preview.py rooms`, `sounds.py`, `people.py`, `hdcars.py`, `hdprops.py` and `export.py`, run in that order, write `Art/` and `Content/Data/`. `preview.py` renders a picture with Blender. `check.py` tests that every place can be reached and every lane has road under it.
+- `ArtTools/`: Python that makes every texture, model and the city layout. `textures.py`, `scans.py` (real scanned surfaces from Poly Haven, CC0), `preview.py rooms`, `sounds.py`, `people.py`, `mike.py`, `hdcars.py`, `blendcars.py`, `hdprops.py` and `export.py`, run in that order, write `Art/` and `Content/Data/`. `preview.py` renders a picture with Blender. `check.py` tests that every place can be reached and every lane has road under it.
 - `Source/Crosstown/Core/`: rules and traffic logic with no Unreal code. `Tests/run.sh` checks it against the original game, move by move.
 - `Tests/syntax/run.sh` checks the grammar of the Unreal code, and `Tests/robot/run.sh` plays whole games through the real menus with random keys. Both use small stand-ins for Unreal, so neither replaces a real build.
 - `Source/Crosstown/`: the game. `CtCity` builds a neighborhood, `CtGameMode` runs traffic, people, police and the save, `CtMenus` has every screen.

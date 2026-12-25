@@ -5,7 +5,7 @@ from kit import KIT, STYLE, BX, BY, RW, CURB
 from places import HILL
 import stores; H = os.path.dirname(os.path.abspath(__file__)) + '/..'
 for _n, _c in json.load(open(H + '/ArtTools/props.json')).items(): KIT[_n] = (stores.model(_n), _c)   # the scans
-for _n in ('SM_CarSedan', 'SM_CarPolice', 'SM_CarTaxi', 'SM_CarSport', 'SM_CarSUV', 'SM_WheelSedan', 'SM_WheelSuv', 'SM_WheelSport', 'SM_Bus', 'SM_Truck'): KIT[_n] = (stores.model(_n), 0 if 'Wheel' in _n else 1)
+for _n in ('SM_CarSedan', 'SM_CarPolice', 'SM_CarTaxi', 'SM_CarSport', 'SM_CarSUV', 'SM_CarHatch', 'SM_CarCoupe', 'SM_WheelSedan', 'SM_WheelSuv', 'SM_WheelSport', 'SM_WheelHatch', 'SM_WheelCoupe', 'SM_Bus', 'SM_Truck'): KIT[_n] = (stores.model(_n), 0 if 'Wheel' in _n else 1)
 CARS = json.load(open(H + '/Content/Data/cars.json'))
 rng = None; PLACE = 3
 NX, NY = 7, 7; PX, PY = BX + RW, BY + RW
@@ -149,7 +149,7 @@ def side(x, y, dx, dy, L):   # one kerb: (x, y) start, direction, length; the ro
     elif rng.random() < .3: u = rng.uniform(22, L - 24); put('SM_Truck', *at(u, 1.45), 0, yaw, tint=PAINT[rng.choice([0, 0, 2, 6])]); taken = (u - 7.5, u + 7.5)
     for t in np.arange(12.5, L - 10, 6.):
         if rng.random() < .52:
-            k = ['SM_CarSedan', 'SM_CarSUV', 'SM_CarSedan', 'SM_CarSport', 'SM_CarTaxi', 'SM_CarSedan', 'SM_CarSUV', 'SM_CoveredCar'][rng.integers(8)]; u = t + rng.uniform(-.3, .3); c = at(u, 1.15); p = PAINT[rng.integers(8)]
+            k = ['SM_CarSedan', 'SM_CarSUV', 'SM_CarHatch', 'SM_CarSport', 'SM_CarTaxi', 'SM_CarCoupe', 'SM_CarHatch', 'SM_CoveredCar'][rng.integers(8)]; u = t + rng.uniform(-.3, .3); c = at(u, 1.15); p = PAINT[rng.integers(8)]
             if taken[0] < u < taken[1]: continue
             put(k, *c, 0, yaw, tint=(.75, .42, .02) if k == 'SM_CarTaxi' else (1, 1, 1) if k == 'SM_CoveredCar' else p); k in CARS and wheels(k, c[0], c[1], yaw)
 def wheels(k, x, y, yaw):

@@ -3,9 +3,9 @@
   "Player": {
    "sex": "male",
    "tint": [
-    1,
-    1,
-    1
+    0.02,
+    0.16,
+    0.09
    ],
    "hair": [
     1,
@@ -195,6 +195,48 @@
     1
    ],
    "size": 1.0
+  },
+  "Rico": {
+   "sex": "male",
+   "tint": [
+    0.45,
+    0.06,
+    0.04
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 0.97
+  },
+  "Marcus": {
+   "sex": "male",
+   "tint": [
+    0.75,
+    0.5,
+    0.06
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 1.02
+  },
+  "Sal": {
+   "sex": "male",
+   "tint": [
+    0.2,
+    0.28,
+    0.42
+   ],
+   "hair": [
+    1,
+    1,
+    1
+   ],
+   "size": 0.96
   }
  },
  "materials": {
@@ -487,6 +529,189 @@
    "rough": 0.48,
    "tex": "Skin_Middleage_African_Male",
    "mask": false
+  },
+  "MikeEye": {
+   "person": "eye",
+   "rough": 0.08,
+   "tex": "MikeEye",
+   "mask": false
+  },
+  "MikeMouth": {
+   "person": "cloth",
+   "rough": 0.35,
+   "tex": "MikeMouth",
+   "mask": false
+  },
+  "MikeTeeth": {
+   "person": "cloth",
+   "rough": 0.25,
+   "tex": "MikeTeeth",
+   "mask": false
+  },
+  "MikeShirt": {
+   "person": "cloth",
+   "rough": 0.88,
+   "tex": "MikeShirt",
+   "mask": true,
+   "normal": 1
+  },
+  "MikeSole": {
+   "person": "cloth",
+   "rough": 0.7,
+   "tex": "MikeSole",
+   "mask": false
+  },
+  "MikeSkinHead": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "MikeSkinHead",
+   "mask": false
+  },
+  "MikeSkinChest": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "MikeSkinChest",
+   "mask": false
+  },
+  "MikeSkinLegsArms": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "MikeSkinLegsArms",
+   "mask": false
+  },
+  "MikeHair": {
+   "person": "cloth",
+   "rough": 0.5,
+   "tex": "MikeHair",
+   "mask": false
+  },
+  "MikeJeans": {
+   "person": "cloth",
+   "rough": 0.85,
+   "tex": "MikeJeans",
+   "mask": false,
+   "normal": 1
+  },
+  "MikeShoe": {
+   "person": "cloth",
+   "rough": 0.75,
+   "tex": "MikeShoe",
+   "mask": false,
+   "normal": 1
+  },
+  "RicoSkinHead": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "RicoSkinHead",
+   "mask": false
+  },
+  "RicoSkinChest": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "RicoSkinChest",
+   "mask": false
+  },
+  "RicoSkinLegsArms": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "RicoSkinLegsArms",
+   "mask": false
+  },
+  "RicoHair": {
+   "person": "cloth",
+   "rough": 0.5,
+   "tex": "RicoHair",
+   "mask": false
+  },
+  "RicoJeans": {
+   "person": "cloth",
+   "rough": 0.85,
+   "tex": "RicoJeans",
+   "mask": false,
+   "normal": 1
+  },
+  "RicoShoe": {
+   "person": "cloth",
+   "rough": 0.75,
+   "tex": "RicoShoe",
+   "mask": false,
+   "normal": 1
+  },
+  "MarcusSkinHead": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "MarcusSkinHead",
+   "mask": false
+  },
+  "MarcusSkinChest": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "MarcusSkinChest",
+   "mask": false
+  },
+  "MarcusSkinLegsArms": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "MarcusSkinLegsArms",
+   "mask": false
+  },
+  "MarcusHair": {
+   "person": "cloth",
+   "rough": 0.5,
+   "tex": "MarcusHair",
+   "mask": false
+  },
+  "MarcusJeans": {
+   "person": "cloth",
+   "rough": 0.85,
+   "tex": "MarcusJeans",
+   "mask": false,
+   "normal": 1
+  },
+  "MarcusShoe": {
+   "person": "cloth",
+   "rough": 0.75,
+   "tex": "MarcusShoe",
+   "mask": false,
+   "normal": 1
+  },
+  "SalSkinHead": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "SalSkinHead",
+   "mask": false
+  },
+  "SalSkinChest": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "SalSkinChest",
+   "mask": false
+  },
+  "SalSkinLegsArms": {
+   "person": "skin",
+   "rough": 0.5,
+   "tex": "SalSkinLegsArms",
+   "mask": false
+  },
+  "SalHair": {
+   "person": "cloth",
+   "rough": 0.5,
+   "tex": "SalHair",
+   "mask": false
+  },
+  "SalJeans": {
+   "person": "cloth",
+   "rough": 0.85,
+   "tex": "SalJeans",
+   "mask": false,
+   "normal": 1
+  },
+  "SalShoe": {
+   "person": "cloth",
+   "rough": 0.75,
+   "tex": "SalShoe",
+   "mask": false,
+   "normal": 1
   }
  }
 }

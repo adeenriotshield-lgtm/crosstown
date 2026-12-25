@@ -72,5 +72,14 @@
  "BusWheel": {
   "car": 1,
   "tex": "BusWheel"
+ },
+ "Lens": {
+  "tint": [
+   0.55,
+   0.57,
+   0.6
+  ],
+  "rough": 0.06,
+  "metal": 0.55
  }
 }

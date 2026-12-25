@@ -19,7 +19,7 @@ def load(path, prep=None):
         me = o.evaluated_get(dg).to_mesh(); me.calc_loop_triangles(); n = len(me.loops); M = np.array(o.matrix_world); L = np.zeros(n, int); me.loops.foreach_get('vertex_index', L)
         co = np.zeros(len(me.vertices) * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]; no = np.zeros(n * 3); me.corner_normals.foreach_get('vector', no); no = no.reshape(-1, 3) @ np.linalg.inv(M[:3, :3]); no /= np.linalg.norm(no, axis=1, keepdims=True) + 1e-9
         uv = np.zeros(n * 2)
-        if me.uv_layers: me.uv_layers.active.data.foreach_get('uv', uv)
+        if me.uv_layers.active: me.uv_layers.active.data.foreach_get('uv', uv)
         k = len(me.loop_triangles); t = np.zeros(k * 3, int); me.loop_triangles.foreach_get('loops', t); mi = np.zeros(k, int); me.loop_triangles.foreach_get('material_index', mi); t = t.reshape(-1, 3)
         if np.linalg.det(M[:3, :3]) < 0: t = t[:, ::-1]
         for i in np.unique(mi): out.append((o.name, o.material_slots[i].material.name if len(o.material_slots) else '', co[L], no, uv.reshape(-1, 2) * [1, -1] + [0, 1], t[mi == i]))

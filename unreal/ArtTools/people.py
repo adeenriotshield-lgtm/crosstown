@@ -205,9 +205,10 @@ def person(name, sex, race, skin, clothes, hair=None, muscle=.55, weight=.45, ol
     c = Clo(find('low-poly')); m = 'Eye_' + eye; material(m, 'eye', PACKS + '/makehuman_system_assets/eyes', f'materials/{eye}.mhmat', .06, 512); wear(c, m)
     for n, r in ((brow, .7), ('eyelashes02' if lash else None, .6), (hair, .42)):
         if n: c = Clo(find(n)); m = 'Hair_' + re.sub(r'\W', '', n.title()); material(m, 'hair', c.dir, c.mat, r, 1024 if n != hair else 2048); wear(c, m)
-    # bones: our joints, the mannequin's directions; helper bones follow their neighbour
     J = {MAP[k]: P[k] * S + drop for k in reversed(ORDER) if not (MAP[k] == 'head' and k != 'head') and not (MAP[k].startswith('ball') and not k.startswith('toe1-1')) and k not in ('pelvis.L', 'pelvis.R', 'breast.L', 'breast.R', 'shoulder01.L', 'shoulder01.R')}
-    names = list(B); near = lambda n: min((q for q in J if q != n), key=lambda q: np.linalg.norm(B[q][:3] - B[n][:3])); par = PARENT; out = {}
+    save(name, [(m, v, n, uv, t, w @ TO) for m, v, n, uv, t, w in parts], J); CAST[name] = dict(sex=sex, tint=tint, hair=hairtint, size=size); return parts
+def save(name, parts, J):   # bones: our joints J, the mannequin's directions; helper bones follow their neighbour
+    names = list(B); out = {}
     for n in names:
         if n in ('root', 'ik_hand_root', 'ik_foot_root', 'interaction', 'center_of_mass'): out[n] = B[n][:3]
         elif n in J and 'twist' not in n: out[n] = J[n]
@@ -222,10 +223,9 @@ def person(name, sex, race, skin, clothes, hair=None, muscle=.55, weight=.45, ol
     for n in names: f.write(text(n) + out[n].astype('<f4').tobytes())
     f.write(struct.pack('<i', len(UB))); [f.write(text(n)) for n in UB]; tris = 0
     for m, v, n, uv, t, w in parts:
-        w = w @ TO; i = np.argsort(-w, 1)[:, :4]; q = np.take_along_axis(w, i, 1); q /= q.sum(1, keepdims=True); tris += len(t)
+        i = np.argsort(-w, 1)[:, :4]; q = np.take_along_axis(w, i, 1); q /= q.sum(1, keepdims=True); tris += len(t)
         f.write(text(m) + struct.pack('<ii', len(v), len(t)) + v.astype('<f4').tobytes() + n.astype('<f4').tobytes() + uv.astype('<f4').tobytes() + i.astype('<i4').tobytes() + q.astype('<f4').tobytes() + t.astype('<i4').tobytes())
     f.close(); lo = min(p[1][:, 2].min() for p in parts); hi = max(p[1][:, 2].max() for p in parts); print(f'{name}: {tris} triangles, {lo:.1f} to {hi:.1f} cm, {len(parts)} parts', flush=True)
-    CAST[name] = dict(sex=sex, tint=tint, hair=hairtint, size=size); return parts
 PARENT = {}; CAST = {}
 C, A, S_ = 'caucasian', 'african', 'asian'
 PEOPLE = dict(

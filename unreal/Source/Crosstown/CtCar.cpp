@@ -52,6 +52,8 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 	Kind = Mesh; Colour = Paint; const TCHAR* Wheel = TEXT("SM_WheelSedan"); const TCHAR* Coat = TEXT("CarPaint");
 	if (Mesh == TEXT("SM_CarSUV")) { Track = 86; Base = 155.6f; WheelRadius = 41; Wheel = TEXT("SM_WheelSuv"); Coat = TEXT("CarPaintSuv"); }
 	else if (Mesh == TEXT("SM_CarSport")) { Track = 97; Base = 140.1f; WheelRadius = 38.5f; Wheel = TEXT("SM_WheelSport"); }
+	else if (Mesh == TEXT("SM_CarHatch")) { Track = 72; Base = 125.4f; WheelRadius = 31.3f; Wheel = TEXT("SM_WheelHatch"); }
+	else if (Mesh == TEXT("SM_CarCoupe")) { Track = 75.5f; Base = 136.5f; WheelRadius = 31.3f; Wheel = TEXT("SM_WheelCoupe"); }
 	const int32 Slot = Body->GetMaterialIndex(Coat);
 	if (UMaterialInstanceDynamic* M = Slot >= 0 ? Body->CreateDynamicMaterialInstance(Slot) : nullptr) M->SetVectorParameterValue(TEXT("Paint"), Paint);
 	UStaticMesh* W = LoadObject<UStaticMesh>(nullptr, *(FString(TEXT("/Game/City/Meshes/")) + Wheel));

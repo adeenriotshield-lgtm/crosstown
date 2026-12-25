@@ -6,7 +6,10 @@ Everything here is free to use. Models were cleaned up, thinned and recoloured f
 |---|---|---|
 | Sedan, SUV, taxi, police car, truck, bus | [Project Chrono](https://github.com/projectchrono/chrono) vehicle models | BSD 3-Clause, below |
 | Sports car | [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), Khronos glTF Sample Assets, from a public domain model by Unity Fan. Changed: parts merged, recoloured, logos removed | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
-| People, clothes, hair, skin | [MakeHuman](http://www.makehumancommunity.org/) and its community | CC0 |
+| The player, Rico, Marcus and Sal | [Mike Rig](https://blendswap.com/blend/22596) by lucky3d1 on BlendSwap. Changed: fitted to Unreal's skeleton, new cloth, skin tones, hair colours and builds | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Hatchback | [Volkswagen VW Golf MK4 - Cycles](https://blendswap.com/blend/3976) by Jay-Artist on BlendSwap. Changed: badges removed, materials replaced | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Coupe (`SM_CarCoupe`, `SM_WheelCoupe`) | [BMW M3 E46](https://blendswap.com/blend/10588) by BlenderCentral on BlendSwap. Changed: badges and interior removed, materials replaced. The changed model is shared under the same licence | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Other people, clothes, hair, skin | [MakeHuman](http://www.makehumancommunity.org/) and its community | CC0 |
 | Street furniture, shop props, jacaranda, surfaces | [Poly Haven](https://polyhaven.com/) | CC0 |
 | Bebas Neue font | Dharma Type | SIL Open Font License |
 
