@@ -64,16 +64,16 @@ ROAD = '''float2 p = Pos.xy / 100; float3 o = float3(1, 0, 0); float px = Far * 
 float2 cell = float2(9.3, 4.7); float2 id = floor(p / cell); float r = frac(sin(dot(id, float2(12.99, 78.23))) * 43758.5);
 if (r < 0.2) { float2 f = frac(p / cell) * cell; float2 a = cell * float2(0.08 + r, 0.14); float2 b = cell * float2(0.6 + r * 1.7, 0.8); float2 e = min(f - a, b - f); float d = min(e.x, e.y); float in_ = smoothstep(-px, px + 0.01, d); o.x *= lerp(1, r < 0.12 ? 0.72 : 1.16, in_); o.x *= 1 - 0.45 * near * smoothstep(0.03 + px, 0.0, abs(d)); }
 id = floor(p / 2.7); r = frac(sin(dot(id, float2(39.35, 11.14))) * 24634.6); if (r < 0.16) { float d = length(frac(p / 2.7) - 0.5 + 0.03 * sin(p.yx * 23)); float s = smoothstep(0.05 + r, 0.02, d); o.x *= 1 - 0.38 * s; o.y += 0.5 * s; }
-if (near > 0) { float2 q = p / 3.6 + 0.11 * sin(p.yx * 2.1) + 0.035 * sin(p.yx * 7.3 + 1); float2 c = floor(q); float2 f = frac(q); float n1 = 9; float n2 = 9;
+if (near > 0) { float2 q = p / 3.6 + 0.11 * sin(p.yx * 2.1) + 0.035 * sin(p.yx * 7.3 + 1) + 0.012 * sin(p.yx * 19 + p.xy * 5) + 0.006 * sin(p.yx * 47 - p.xy * 13); float2 c = floor(q); float2 f = frac(q); float n1 = 9; float n2 = 9;
 for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { float2 g = float2(x, y); float2 h = frac(sin(float2(dot(c + g, float2(127.1, 311.7)), dot(c + g, float2(269.5, 183.3)))) * 43758.5); float d = length(g + h - f); if (d < n1) { n2 = n1; n1 = d; } else if (d < n2) n2 = d; }
-float w = 0.012 + 0.012 * Worn; float k = smoothstep(w + px, w * 0.5, n2 - n1) * near * smoothstep(0.42, 0.55, Worn); o.x *= 1 - 0.62 * k; o.y += 0.7 * k; }
+float w = 0.004 + 0.009 * saturate(Worn + 0.4 * sin(p.x * 3.1) * sin(p.y * 2.3)); float k = smoothstep(w + px, w * 0.4, n2 - n1) * near * smoothstep(0.42, 0.6, Worn) * saturate(w / (w + px * 0.6) * 1.2); o.x *= 1 - 0.55 * k; o.y += 0.5 * k; }
 o.y = saturate(o.y); o.z = smoothstep(0.5, 0.74, Worn) * Night; return o;'''
 GUM = '''float2 p = Pos.xy / 100; float2 q = p / 0.31; float2 id = floor(q); float r = frac(sin(dot(id, float2(12.99, 78.23))) * 43758.5); float r2 = frac(r * 731.7); float s = 0;
 if (r < 0.2) { float d = length(frac(q) - 0.3 - 0.4 * float2(r2, frac(r2 * 57.3))) * 0.31; float px = Far * 0.000012; s = smoothstep(0.018 + px, 0.012 - px * 0.5, d) * saturate(1 - Far / 3500) * (0.3 + 0.35 * r2); }
 return (1 - s) * lerp(0.8, 1.08, Worn);'''
 LAWN = 'float dry = saturate((Worn - 0.45) * 1.6); float g = dot(Col, float3(0.3, 0.59, 0.11)); return lerp(lerp(g.xxx, Col, 0.8) * float3(0.86, 0.95, 0.8), g * float3(1.25, 1.06, 0.62), dry * 0.75) * lerp(0.82, 1.08, Worn);'
-BLADE = '''float dry = saturate((Worn - 0.45) * 1.6) * 0.7; dry = max(dry, step(0.86, UV.x)); float3 c = lerp(float3(0.052, 0.092, 0.018), float3(0.105, 0.128, 0.034), UV.x);
-return lerp(c, float3(0.24, 0.19, 0.085), dry) * lerp(0.28, 1.15, UV.y);'''
+BLADE = '''float dry = saturate((Worn - 0.45) * 1.6) * 0.7; dry = max(dry, step(0.86, UV.x)); float3 c = lerp(float3(0.085, 0.13, 0.03), float3(0.16, 0.19, 0.055), UV.x);
+return lerp(c, float3(0.31, 0.26, 0.13), dry) * lerp(0.6, 1.2, UV.y);'''
 
 
 class Graph:
@@ -239,6 +239,8 @@ def material(name, d):
         if d.get('gum') or d.get('lawn'):
             pos = g.node(unreal.MaterialExpressionWorldPosition); worn = g.worn(g.code('return Pos.xy / 2300;', 2, Pos=pos))
             col = g.code(LAWN, 3, Col=col, Worn=worn) if d.get('lawn') else g.code('return Col * Gum;', 3, Col=col, Gum=g.code(GUM, 1, Pos=pos, Far=g.node(unreal.MaterialExpressionPixelDepth), Worn=worn))
+        if d.get('petal'):   # the leaf scan, only for its shading, in a real jacaranda's violet
+            col = g.code('return float3(0.33, 0.235, 0.5) * lerp(0.5, 1.15, saturate(dot(Col, float3(1.4, 2.8, 0.6))));', 3, Col=col)
         g.out(col, P.MP_BASE_COLOR)
         g.out(flat or g.sample(t + '_N', at, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL), P.MP_NORMAL)
         g.out(orm, P.MP_AMBIENT_OCCLUSION, 'R')
@@ -246,7 +248,7 @@ def material(name, d):
         if d.get('night'):   # far windows that light up after dark
             g.out(g.code('return Tex.rgb * Night * 1.6;', 3, Tex=g.sample('T_' + d['night'], at), Night=g.night()), P.MP_EMISSIVE_COLOR)
         if d.get('leaf'):
-            g.out(g.code('return Col * float3(0.9, 1.1, 0.4) * 0.6;', 3, Col=col), P.MP_SUBSURFACE_COLOR)
+            g.out(g.code('return Col * %s;' % ('0.35' if d.get('petal') else 'float3(0.9, 1.1, 0.4) * 0.6'), 3, Col=col), P.MP_SUBSURFACE_COLOR)
     elif d.get('atlas'):    # windows, shops and signs: one picture per pane, picked at random
         rnd = g.node(unreal.MaterialExpressionPerInstanceRandom)
         c, r = d['cols'], d['rows']
@@ -268,6 +270,12 @@ def material(name, d):
         g.out(g.node(unreal.MaterialExpressionConstant, r=.85 if mirror else 0), P.MP_METALLIC)
         if not d.get('flat'):   # panes are never perfectly flat, which breaks up the reflections
             g.out(g.code('return normalize(float3((frac(Rnd * 317.1) - 0.5) * 0.022, (frac(Rnd * 731.9) - 0.5) * 0.022, 1));', 3, Rnd=rnd), P.MP_NORMAL)
+    elif d.get('ring'):   # the soft light over a place to use, fading out as it rises
+        m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_ADDITIVE)
+        m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_UNLIT)
+        m.set_editor_property('two_sided', True)
+        paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
+        g.out(g.code('float h = saturate(1 - UV.y / 0.9); return Paint.rgb * (h * h * 0.35 + smoothstep(0.96, 1, h) * 1.5) * lerp(2.2, 0.25, Night);', 3, UV=uv, Paint=paint, Night=g.night()), P.MP_EMISSIVE_COLOR)
     else:
         if d.get('blade'):   # grass: dark at the root, drier in the same patches as the ground under it
             blade = g.code(BLADE, 3, UV=uv, Worn=g.worn(g.code('return Pos.xy / 2300;', 2, Pos=g.node(unreal.MaterialExpressionWorldPosition))))
@@ -286,7 +294,7 @@ def material(name, d):
             paint = g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Paint', default_value=unreal.LinearColor(1, 1, 1, 1))
             on = g.node(unreal.MaterialExpressionScalarParameter, parameter_name='On', default_value=0.0)   # set on cars that are driven
             g.out(g.code('return %s * (Paint.rgb * Glow * %s + On);' % (tint, 'Night * 0.3' if d.get('night') else '0.3' if d.get('always') else 'lerp(1, 0.25, Night)'), 3, On=on, Glow=glow, Paint=paint, Night=g.night()), P.MP_EMISSIVE_COLOR)
-    g.done(('MATUSAGE_INSTANCED_STATIC_MESHES',) if d.get('clear') else ('MATUSAGE_INSTANCED_STATIC_MESHES', 'MATUSAGE_NANITE'))
+    g.done(('MATUSAGE_INSTANCED_STATIC_MESHES',) if d.get('clear') or d.get('ring') else ('MATUSAGE_INSTANCED_STATIC_MESHES', 'MATUSAGE_NANITE'))
 
 
 SKY = '''float3 v = normalize(Pos - Cam); float up = asin(clamp(v.z, -1, 1)) / 1.5707963; float2 uv = float2(frac(atan2(v.y, v.x) / 6.2831853 + Turn), 1 - clamp(up, 0.002, 1));

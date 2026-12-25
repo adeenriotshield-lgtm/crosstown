@@ -179,7 +179,7 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 	{
 		const FBox S = Shell->GetBoundingBox(); Nose = S.Max.X; Rear = S.Min.X; Half = S.GetSize().Y * 0.43f;
 		for (int32 I = 0; I < 2; I++) Beams[I]->SetRelativeLocation(FVector(Nose + 12, (I ? 0.68f : -0.68f) * Half, 72));
-		Tail->SetRelativeLocation(FVector(Rear - 75, 0, 60)); Beacon->SetRelativeLocation(FVector(-10, 0, S.Max.Z + 14));
+		Tail->SetRelativeLocation(FVector(Rear - 130, 0, 45)); Beacon->SetRelativeLocation(FVector(-10, 0, S.Max.Z + 14));
 		Arm->SetRelativeLocation(FVector(0, 0, FMath::Max(130.f, (float)S.Max.Z * 0.85f))); ArmLength = 620 + FMath::Max(0.f, Nose - Rear - 420) * 0.6f; Arm->TargetArmLength = ArmLength;
 	}
 	Body->SetSimulatePhysics(true);
@@ -216,8 +216,8 @@ void ACtCar::Lights(float Dt)
 	const bool bCop = Driver == ECtDriver::Police; Beacon->SetVisibility(bCop); if (bCop) Beacon->SetLightColor(FMath::Fmod(Age, 0.5f) < 0.25f ? FLinearColor(1, 0.02f, 0.02f) : FLinearColor(0.03f, 0.1f, 1));
 	const float Want = !bOn ? 0 : bSlowing ? 1.f : bDark ? 0.25f : 0.f, Now = TailNow < 0 ? Want : FMath::FInterpTo(TailNow, Want, Dt, 14);
 	if (FMath::Abs(Now - TailNow) < 0.002f) return;
-	TailNow = Now; Tail->SetVisibility(bDark && Now > 0.01f); Tail->SetIntensity(Now * 7);
-	if (TailGlass) TailGlass->SetScalarParameterValue(TEXT("On"), Now * 26);
+	TailNow = Now; Tail->SetVisibility(bDark && Now > 0.01f); Tail->SetIntensity(Now * 4);
+	if (TailGlass) TailGlass->SetScalarParameterValue(TEXT("On"), Now * 10);
 	if (HeadGlass) HeadGlass->SetScalarParameterValue(TEXT("On"), bOn && bDark ? 14.f : 0.f);
 	for (UStaticMeshComponent* B : Bulbs) B->SetVisibility(PackLight && bOn && bDark);
 	if (PackLight)

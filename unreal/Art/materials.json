@@ -210,10 +210,11 @@
   "tex": "Leaf",
   "tile": 1,
   "leaf": 1,
+  "petal": 1,
   "tint": [
-   3.4,
-   1.7,
-   21
+   1,
+   1,
+   1
   ]
  },
  "ShopLight": {
@@ -462,7 +463,8 @@
   ],
   "rough": 0.5,
   "metal": 0.0,
-  "glow": 3
+  "glow": 3,
+  "ring": 1
  },
  "LampGlow": {
   "tint": [

@@ -40,7 +40,7 @@ ACtSky::ACtSky()
 	S.bOverride_AutoExposureBias = true; S.AutoExposureBias = 0.15f;
 	// pale walls in the sun and dark doorways both keep their detail
 	S.bOverride_LocalExposureHighlightContrastScale = true; S.LocalExposureHighlightContrastScale = 0.8f;
-	S.bOverride_LocalExposureShadowContrastScale = true; S.LocalExposureShadowContrastScale = 0.72f;
+	S.bOverride_LocalExposureShadowContrastScale = true; S.LocalExposureShadowContrastScale = 0.78f;
 	S.bOverride_FilmSlope = true; S.FilmSlope = 0.86f; S.bOverride_FilmToe = true; S.FilmToe = 0.46f; S.bOverride_FilmShoulder = true; S.FilmShoulder = 0.28f;
 	S.bOverride_FilmGrainIntensityShadows = true; S.FilmGrainIntensityShadows = 1; S.bOverride_FilmGrainIntensityMidtones = true; S.FilmGrainIntensityMidtones = 0.8f; S.bOverride_FilmGrainIntensityHighlights = true; S.FilmGrainIntensityHighlights = 0.35f;
 	S.bOverride_BloomThreshold = true; S.BloomThreshold = -1; S.bOverride_LensFlareThreshold = true; S.LensFlareThreshold = 10;
@@ -82,13 +82,14 @@ void ACtSky::Grade(float Up)
 	const auto Mix = [Warm](double R, double G, double B) { return FVector4(1 + (R - 1) * Warm, 1 + (G - 1) * Warm, 1 + (B - 1) * Warm, 1); };
 	FPostProcessSettings& S = Look->Settings;
 	// A camera left on daylight: the warmth comes from the sun, not from a tint over everything. Shade stays open and colours stay quiet.
+	S.AutoExposureBias = FMath::Lerp(0.15f, -0.8f, N); // a night that stays dark, so lamps stand out
 	S.WhiteTemp = 6500 + Warm * FMath::Lerp(250 + 450 * Gold, -250.f, N);
 	S.ColorGainHighlights = Mix(1.02, 1.0, 0.95 - 0.04 * Gold); S.ColorGainMidtones = Mix(1.01, 1.0, 0.98); S.ColorGainShadows = Mix(0.985, 1.0, 1.015 + 0.03 * N);
-	const float Sat = Style == 2 ? 0.8f : Style == 1 ? 1 : 0.9f, Con = 1, Lift = Style == 2 ? 0.012f : Style == 1 ? 0 : 0.0015f;
+	const float Sat = Style == 2 ? 0.8f : Style == 1 ? 1 : 0.9f, Con = Style == 0 ? 1.04f : 1, Lift = Style == 2 ? 0.012f : Style == 1 ? 0 : 0.0015f;
 	S.ColorSaturation = FVector4(Sat, Sat, Sat, 1); S.ColorContrast = FVector4(Con, Con, Con, 1); S.ColorOffsetShadows = FVector4(Lift, Lift, Lift * 0.8, 0);
-	S.BloomIntensity = (P ? P->Glow : 1) * FMath::Lerp(0.42f + 0.25f * Gold, 1.0f, N); S.FilmGrainIntensity = (P ? P->Grain : 1) * (Style == 2 ? 0.6f : FMath::Lerp(0.16f, 0.3f, N)); S.MotionBlurAmount = (P ? P->Blur : 1) * 0.3f;
+	S.BloomIntensity = (P ? P->Glow : 1) * FMath::Lerp(0.42f + 0.25f * Gold, 1.35f, N); S.FilmGrainIntensity = (P ? P->Grain : 1) * (Style == 2 ? 0.6f : FMath::Lerp(0.16f, 0.3f, N)); S.MotionBlurAmount = (P ? P->Blur : 1) * 0.3f;
 	S.VignetteIntensity = bLens ? 0.28f : 0; S.LensFlareIntensity = bLens ? 0.1f : 0; S.SceneFringeIntensity = bLens ? 0.08f : 0;
-	Ambient->SetIntensity(FMath::Lerp(1.45f, 1.1f, N)); Fog->SetFogDensity(FMath::Lerp(0.005f + 0.004f * Gold, 0.014f, N)); // summer haze by day, the glow of the city hanging in the air at night
+	Ambient->SetIntensity(FMath::Lerp(1.45f, 0.8f, N)); Fog->SetFogDensity(FMath::Lerp(0.005f + 0.004f * Gold, 0.014f, N)); // summer haze by day, the glow of the city hanging in the air at night
 	Sun->SetLightColor(FMath::Lerp(FLinearColor(1, 0.95f, 0.87f), FLinearColor(1, 0.82f, 0.6f), Gold * Warm));
 	Fog->SetSkyAtmosphereAmbientContributionColorScale(FLinearColor(1 + 0.08f * Warm, 1, 1 - 0.1f * Warm)); Fog->SetDirectionalInscatteringColor(FLinearColor(0.55f, 0.34f, 0.16f) * ((0.12f + 0.5f * Gold) * (1 - N)));
 	const int32 Way = P ? P->Smooth : 0; const float Edge = P ? P->Sharp : 1;
