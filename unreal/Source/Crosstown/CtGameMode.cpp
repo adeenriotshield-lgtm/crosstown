@@ -8,6 +8,7 @@
 #include "CtNpc.h"
 #include "CtSky.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/DateTime.h"
