@@ -4,6 +4,7 @@
 #include "GameFramework/Pawn.h"
 #include "CtCar.generated.h"
 
+class UStaticMesh;
 class UStaticMeshComponent;
 class USpringArmComponent;
 class UCameraComponent;
@@ -27,6 +28,14 @@ public:
 	void Hurt(float Damage);
 	float Speed() const; // cm/s, forwards
 	void SetNight(bool bNight);
+
+	// Epic's City Sample Vehicles, if they are in Content/CitySampleVehicles. Without them every car is the hatchback.
+	/** A model for traffic or for the kerb. Roll is 0 to 1; bShort asks for one that fits a tight space. */
+	static FString Pick(float Roll, bool bParked, bool bShort = false);
+	static FString Cop();
+	static bool OwnPaint(const FString& Kind) { return Kind == TEXT("vehCar_vehicle12") || Kind == TEXT("vehCar_vehicle13"); } // taxi and police
+	/** 0 body, 1 glass, 2 to 5 wheels: front left, front right, rear left, rear right. Null if the pack or the part is missing. */
+	static UStaticMesh* Part(const FString& Kind, int32 Which);
 
 	ECtDriver Driver = ECtDriver::Empty;
 	float Throttle = 0, Steer = 0; // -1 to 1
@@ -56,9 +65,13 @@ private:
 	UPROPERTY() TObjectPtr<class UPointLightComponent> Tail; // the red glow on the road behind
 	UPROPERTY() TObjectPtr<class UMaterialInstanceDynamic> TailGlass;
 	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> HeadGlass;
+	UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> PackLight; // the lamps of the pack's cars are one material
+	UPROPERTY() TObjectPtr<UStaticMeshComponent> Glass;
+	UPROPERTY() TObjectPtr<class UPointLightComponent> Beacon; // red and blue on a police roof
 	bool bDark = false; float TailNow = -1;
 	void Lights(float Dt);
 	UPROPERTY() TObjectPtr<ACtCity> City;
-	float Track = 80, Base = 138, WheelRadius = 34.5f, SteerNow = 0, Spin = 0, HurtTimer = 0;
+	FVector Hub[4]; FVector Pivot[4]; // where each wheel turns, and where that point is inside the wheel's model
+	float Radius[4] = {31.3f, 31.3f, 31.3f, 31.3f}, Nose = 205, Rear = -205, Half = 88, ArmLength = 620, SteerNow = 0, Spin = 0, HurtTimer = 0;
 	int32 CrossI = 0, CrossJ = 0, Heading = 0, NextHeading = 0, Lane = 1, Stage = 0;
 };

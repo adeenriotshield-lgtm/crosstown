@@ -59,10 +59,23 @@ void ACtController::Check(float Dt)
 	if (Now()) CheckFor = -14;
 	if (Now()) { const ACtNpc* D = M->Runner(); if (D) SetControlRotation(FRotator(-4, (D->GetActorLocation() - GetPawn()->GetActorLocation()).Rotation().Yaw, 0)); UE_LOG(LogTemp, Display, TEXT("CtCheck dealer is %.0f cm away"), D ? FVector::Dist2D(D->GetActorLocation(), GetPawn()->GetActorLocation()) : -1.0); }
 	if (Now()) Shot(TEXT("07_dealer.png"));
-	if (Now() && M->City->Exits.Num()) { const FCtExit& E = M->City->Exits[0]; const FVector In = E.Out * -1.0; if (ACtCar* Car = M->SpawnCar(TEXT("SM_CarHatch"), FLinearColor(0.42f, 0.02f, 0.02f), FTransform(FRotator(0, (float)E.Out.Rotation().Yaw, 0), E.At + In * 2600 + FVector(0, 0, 12)), 0)) { Car->Driver = ECtDriver::Empty; Board(Car); } }
+	if (Now() && M->City->Exits.Num()) { const FCtExit& E = M->City->Exits[0]; const FVector In = E.Out * -1.0; if (ACtCar* Car = M->SpawnCar(ACtCar::Pick(0.5f, false), FLinearColor(0.42f, 0.02f, 0.02f), FTransform(FRotator(0, (float)E.Out.Rotation().Yaw, 0), E.At + In * 2600 + FVector(0, 0, 12)), 0)) { Car->Driver = ECtDriver::Empty; Board(Car); } }
 	if (Now()) Shot(TEXT("08_exit.png"));
 	if (Now()) { if (ACtCar* Car = Cast<ACtCar>(GetPawn())) Car->SetActorLocation(M->City->Exits[0].At + M->City->Exits[0].Out * 200 + FVector(0, 0, 12), false, nullptr, ETeleportType::TeleportPhysics); AtExit(); }
 	if (Now()) Shot(TEXT("09_where_to.png"));
+	// every car side by side, then the parked ones
+	if (Now() && InCar())
+	{
+		LeaveCar(true); const FCtExit& E = M->City->Exits[0]; const FVector In = E.Out * -1.0, Side(-E.Out.Y, E.Out.X, 0);
+		static const FLinearColor Coat[] = {FLinearColor(0.8f, 0.8f, 0.78f), FLinearColor(0.02f, 0.02f, 0.025f), FLinearColor(0.42f, 0.02f, 0.02f), FLinearColor(0.03f, 0.07f, 0.22f)};
+		for (int32 K = 0; K < 10; K++) M->SpawnCar(K == 9 ? ACtCar::Cop() : ACtCar::Pick((K * 2.6f + 0.1f) / 23, false), Coat[K % 4], FTransform(FRotator(0, (float)E.Out.Rotation().Yaw + 35, 0), E.At + In * (900 + K / 2 * 640) + Side * (K % 2 ? 330 : -330) + FVector(0, 0, 12)), (uint8)ECtDriver::Empty);
+		CloseAll(); bAtExit = false; if (GetPawn()) { GetPawn()->SetActorLocation(E.At + FVector(0, 0, 420), false, nullptr, ETeleportType::TeleportPhysics); SetControlRotation(FRotator(-16, (float)In.Rotation().Yaw, 0)); }
+	}
+	if (Now()) Shot(TEXT("16_cars.png"));
+	if (Now()) { FCtParked P; if (GetPawn() && M->City->FindParked(GetPawn()->GetActorLocation(), 20000, P)) { const FVector Face = P.Where.GetRotation().GetRightVector(); Go(P.Where.GetLocation() - Face * 520 + P.Where.GetRotation().GetForwardVector() * 420, (float)(Face - P.Where.GetRotation().GetForwardVector() * 0.8).Rotation().Yaw, -8); } }
+	if (Now()) Shot(TEXT("17_parked.png"));
+	if (Now()) { FCtParked P; if (GetPawn() && M->City->FindParked(GetPawn()->GetActorLocation(), 20000, P)) { GetPawn()->SetActorLocation(P.Where.GetLocation() - P.Where.GetRotation().GetRightVector() * 230 + FVector(0, 0, 110)); EnterCar(); UE_LOG(LogTemp, Display, TEXT("CtCheck took %s: driving %d"), *P.Mesh, InCar() ? 1 : 0); CloseAll(); } }
+	if (Now()) { if (ACtCar* Car = Cast<ACtCar>(GetPawn())) { const FVector V = Car->GetActorLocation(); UE_LOG(LogTemp, Display, TEXT("CtCheck car sits at height %.1f, leaning %.2f"), V.Z, Car->GetActorUpVector().Z); } }
 	if (Now()) M->Sky->Hour = 11;
 	if (Now()) { bAtExit = false; M->DriveTo(4); }
 	if (Now()) { M->Rules.Q.clear(); M->Rules.Fight.On = false; CloseAll(); UE_LOG(LogTemp, Display, TEXT("CtCheck arrived at place %d, day %d, driving %d"), M->City->Place, M->Rules.Day, InCar() ? 1 : 0); }
@@ -202,7 +215,7 @@ void ACtController::EnterCar()
 		FCtParked P;
 		if (!M->City->FindParked(C->GetActorLocation(), 380, P)) return;
 		M->City->TakeParked(P);
-		Car = M->SpawnCar(P.Mesh.ToString(), P.Paint, FTransform(P.Where.GetRotation(), P.Where.GetLocation() + FVector(0, 0, 8)), (uint8)ECtDriver::Empty);
+		Car = M->SpawnCar(P.Mesh, P.Paint, FTransform(P.Where.GetRotation(), P.Where.GetLocation() + FVector(0, 0, 8)), (uint8)ECtDriver::Empty);
 		if (FMath::FRand() < 0.35f) { M->Crime(1.05f); M->Say(TEXT("Somebody saw you take that car.")); }
 	}
 	if (Car) Board(Car);

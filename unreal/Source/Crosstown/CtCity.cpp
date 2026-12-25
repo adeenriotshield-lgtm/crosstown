@@ -1,4 +1,5 @@
 #include "CtCity.h"
+#include "CtCar.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -40,6 +41,33 @@ UInstancedStaticMeshComponent* ACtCity::Add(const FString& Mesh, const FString& 
 	return C;
 }
 
+void ACtCity::Stand(const TArray<FTransform>& Where, const TArray<FVector3f>& Tint)
+{
+	for (int32 I = 0; I < Where.Num(); I++)
+	{
+		const FVector P = Where[I].GetLocation(); float Gap = 1e9f;
+		for (int32 K = 0; K < Where.Num(); K++) if (K != I) Gap = FMath::Min(Gap, (float)FVector::DistSquared2D(P, Where[K].GetLocation()));
+		// the same car every time you come back
+		const float Roll = FMath::Frac(FMath::Abs(FMath::Sin(P.X * 0.0129898 + P.Y * 0.078233) * 43758.5453));
+		FCtStanding S; S.Kind = ACtCar::Pick(Roll, true, Gap < 585.f * 585.f); S.Where = Where[I]; S.Paint = FLinearColor(Tint[I].X, Tint[I].Y, Tint[I].Z); S.First = StandParts.Num();
+		for (int32 K = 0; K < 6; K++) if (UStaticMesh* Mesh = ACtCar::Part(S.Kind, K))
+		{
+			UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+			C->SetMobility(EComponentMobility::Static); C->SetStaticMesh(Mesh); C->SetupAttachment(RootComponent); C->SetWorldTransform(Where[I]);
+			C->SetCollisionProfileName(K ? TEXT("NoCollision") : TEXT("BlockAll")); if (!K) C->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+			if (K == 1) { C->SetCastShadow(false); C->SetCullDistance(9000); }
+			if (K == 0)
+			{
+				const int32 Slot = C->GetMaterialIndex(TEXT("veh_carPaint")); const FString Key = S.Kind + S.Paint.ToString();
+				if (Slot >= 0 && !Coats.Contains(Key)) { UMaterialInstanceDynamic* M = UMaterialInstanceDynamic::Create(C->GetMaterial(Slot), this); M->SetVectorParameterValue(TEXT("BaseColor"), S.Paint); Coats.Add(Key, M); }
+				if (Slot >= 0) C->SetMaterial(Slot, Coats[Key]);
+			}
+			C->RegisterComponent(); StandParts.Add(C); S.Parts++;
+		}
+		Standing.Add(S);
+	}
+}
+
 bool ACtCity::Build(int32 InPlace)
 {
 	Place = InPlace; const FString Folder = FPaths::ProjectContentDir() / FString::Printf(TEXT("Data/place%d"), Place);
@@ -64,7 +92,7 @@ bool ACtCity::Build(int32 InPlace)
 
 	int64 At = 4;
 	auto Int = [&]() { int32 X = 0; FMemory::Memcpy(&X, Data.GetData() + At, 4); At += 4; return X; };
-	const int32 Kinds = Int();
+	const int32 Kinds = Int(); const bool bPack = ACtCar::Pick(0, true) != TEXT("SM_CarHatch");
 	for (int32 K = 0; K < Kinds; K++)
 	{
 		const int32 Len = Int(); FString Name; for (int32 I = 0; I < Len; I++) Name.AppendChar((TCHAR)Data[At + I]);
@@ -79,6 +107,8 @@ bool ACtCity::Build(int32 InPlace)
 			Where[Side].Add(FTransform(FRotator(0, R[3], 0), FVector(R[0], R[1], R[2]), FVector(R[4], R[5], R[6])));
 			Tint[Side].Add(FVector3f(R[7], R[8], R[9]));
 		}
+		if (bPack && Name == TEXT("SM_WheelHatch")) continue; // the pack's cars bring their own wheels
+		if (bPack && Name == TEXT("SM_CarHatch")) { Stand(Where[0], Tint[0]); continue; }
 		for (int32 Side = 0; Side < 2; Side++) if (Where[Side].Num())
 		{
 			UInstancedStaticMeshComponent* C = Add(Name, Side ? TEXT("_NS") : TEXT(""), Where[Side], Tint[Side], Collide);
@@ -156,12 +186,23 @@ bool ACtCity::FindParked(const FVector& P, float Range, FCtParked& Out) const
 			const TArray<float>& V = (*C)->PerInstanceSMCustomData; Out.Paint = FLinearColor(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]);
 		}
 	}
+	for (int32 I = 0; I < Standing.Num(); I++)
+	{
+		const float D = FVector::Dist2D(Standing[I].Where.GetLocation(), P);
+		if (D < Best && Standing[I].Parts) { Best = D; Out.Mesh = Standing[I].Kind; Out.Index = I; Out.Where = Standing[I].Where; Out.Paint = Standing[I].Paint; }
+	}
 	return Out.Index >= 0;
 }
 void ACtCity::TakeParked(const FCtParked& Car)
 {
+	if (Car.Mesh.StartsWith(TEXT("veh")))
+	{
+		FCtStanding& S = Standing[Car.Index];
+		for (int32 I = 0; I < S.Parts; I++) if (UStaticMeshComponent* C = StandParts[S.First + I]) { C->DestroyComponent(); StandParts[S.First + I] = nullptr; }
+		S.Parts = 0; return;
+	}
 	const FTransform Gone(FRotator::ZeroRotator, FVector(0, 0, -9000), FVector(0.01));
-	Placed[Car.Mesh]->UpdateInstanceTransform(Car.Index, Gone, true, true, true);
+	Placed[FName(*Car.Mesh)]->UpdateInstanceTransform(Car.Index, Gone, true, true, true);
 	for (const TCHAR* Kind : {TEXT("SM_WheelHatch")}) if (const TObjectPtr<UInstancedStaticMeshComponent>* W = Placed.Find(Kind))
 		for (int32 I : (*W)->GetInstancesOverlappingSphere(Car.Where.GetLocation(), 250, true))
 		{

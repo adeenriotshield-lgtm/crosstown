@@ -37,6 +37,7 @@ If Setup stops, it names the file to send: `Saved\build.txt` or `Saved\setup.txt
 - Shops you can walk into, with keepers behind the counter. Each neighborhood has a smoke shop with its goods and today's prices on show.
 - A phone. Dealers text you news and prices, tell you where they are, and will walk over to trade.
 - Real-looking people, cars and street furniture, all from free models. `Art/CREDITS.md` lists them.
+- Optional, for much better cars: get Epic's free City Sample Vehicles on Fab, add it to this project, and the game uses its cars for traffic, parking and the police. It is not in this repository because Epic does not allow that. Without it every car is the hatchback.
 - Third-person movement, cars you can take, traffic, pedestrians, police and five wanted stars. Strength makes you hit harder, agility makes you run faster, a better gun does more damage, and hurting people costs karma.
 - Sound for the streets, the sea, engines, sirens, guns, footsteps and menus.
 - Day and night, one game day every 24 minutes.

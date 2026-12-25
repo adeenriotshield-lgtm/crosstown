@@ -12,9 +12,56 @@
 #include "Engine/OverlapResult.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/PackageName.h"
+#include "PhysicsEngine/BodySetup.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
 static const float Reach = 45.f; // Reach: how far a wheel can hang below its top position, plus rest travel
+
+// City Sample Vehicles: how often each one is seen in traffic and parked
+struct FCtModel { const TCHAR* Id; const TCHAR* Folder; int32 Traffic, Parked; bool bShort; };
+static const FCtModel Models[] = {
+	{TEXT("vehVan_vehicle01"), TEXT("vehicle01_Van"), 2, 2, false}, {TEXT("vehCar_vehicle02"), TEXT("vehicle02_Car"), 3, 3, false}, {TEXT("vehCar_vehicle03"), TEXT("vehicle03_Car"), 3, 3, false},
+	{TEXT("vehTruck_vehicle04"), TEXT("vehicle04_Truck"), 2, 2, false}, {TEXT("vehCar_vehicle05"), TEXT("vehicle05_Car"), 4, 4, true}, {TEXT("vehCar_vehicle06"), TEXT("vehicle06_Car"), 1, 1, true},
+	{TEXT("vehCar_vehicle07"), TEXT("vehicle07_Car"), 4, 4, true}, {TEXT("vehVan_vehicle09"), TEXT("vehicle09_Van"), 1, 0, false}, {TEXT("vehCar_vehicle12"), TEXT("vehicle12_Car"), 2, 0, false}, {TEXT("vehCar_vehicle13"), TEXT("vehicle13_Car"), 0, 0, false}};
+
+static bool HasPack()
+{
+	static const bool bHas = FPackageName::DoesPackageExist(TEXT("/Game/CitySampleVehicles/vehicle05_Car/Mesh/SM_vehCar_vehicle05_No_Wheel"));
+	return bHas;
+}
+FString ACtCar::Pick(float Roll, bool bParked, bool bShort)
+{
+	if (!HasPack()) return TEXT("SM_CarHatch");
+	int32 All = 0; for (const FCtModel& M : Models) if (!bShort || M.bShort) All += bParked ? M.Parked : M.Traffic;
+	int32 Left = FMath::Clamp((int32)(Roll * All), 0, All - 1);
+	for (const FCtModel& M : Models) if (!bShort || M.bShort) { Left -= bParked ? M.Parked : M.Traffic; if (Left < 0) return M.Id; }
+	return Models[4].Id;
+}
+FString ACtCar::Cop() { return HasPack() ? TEXT("vehCar_vehicle13") : TEXT("SM_CarPolice"); }
+UStaticMesh* ACtCar::Part(const FString& Kind, int32 Which)
+{
+	if (!HasPack()) return nullptr;
+	static const TCHAR* Names[] = {TEXT("SM_%s_No_Wheel"), TEXT("SM_All_Trans_%s"), TEXT("SM_Wheel_Front_L_%s"), TEXT("SM_Wheel_Front_R_%s"), TEXT("SM_Wheel_Rear_L_%s"), TEXT("SM_Wheel_Rear_R_%s")};
+	for (const FCtModel& M : Models) if (Kind == M.Id)
+	{
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/CitySampleVehicles/%s/Mesh/%s"), M.Folder, *FString(Names[Which]).Replace(TEXT("%s"), M.Id)));
+		if (Mesh && Which == 0)
+		{	// the pack's bodies have nothing solid in them: a box for the lower half and one for the cabin
+			if (!Mesh->GetBodySetup()) Mesh->CreateBodySetup();
+			UBodySetup* B = Mesh->GetBodySetup();
+			if (B && B->AggGeom.GetElementCount() == 0)
+			{
+				const FBox S = Mesh->GetBoundingBox(); const float L = S.GetSize().X, W = S.GetSize().Y * 0.86f, Low = S.Min.Z + 10, High = S.Max.Z, Mid = Low + (High - Low) * 0.52f; const bool bVan = Kind.StartsWith(TEXT("vehVan"));
+				FKBoxElem Lower(L, W, Mid - Low); Lower.Center = FVector((S.Min.X + S.Max.X) / 2, 0, (Low + Mid) / 2); B->AggGeom.BoxElems.Add(Lower);
+				FKBoxElem Cabin(L * (bVan ? 0.8f : 0.5f), W * 0.86f, High - Mid); Cabin.Center = FVector((S.Min.X + S.Max.X) / 2 - L * 0.05f, 0, (High + Mid) / 2); B->AggGeom.BoxElems.Add(Cabin);
+				B->CollisionTraceFlag = CTF_UseSimpleAsComplex; B->InvalidatePhysicsData(); B->CreatePhysicsMeshes();
+			}
+		}
+		return Mesh;
+	}
+	return nullptr;
+}
 
 ACtCar::ACtCar()
 {
@@ -38,6 +85,10 @@ ACtCar::ACtCar()
 	}
 	Tail = CreateDefaultSubobject<UPointLightComponent>("Tail");
 	Tail->SetupAttachment(Body); Tail->SetRelativeLocation(FVector(-250, 0, 62)); Tail->SetIntensityUnits(ELightUnits::Candelas); Tail->SetIntensity(0); Tail->SetAttenuationRadius(900); Tail->SetLightColor(FLinearColor(1, 0.03f, 0.015f)); Tail->SetCastShadows(false); Tail->SetVisibility(false);
+	Glass = CreateDefaultSubobject<UStaticMeshComponent>("Glass");
+	Glass->SetupAttachment(Body); Glass->SetCollisionEnabled(ECollisionEnabled::NoCollision); Glass->SetCastShadow(false); Glass->SetCullDistance(14000);
+	Beacon = CreateDefaultSubobject<UPointLightComponent>("Beacon");
+	Beacon->SetupAttachment(Body); Beacon->SetRelativeLocation(FVector(0, 0, 200)); Beacon->SetIntensityUnits(ELightUnits::Candelas); Beacon->SetIntensity(45); Beacon->SetAttenuationRadius(1600); Beacon->SetCastShadows(false); Beacon->SetVisibility(false);
 	Arm = CreateDefaultSubobject<USpringArmComponent>("Arm");
 	Arm->SetupAttachment(Body); Arm->SetRelativeLocation(FVector(0, 0, 130)); Arm->TargetArmLength = 620; Arm->bUsePawnControlRotation = true;
 	Arm->bEnableCameraLag = true; Arm->CameraLagSpeed = 14; Arm->ProbeSize = 14;
@@ -50,19 +101,43 @@ ACtCar::ACtCar()
 void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Paint, ECtDriver InDriver)
 {
 	City = InCity; Driver = InDriver;
-	Body->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, *(TEXT("/Game/City/Meshes/") + Mesh)));
-	// where the wheels go: the same numbers as Content/Data/cars.json, which places the parked ones
-	Kind = Mesh; Colour = Paint; const TCHAR* Wheel = TEXT("SM_WheelHatch"); const TCHAR* Coat = TEXT("CarPaint");
-	Track = 72; Base = 125.4f; WheelRadius = 31.3f; // every car is the hatchback for now, the police one too
-	const int32 Slot = Body->GetMaterialIndex(Coat);
-	if (UMaterialInstanceDynamic* M = Slot >= 0 ? Body->CreateDynamicMaterialInstance(Slot) : nullptr) M->SetVectorParameterValue(TEXT("Paint"), Paint);
-	const int32 Back = Body->GetMaterialIndex(TEXT("TailLight")), Front = Body->GetMaterialIndex(TEXT("HeadLight"));
-	TailGlass = Back >= 0 ? Body->CreateDynamicMaterialInstance(Back) : nullptr; HeadGlass = Front >= 0 ? Body->CreateDynamicMaterialInstance(Front) : nullptr; TailNow = -1;
-	UStaticMesh* W = LoadObject<UStaticMesh>(nullptr, *(FString(TEXT("/Game/City/Meshes/")) + Wheel));
-	for (UStaticMeshComponent* C : Wheels) C->SetStaticMesh(W);
+	Kind = Mesh; Colour = Paint; TailNow = -1;
+	UStaticMesh* Shell = Part(Kind, 0); const bool bPack = Shell != nullptr;
+	if (!bPack && Kind.StartsWith(TEXT("veh"))) Kind = TEXT("SM_CarHatch"); // from a game saved with the pack
+	if (!bPack) Shell = LoadObject<UStaticMesh>(nullptr, *(TEXT("/Game/City/Meshes/") + Kind));
+	Body->SetStaticMesh(Shell);
+	const int32 Slot = Body->GetMaterialIndex(bPack ? TEXT("veh_carPaint") : TEXT("CarPaint"));
+	if (!bPack || !OwnPaint(Kind)) if (UMaterialInstanceDynamic* M = Slot >= 0 ? Body->CreateDynamicMaterialInstance(Slot) : nullptr) M->SetVectorParameterValue(bPack ? TEXT("BaseColor") : TEXT("Paint"), Paint);
+	const auto Lamp = [this](const TCHAR* Name) { const int32 I = Body->GetMaterialIndex(Name); return I >= 0 ? Body->CreateDynamicMaterialInstance(I) : nullptr; };
+	TailGlass = bPack ? nullptr : Lamp(TEXT("TailLight")); HeadGlass = bPack ? nullptr : Lamp(TEXT("HeadLight")); PackLight = bPack ? Lamp(TEXT("veh_light")) : nullptr;
+	if (PackLight)
+	{	// the pack is lit for a much brighter camera than ours
+		PackLight->SetScalarParameterValue(TEXT("Headlight Brightness LE"), 45); PackLight->SetScalarParameterValue(TEXT("Run Brightness LE"), 14); PackLight->SetScalarParameterValue(TEXT("Brake Brightness LE"), 60);
+		PackLight->SetScalarParameterValue(TEXT("PoliceLight Brightness"), 400); PackLight->SetScalarParameterValue(TEXT("PoliceLight Amt"), Driver == ECtDriver::Police ? 1 : 0);
+	}
+	Glass->SetStaticMesh(bPack ? Part(Kind, 1) : nullptr);
+	UStaticMesh* Hatch = bPack ? nullptr : LoadObject<UStaticMesh>(nullptr, TEXT("/Game/City/Meshes/SM_WheelHatch"));
+	for (int32 I = 0; I < 4; I++)
+	{
+		// ours: the same numbers as Content/Data/cars.json, which places the parked ones. The pack's wheels are modelled in place, so they say themselves where they go.
+		Hub[I] = FVector(I < 2 ? 125.4f : -125.4f, I % 2 ? 72 : -72, 31.3f); Pivot[I] = FVector::ZeroVector; Radius[I] = 31.3f;
+		UStaticMesh* W = bPack ? Part(Kind, I + 2) : Hatch;
+		if (bPack && W) { const FBox S = W->GetBoundingBox(); Pivot[I] = S.GetCenter(); Radius[I] = S.GetSize().Z / 2; Hub[I] = FVector(Pivot[I].X, Pivot[I].Y, Radius[I]); }
+		Wheels[I]->SetStaticMesh(W);
+	}
+	if (Shell)
+	{
+		const FBox S = Shell->GetBoundingBox(); Nose = S.Max.X; Rear = S.Min.X; Half = S.GetSize().Y * 0.43f;
+		for (int32 I = 0; I < 2; I++) Beams[I]->SetRelativeLocation(FVector(Nose + 12, (I ? 0.68f : -0.68f) * Half, 72));
+		Tail->SetRelativeLocation(FVector(Rear - 40, 0, 66)); Beacon->SetRelativeLocation(FVector(-10, 0, S.Max.Z + 14));
+		Arm->SetRelativeLocation(FVector(0, 0, FMath::Max(130.f, (float)S.Max.Z * 0.85f))); ArmLength = 620 + FMath::Max(0.f, Nose - Rear - 420) * 0.6f; Arm->TargetArmLength = ArmLength;
+	}
 	Body->SetSimulatePhysics(true);
 	Body->SetMassOverrideInKg(NAME_None, 1500, true);
-	Body->SetCenterOfMass(FVector(0, 0, -35));
+	// the weight sits low, midway between the axles, whatever shape the body is
+	Body->SetCenterOfMass(FVector::ZeroVector);
+	const FVector Middle = Body->GetComponentTransform().InverseTransformPosition(Body->GetCenterOfMass());
+	Body->SetCenterOfMass(FVector((Hub[0].X + Hub[2].X) / 2, 0, bPack ? 44 : Middle.Z - 35) - FVector(Middle.X, Middle.Y, Middle.Z));
 }
 void ACtCar::SetRoute(int32 I, int32 J, int32 D, int32 InLane) { CrossI = I; CrossJ = J; Heading = D; Lane = InLane; Stage = 0; }
 float ACtCar::Speed() const { return FVector::DotProduct(Body->GetPhysicsLinearVelocity(), GetActorForwardVector()); }
@@ -88,11 +163,17 @@ void ACtCar::Tick(float Dt)
 void ACtCar::Lights(float Dt)
 {	// lamps on after dark, brighter while slowing down
 	const bool bOn = Driver != ECtDriver::Empty; const float V = Speed(); const bool bSlowing = bOn && (Throttle * V < -20 || (bHandbrake && FMath::Abs(V) > 30) || (Driver != ECtDriver::Player && bHandbrake));
+	const bool bCop = Driver == ECtDriver::Police; Beacon->SetVisibility(bCop); if (bCop) Beacon->SetLightColor(FMath::Fmod(Age, 0.5f) < 0.25f ? FLinearColor(1, 0.02f, 0.02f) : FLinearColor(0.03f, 0.1f, 1));
 	const float Want = !bOn ? 0 : bSlowing ? 1.f : bDark ? 0.25f : 0.f, Now = TailNow < 0 ? Want : FMath::FInterpTo(TailNow, Want, Dt, 14);
 	if (FMath::Abs(Now - TailNow) < 0.002f) return;
 	TailNow = Now; Tail->SetVisibility(bDark && Now > 0.01f); Tail->SetIntensity(Now * 16);
 	if (TailGlass) TailGlass->SetScalarParameterValue(TEXT("On"), Now * 26);
 	if (HeadGlass) HeadGlass->SetScalarParameterValue(TEXT("On"), bOn && bDark ? 14.f : 0.f);
+	if (PackLight)
+	{
+		PackLight->SetScalarParameterValue(TEXT("Headlight Amt LE"), bOn && bDark ? 1.f : 0.f); PackLight->SetScalarParameterValue(TEXT("Run Amt LE"), bOn && bDark ? 1.f : 0.f);
+		PackLight->SetScalarParameterValue(TEXT("Brake Amt LE"), bSlowing ? Now : 0.f);
+	}
 }
 
 UAudioComponent* ACtCar::Loop(const TCHAR* Name)
@@ -126,13 +207,13 @@ void ACtCar::Physics(float Dt)
 	const float V = Speed(), Kmh = FMath::Abs(V) * 0.036f;
 	const float Lock = FMath::GetMappedRangeValueClamped(FVector2D(20, 140), FVector2D(34, 6), Kmh);
 	SteerNow = FMath::FInterpTo(SteerNow, Steer * Lock, Dt, 7);
-	Spin = FMath::Fmod(Spin + V * Dt / WheelRadius * 180 / PI, 360.f);
+	Spin = FMath::Fmod(Spin + V * Dt / Radius[0] * 180 / PI, 360.f);
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(CtWheel), false, this);
 	const float Quarter = 1500 / 4.f; SlipNow = 0;
 	for (int32 I = 0; I < 4; I++)
 	{
 		const bool bFront = I < 2; const float Side = I % 2 ? 1 : -1;
-		const FVector Local(bFront ? Base : -Base, Side * Track, WheelRadius);
+		const FVector Local = Hub[I]; const float WheelRadius = Radius[I];
 		const FVector Top = T.TransformPosition(Local + FVector(0, 0, 35)), End = Top - Up * (Reach + WheelRadius);
 		FHitResult H; float Drop = Reach;
 		const bool bGround = GetWorld()->LineTraceSingleByChannel(H, Top, End, ECC_WorldStatic, Q);
@@ -162,11 +243,11 @@ void ACtCar::Physics(float Dt)
 			const FVector2D Force = FVector2D(Drive2, Side2).GetSafeNormal() * FMath::Min(Grip, FVector2D(Drive2, Side2).Size());
 			Body->AddForceAtLocation(Fwd * Force.X + Right * Force.Y, H.Location + Up * 22);
 		}
-		Wheels[I]->SetRelativeLocation(Local + FVector(0, 0, 35 - Drop));
-		// the wheel model has its outside on the left, so the right pair turns round
+		// our one wheel model has its outside on the left, so the right pair turns round. The pack has a model for each side.
+		const bool bFlip = Side > 0 && Pivot[I].IsNearlyZero();
 		const FQuat Roll(FVector::RightVector, FMath::DegreesToRadians(Spin));
-		const FQuat Turn(FVector::UpVector, FMath::DegreesToRadians((bFront ? SteerNow : 0) + (Side > 0 ? 180 : 0)));
-		Wheels[I]->SetRelativeRotation(Turn * (Side > 0 ? Roll.Inverse() : Roll));
+		const FQuat Turn(FVector::UpVector, FMath::DegreesToRadians((bFront ? SteerNow : 0) + (bFlip ? 180 : 0))), Now = Turn * (bFlip ? Roll.Inverse() : Roll);
+		Wheels[I]->SetRelativeLocationAndRotation(Local + FVector(0, 0, 35 - Drop) - Now.RotateVector(Pivot[I]), Now);
 	}
 	Body->AddForce(-Body->GetPhysicsLinearVelocity() * Body->GetPhysicsLinearVelocity().Size() * 0.006f); // air
 }
@@ -224,9 +305,9 @@ void ACtCar::Drive(float Dt)
 	// slow down for whatever is ahead
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(CtDrive), false, this);
 	const float Look = 380 + FMath::Max(0.f, Speed()) * 1.1f; FHitResult H;
-	const FVector Nose = Me + GetActorForwardVector() * 250 + FVector(0, 0, 75);
+	const FVector Ahead = Me + GetActorForwardVector() * (Nose + 45) + FVector(0, 0, 75);
 	FCollisionObjectQueryParams Things(ECC_Pawn); Things.AddObjectTypesToQuery(ECC_PhysicsBody); Things.AddObjectTypesToQuery(ECC_Vehicle); Things.AddObjectTypesToQuery(ECC_WorldDynamic);
-	if (GetWorld()->SweepSingleByObjectType(H, Nose, Nose + GetActorForwardVector() * Look, FQuat::Identity, Things, FCollisionShape::MakeSphere(70), Q))
+	if (GetWorld()->SweepSingleByObjectType(H, Ahead, Ahead + GetActorForwardVector() * Look, FQuat::Identity, Things, FCollisionShape::MakeSphere(70), Q))
 		if (!bCop || H.Distance < 500) Cruise = FMath::Min(Cruise, FMath::Max(0.f, (H.Distance - 220) * 1.1f));
 	SteerTo(FVector2D(Goal.X, Goal.Y), Cruise);
 	StuckFor = FMath::Abs(Speed()) < 40 ? StuckFor + Dt : 0; // the game mode replaces cars that stay stuck out of sight
@@ -235,7 +316,7 @@ void ACtCar::Drive(float Dt)
 void ACtCar::HitPeople()
 {
 	TArray<FOverlapResult> Hits; FCollisionQueryParams Q(SCENE_QUERY_STAT(CtBump), false, this);
-	if (!GetWorld()->OverlapMultiByObjectType(Hits, GetActorLocation() + GetActorForwardVector() * 60 * FMath::Sign(Speed()) + FVector(0, 0, 80), GetActorQuat(), FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeBox(FVector(245, 100, 60)), Q)) return;
+	if (!GetWorld()->OverlapMultiByObjectType(Hits, GetActorLocation() + GetActorForwardVector() * 60 * FMath::Sign(Speed()) + FVector(0, 0, 80), GetActorQuat(), FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeBox(FVector((Nose - Rear) / 2 + 40, Half + 12, 60)), Q)) return;
 	for (const FOverlapResult& R : Hits)
 	{
 		ACtNpc* N = Cast<ACtNpc>(R.GetActor());
@@ -245,4 +326,4 @@ void ACtCar::HitPeople()
 		if (Driver == ECtDriver::Player) if (ACtGameMode* M = GetWorld()->GetAuthGameMode<ACtGameMode>()) M->Crime(N->bCop ? 1.2f : 0.6f);
 	}
 }
-void ACtCar::SetZoom(float Z) { Arm->TargetArmLength = 620 * FMath::Max(0.62f, Z); }
+void ACtCar::SetZoom(float Z) { Arm->TargetArmLength = ArmLength * FMath::Max(0.62f, Z); }

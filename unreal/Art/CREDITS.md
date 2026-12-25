@@ -1,5 +1,7 @@
 # Where the models come from
 
+City Sample Vehicles by Epic Games (Fab) is used if you have added it to the project yourself. It is for Unreal Engine projects only and no part of it is in this repository.
+
 Everything here is free to use. Models were cleaned up, thinned and recoloured for Crosstown, and badges and brand names were taken off.
 
 | What | From | Licence |

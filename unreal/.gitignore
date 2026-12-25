@@ -8,6 +8,8 @@ Saved/
 *.slnx
 Content/City/
 Content/Characters/
+# Epic's City Sample Vehicles: free from Fab, but not ours to publish
+Content/CitySampleVehicles/
 Content/Maps/
 Content/Data/characters.json
 __pycache__/

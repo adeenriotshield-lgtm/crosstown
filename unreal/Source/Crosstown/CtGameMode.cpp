@@ -350,7 +350,7 @@ void ACtGameMode::Traffic()
 		if (!bFree) continue;
 		static const FLinearColor Paints[] = {FLinearColor(0.8f, 0.8f, 0.78f), FLinearColor(0.02f, 0.02f, 0.025f), FLinearColor(0.32f, 0.33f, 0.35f), FLinearColor(0.42f, 0.02f, 0.02f), FLinearColor(0.03f, 0.07f, 0.22f), FLinearColor(0.1f, 0.13f, 0.11f)};
 		const Ct::Vec W = Ct::Grid::Dir(D);
-		if (ACtCar* C = SpawnCar(TEXT("SM_CarHatch"), Paints[FMath::RandRange(0, 5)], FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Traffic)) { C->SetRoute(I, J, D, L); C->Body->SetPhysicsLinearVelocity(FVector(W.X, W.Y, 0) * 800); Count++; }
+		if (ACtCar* C = SpawnCar(ACtCar::Pick(FMath::FRand(), false), Paints[FMath::RandRange(0, 5)], FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Traffic)) { C->SetRoute(I, J, D, L); C->Body->SetPhysicsLinearVelocity(FVector(W.X, W.Y, 0) * 800); Count++; }
 	}
 }
 
@@ -406,7 +406,7 @@ void ACtGameMode::Police()
 		if (!G.Inside(I + G.StepX(D), J + G.StepY(D))) continue;
 		const Ct::Vec P = G.ExitPoint(I, J, D, 0), W = Ct::Grid::Dir(D); const FVector At(P.X, P.Y, 12); const float Gap = FVector::Dist2D(At, Me);
 		if (Gap < 6000 || Gap > 19000 || !OutOfSight(GetWorld(), At, 6000, 14000)) continue;
-		if (ACtCar* C = SpawnCar(TEXT("SM_CarPolice"), FLinearColor(0.015f, 0.017f, 0.02f), FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Police)) { C->SetRoute(I, J, D, 0); Count++; }
+		if (ACtCar* C = SpawnCar(ACtCar::Cop(), FLinearColor(0.015f, 0.017f, 0.02f), FTransform(FRotator(0, FMath::RadiansToDegrees(FMath::Atan2(W.Y, W.X)), 0), At), (uint8)ECtDriver::Police)) { C->SetRoute(I, J, D, 0); Count++; }
 		break;
 	}
 }

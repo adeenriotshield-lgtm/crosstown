@@ -4,5 +4,5 @@
 	"Category": "Games",
 	"Description": "Crosstown: buy low, cross Los Angeles, sell high.",
 	"Modules": [{ "Name": "Crosstown", "Type": "Runtime", "LoadingPhase": "Default" }],
-	"Plugins": [{ "Name": "PythonScriptPlugin", "Enabled": true }, { "Name": "EditorScriptingUtilities", "Enabled": true }]
+	"Plugins": [{ "Name": "PythonScriptPlugin", "Enabled": true }, { "Name": "EditorScriptingUtilities", "Enabled": true }, { "Name": "ChaosVehiclesPlugin", "Enabled": true }]
 }
