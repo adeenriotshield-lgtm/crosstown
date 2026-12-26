@@ -1,7 +1,7 @@
 /* The game itself: the run, the menus on screen, the money display, keys, mouse and touch, saving. */
 (function (root) {
   'use strict';
-  const G = root.Game, W = root.World, A = root.Sound, Pg = root.Pages, ES = root.Estate, BZ = root.Biz, X = Pg.X, Pe = root.People, R = root.Rooms, Th = root.Things, { pic, P } = root.Skin, { mk, box, oval, line, label, sh, mix } = root.Paint, { usd, short } = Pg;
+  const G = root.Game, W = root.World, A = root.Sound, Pg = root.Pages, ES = root.Estate, BZ = root.Biz, WR = root.War, AR = root.Arena, X = Pg.X, Pe = root.People, R = root.Rooms, Th = root.Things, { pic, P } = root.Skin, { mk, box, oval, line, label, sh, mix } = root.Paint, { usd, short } = Pg;
   const $ = (q, e = document) => e.querySelector(q), KEY = 'crosstown.pixel.v1', now = () => performance.now(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), me = W.me;
   const localDay = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
   const ui = $('#ui'), hudEl = $('#hud'), pops = $('#pops'), news = $('#news');
@@ -34,7 +34,7 @@
     D.run = {}; D.hour = 9; D.tut = 0; news.innerHTML = ''; play(); A.play('ride');
   }
   function play() {
-    mode = 'play'; V = null; W.pan = null; W.classic = S.mode === 'classic'; W.agi = S.sk ? S.sk.agi.lv : 0; W.late = D.set.night ? 26 : 16.5; W.hour = Math.min(W.late, D.hour || 9); me.look = Pe.walker(Pe.me(S.who)); rankUp(); W.enter(S.at); fit(); road = false;
+    mode = 'play'; V = null; W.pan = null; W.classic = S.mode === 'classic'; W.agi = S.sk ? S.sk.agi.lv : 0; W.late = D.set.night ? 26 : 16.5; W.hour = Math.min(W.late, D.hour || 9); me.look = Pe.walker(AR.wear(Pe.me(S.who), WR.war(S).arm)); rankUp(); W.enter(S.at); fit(); road = false; goonsOut();
     document.body.classList.add('on'); A.music(W.hour > 19 ? 'night' : 'day'); morning(); save(); render();
   }
   function title() { if (S && S.over) S = X.S = null; save(); mode = 'title'; load('roam'); W.room = null; V = null; document.body.classList.remove('on'); news.innerHTML = ''; W.classic = false; W.enter(3); W.pan = { x: 620, y: 470, t: 0 }; fit(); W.stars = 0; W.hour = 17.7; W.late = 17.7; W.frozen = false; A.music('day'); render(); }
@@ -50,7 +50,7 @@
     for (const t of S.tips) if (t.day === S.day && t.at !== S.at) text(103, 'Today: ' + G.tipText(S, t));
     if (S.sk) { G.CREWS.forEach((c, i) => { if (G.raided(S, i) && !G.raided(S, i, S.day - 1)) text(103, `${c.name} raided overnight. Their goods will cost more for a few days.`); }); if (G.deal(S) && G.rep(S, G.crewAt(S.at)) >= 25) text(101, 'Got something set aside for you. Come by.'); if (S.lab.batch && S.day === S.lab.batch.ready) text(102, 'Your batch is done. Pick it up in Long Beach.'); }
     if (S.day === S.days) text(103, 'Last day. Sell everything, pay what you owe, then cash out at the Metro.');
-    if (unread() > was) setTimeout(() => A.play('phone'), 500); news.innerHTML = ''; if (S.roam && S.rent) { toast(`Rent came in: ${usd(S.rent)}. It is in the bank.`, 'up'); S.rent = 0; } if (S.roam) { if (S.made) toast(`Your ${BZ.all(S).length > 1 ? 'businesses' : 'business'} made ${usd(S.made)}. It is in the bank.`, 'up'); S.made = 0; for (const [t, c] of (S.shops || []).slice(0, 2)) toast(t, c); S.shops = []; } for (const [t, c] of Pg.newsLines()) toast(t, c); if (S.day === S.days) toast('Last day! Sell everything, then cash out at the Metro.', 'dn');
+    if (unread() > was) setTimeout(() => A.play('phone'), 500); news.innerHTML = ''; if (S.roam && S.rent) { toast(`Rent came in: ${usd(S.rent)}. It is in the bank.`, 'up'); S.rent = 0; } if (S.roam) { if (S.made) toast(`Your ${BZ.all(S).length > 1 ? 'businesses' : 'business'} made ${usd(S.made)}. It is in the bank.`, 'up'); S.made = 0; for (const [t, c] of (S.shops || []).slice(0, 2)) toast(t, c); S.shops = []; if (S.pays) toast(`The gangs paid you ${usd(S.pays)}. It is in the bank.`, 'up'); S.pays = 0; for (const [t, c] of S.wars || []) toast(t, c); S.wars = []; } for (const [t, c] of Pg.newsLines()) toast(t, c); if (S.day === S.days) toast('Last day! Sell everything, then cash out at the Metro.', 'dn');
   }
   function quote(w) { const seen = S.seen[w]; if (!seen) return 'Come by and find out.'; const goods = G.goods(S), p = w === S.at ? S.prices : seen.p, L = Object.keys(p).filter(g => p[g] && !goods[g].mix).map(g => [g, (p[g] - goods[g].lo) / (goods[g].hi - goods[g].lo)]).sort((a, b) => a[1] - b[1]), f = g => `${goods[g].name} at ${usd(p[g])}`; return w === S.at ? `Cheap today: ${f(L[0][0])}${L[1] ? ` and ${f(L[1][0])}` : ''}. If you are selling, ${f(L[L.length - 1][0])} is the one.` : `On day ${seen.day} I had ${Pg.listOf(L.slice(0, 2).concat(L.slice(-1)).map(x => f(x[0])))}. It will be different by now.`; }
 
@@ -73,17 +73,18 @@
   }
   function close() { if (busy) return; if (V && V.k === 'metro' && V.drive) W.turnBack(); V = X.V = null; A.play('close'); render(); }
   const DOORS = k => k !== 'metro' && (R.KEEPERS[k] || k === 'lab' || k === 'homes');
-  const allowed = k => k === 'prop' ? !!S.roam : S.sk || ['metro', 'dealer', 'shark', 'bank', 'stash'].includes(k);
+  const allowed = k => k === 'prop' || k === 'fort' ? !!S.roam : S.sk || ['metro', 'dealer', 'shark', 'bank', 'stash'].includes(k);
   function use(s) {
     if (busy || V) return; if (W.stars > 0 && s.k !== 'metro') return toast('Lose the police first.', 'dn'); if (W.stars > 0) return toast('Not with the police behind you.', 'dn');
-    if (s.k === 'shut' || !allowed(s.k)) { A.play('no'); return toast(s.k === 'prop' ? 'Nobody answers.' : `${s.name} is closed.`); }
+    if (s.k === 'shut' || !allowed(s.k)) { A.play('no'); return toast(s.k === 'prop' || s.k === 'fort' ? 'Nobody answers.' : `${s.name} is closed.`); }
+    if (s.k === 'fort') { spotAt = s; return open('fort', { c: s.c }); }
     if (s.k === 'prop') { const o = ES.mine(S, s.id), p = ES.BY[s.id]; if (!o || (o.let && p.k === 'home')) return open('estate', { id: s.id }); fade(() => { W.inside(R.build(p.k === 'home' ? 'pad' : 'unit', roomFor(p.id))); spotAt = s; fit(); A.inside(true); }); return A.play('door'); }
     if (s.door && DOORS(s.k)) { fade(() => { W.inside(R.build(s.k, { at: S.at, home: S.home, lab: S.lab && S.lab.lv })); spotAt = s; fit(); A.inside(true); }); A.play('bell'); setTimeout(() => { if (W.room && spotAt === s && !V && !S.q.length) menu(s.k); }, 520); return; }
     menu(s.k);
   }
   const roomFor = id => { const p = ES.BY[id], o = S.own[id], b = o.biz; return { t: p.t, up: o.up, let: o.let, id, at: S.at, seed: p.price / 100, biz: b && b.k, front: b && b.front ? G.CREWS[BZ.crew(id)].color : '' }; };
   const redo = id => { if (W.room && W.room.id === id && S.own[id]) { const back = me.back, x = me.x, y = me.y; W.room = R.build(W.room.kind, roomFor(id)); me.back = back; me.x = x; me.y = y; if (!W.free(x, y, 9, 6)) { me.x = W.room.start.x; me.y = W.room.start.y; } } };
-  const menu = k => k === 'pad' || k === 'unit' ? open('estate', { id: W.room.id }) : open(k === 'dealer' ? 'market' : k);
+  const menu = k => k === 'fort' ? open('fort', { c: W.room.c }) : k === 'pad' || k === 'unit' ? open('estate', { id: W.room.id }) : open(k === 'dealer' ? 'market' : k);
   function leaveRoom() { if (busy || V) return; fade(() => { W.outside(); fit(); A.inside(false); spotAt = null; }); A.play('door'); }
   function fade(fn) { const f = $('#fade'); f.classList.add('on'); W.frozen = true; busy = true; setTimeout(() => { fn(); busy = false; f.classList.remove('on'); render(); }, 150); }
   function talkTo(o) {
@@ -96,7 +97,7 @@
     if (busy) return; const from = S.at, car = drive && me.car, stay = to === from; V = X.V = null; busy = true; road = !!drive; W.stars = 0; A.play(stay ? 'good' : drive ? 'engine' : 'ride'); if (!act({ t: 'travel', to })) { busy = false; return render(); }
     ride.on = { t: now(), to, car, stay, len: matchMedia('(prefers-reduced-motion: reduce)').matches ? 350 : 1250 }; render(); if (S.over) mode = 'end';
     setTimeout(() => { W.hour = 9; W.enter(S.at, car ? { car } : stay && S.at === to && S.res && ES.BY[S.res].at === to ? { home: S.res } : null); fit(); }, 60);
-    setTimeout(() => { ride.on = null; $('#ride').style.display = 'none'; busy = false; A.inside(false); A.music('day'); if (!S.over) { D.tut = D.tut === 3 || D.tut < 3 && S.day > 1 ? 4 : D.tut; morning(); banner(); if (S.q.length || S.fight) A.play(S.fight ? 'siren' : S.q[0].tone === 'bad' ? 'bad' : 'good'); } save(); render(true); }, ride.on.len);
+    setTimeout(() => { ride.on = null; $('#ride').style.display = 'none'; busy = false; A.inside(false); A.music('day'); if (!S.over) { D.tut = D.tut === 3 || D.tut < 3 && S.day > 1 ? 4 : D.tut; morning(); banner(); goonsOut(); if (S.q.length || S.fight) A.play(S.fight ? 'siren' : S.q[0].tone === 'bad' ? 'bad' : 'good'); } save(); render(true); }, ride.on.len);
   }
   function banner() { const b = $('#where'), p = G.PLACES[S.at]; b.innerHTML = `<i style="background:${p.color}">${p.b}</i><span>${p.name}<small>${Pg.dayName()}</small></span>`; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
   const ride = { on: null, c: $('#ride') };
@@ -129,6 +130,31 @@
   }
   const mkFlat = a => a.flat_ || (a.flat_ = mk(32, 20, q => { q.translate(32, 0); q.rotate(Math.PI / 2); q.drawImage(a.down[0], 0, 0); }));
 
+  /* ---------- a turn based fight: the rules have already decided, this plays it back ---------- */
+  let bt = null, enterT = 0; const slowmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 40 : 1;
+  const bNow = () => { const b = S.brawl; if (bt) { const q = bt.steps[bt.k]; return { i: q.i, foe: q.foe, me: q.me, st: q.st, step: q, u: clamp((now() - bt.t) / bt.len, 0, 1) }; } const f = b.foes[b.i], u = (now() - enterT) / 600; return { i: b.i, foe: f.hp, me: b.done === 'lost' ? 0 : S.hp, st: f.st, step: null, u: Math.min(1, u), enter: u < 1 }; };
+  function plates(b, v) { const f = b.foes[v.i]; return `<div class="pl foe"><b>${f.n}</b>${Pg.stl({ st: v.st })}${Pg.meter(v.foe / f.max * 100, '#e0404c')}</div><div class="pl you"><b>You</b><span>${v.me} of ${G.maxHp(S)}</span>${Pg.meter(v.me / G.maxHp(S) * 100, v.me < G.maxHp(S) * .3 ? '#e0404c' : '#62b054')}</div>`; }
+  function brawlBox() {
+    const b = S.brawl, v = bNow(), f = b.foes[b.i], B = Pg.btn, F = WR.FORTS[b.c], w = WR.war(S), t = b.type === 'fort' ? `${F.name}, ${b.step + 1} of 5` : `${G.CREWS[b.c].name} goons${b.foes.length > 1 ? `, ${v.i + 1} of ${b.foes.length}` : ''}`, wait = !!bt;
+    const mv = id => { const m = WR.move(S, id), n = m.uses ? m.uses - (b.uses[id] || 0) : 0, e = WR.effect(m.k, f.st); return `<button class="btn mv" data-a="bmove" data-m="${id}" ${wait || m.uses && !n ? 'disabled' : ''}>${pic(P[Pg.KI[m.k]], 1.5)}<span>${m.name}<small>${Pg.tier(m.t)} ${m.uses ? `${n} left` : ''}${e > 1 ? ' <b class="up">Works great</b>' : e < 1 ? ' <b class="dn">Weak</b>' : ''}</small></span></button>`; };
+    const next = b.type === 'fort' && b.done === 'won' && b.step < 4 ? WR.team(S, b.c)[b.step + 1] : null, text = bt ? bt.steps[bt.k].text : b.log.length ? b.log[b.log.length - 1] : b.type === 'fort' ? b.step === 4 ? `${F.boss}: "${F.hi}"` : `${f.n} steps in front of you.` : `"The ${G.CREWS[b.c].name} send their regards."`;
+    const end = b.done === 'won' ? (b.boss ? `<div class="kvs">${Pg.kv('Prize', usd(b.cash), 'up')}${b.drop ? Pg.kv('New attack', WR.MOVES[b.drop].name, 'up') : ''}${Pg.kv('They pay you', `${usd(WR.tribute(S))} a day`, 'up')}</div>` : '') + (next ? B(`Next: ${next.n}<small>${WR.STYLE[next.st].name}, weak to ${WR.KIND[WR.STYLE[next.st].weak].name.toLowerCase()}</small>`, 'bnext', {}, { c: 'red big' }) + `<div class="two">${B(`Medkit<small>${w.kits} left</small>`, 'bheal', {}, { off: !w.kits || S.hp >= G.maxHp(S) })}${B('Catch your breath', 'bend')}</div>` : B(b.boss ? 'Take the throne' : 'Dust yourself off', 'bend', {}, { c: 'go big' })) : B(b.done === 'ran' ? 'Keep moving' : 'Get up', 'bend', {}, { c: 'go big' });
+    return `<div class="veil"><section class="panel wide solo lock brawl ${wait ? 'wait' : ''}" role="dialog" aria-modal="true" aria-label="${t}"><header><h2>${t}</h2></header><div class="cols"><div class="main"><div class="ring"><canvas id="arena" width="300" height="130"></canvas><div id="plates">${plates(b, v)}</div></div><p class="bline" id="bline" aria-live="polite">${text}</p>${b.done && !wait ? end : `<div class="mvs">${WR.wearing(S).map(mv).join('')}</div><div class="two">${B(`Medkit<small>${w.kits ? `${w.kits} left, heals ${WR.KIT.heal}` : 'None left'}</small>`, 'bmove', { m: 'kit' }, { off: wait || !w.kits || S.hp >= G.maxHp(S) })}${B(b.type === 'fort' ? 'Back out' : `Run<small>${Math.round((.5 + .04 * S.sk.agi.lv) * 100)}% chance</small>`, 'bmove', { m: 'run' }, { off: wait })}</div>`}</div></div></section></div>`;
+  }
+  const BLEN = { hit: 720, miss: 620, down: 760, next: 800, turn: 1000, win: 900, lost: 900, run: 600, heal: 620, burn: 520 };
+  function bPlay(steps) { bt = { steps, k: -1, t: 0, len: 1 }; bStep(); }
+  function bStep() {
+    if (!bt) return; bt.k++; if (bt.k >= bt.steps.length || !S.brawl) return bSkip(); const q = bt.steps[bt.k], m = q.move && WR.MOVES[q.move]; bt.t = now(); bt.len = BLEN[q.kind] / slowmo(); const gun = q.gun || m && m.k === 'guns';
+    if (q.kind === 'hit' || q.kind === 'miss') { A.play(gun ? 'shot' : 'swing'); if (q.kind === 'hit') setTimeout(() => { A.play('hit'); if (q.who === 'foe') { document.body.classList.add('ouch'); setTimeout(() => document.body.classList.remove('ouch'), 250); } }, bt.len * .35); } else A.play({ down: 'good', next: 'bad', turn: 'bad', win: 'coin', lost: 'bad', run: 'swing', heal: 'good', burn: 'hit' }[q.kind]);
+    const l = $('#bline'), p = $('#plates'); if (!l || !$('.wait', ui)) render(); if (l) l.textContent = q.text; const at = bt; setTimeout(() => { if (p && bt === at && S.brawl) p.innerHTML = plates(S.brawl, bNow()); }, q.kind === 'hit' ? bt.len * .4 : 0); bt.id = setTimeout(bStep, bt.len);
+  }
+  function bSkip() { if (!bt) return; clearTimeout(bt.id); bt = null; const b = S && S.brawl; if (!b) return render(true); if (b.done === 'won' && b.boss) { pop(`${WR.FORTS[b.c].name} is yours!`, 'big'); A.play('rank'); W.coins(40); } else if (b.done && b.cash) { pop(`${b.cash > 0 ? '+' : '-'}${usd(Math.abs(b.cash))}`, b.cash > 0 ? 'win' : 'lose'); } render(true); }
+  function drawArena() { const c = $('#arena'); if (c && S && S.brawl) AR.draw(c, S.brawl, bNow(), me.look, now()); }
+  const fortRoom = c => R.build('fort', { c, id: 'fort' + c, at: S.at, color: G.CREWS[c].color, team: WR.team(S, c), i: WR.mine(S, c) ? 5 : WR.run(S, c) });
+  const suit = () => { me.look = Pe.walker(AR.wear(Pe.me(S.who), WR.war(S).arm)); };
+  function refort(c) { if (W.room && W.room.kind === 'fort') { const b = me.back, x = me.x, y = me.y; W.room = fortRoom(c); me.back = b; me.x = x; me.y = y; if (!W.free(x, y, 9, 6)) { me.x = 88; me.y = 142; } } }
+  function goonsOut() { if (!S || !S.roam || S.brawl || !S.goons || W.goons) return; const g = S.goons, L = ['tough', 'shooter', 'sneaky']; W.goons = { wait: 4, left: 75, list: [], looks: Array.from({ length: g.n }, (_, i) => AR.look(g.c, { n: 'Goon' + i, st0: L[(S.day + i) % 3] })) }; }
+
   /* ---------- drawing the menus ---------- */
   const panel = (p, cls) => { const face = p.who || (V && R.KEEPERS[V.k] && !p.pic ? R.KEEPERS[V.k](S ? S.at : 0) : null), t = p.title || Pg.svName(V.k, S && S.at), side = p.phone ? (p.pic || '') : face ? pic(Pe.face(face), 3) + (face.n && face.n !== t ? `<b class="nm">${face.n}</b>` : '') : p.pic || ''; return `<div class="veil ${p.phone ? 'ph' : ''}"><section class="panel ${p.phone ? 'phone' : ''} ${p.wide ? 'wide' : ''} ${p.big ? 'bigp' : ''} ${cls || ''} ${side && !p.phone ? '' : 'solo'}" role="dialog" aria-modal="true" aria-label="${t}"><header>${p.back ? `<button class="bk" data-a="back" aria-label="Back">‹</button>` : ''}${p.phone && side ? side : ''}<h2>${t}</h2>${cls === 'lock' ? '' : '<button class="x" data-a="close" aria-label="Close">×</button>'}</header><div class="cols">${side && !p.phone ? `<aside>${side}</aside>` : ''}<div class="main">${p.say ? `<p class="say">${p.say}</p>` : ''}${p.body}</div></div>${p.foot ? `<footer>${p.foot}</footer>` : ''}</section></div>`; };
   function talkBox(e) { return `<div class="veil low"><section class="talk" role="dialog" aria-modal="true" aria-label="${e.title}"><div class="tx"><h2>${e.title}</h2>${e.said ? `<p class="said">You: ${e.said}</p>` : ''}<p class="line" id="type">${e.text}</p>${e.sum.length ? `<ul class="sum">${e.sum.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}<div class="opts">${e.opts.map(o => `<button class="opt" data-a="ans" ${o.i !== undefined ? `data-i="${o.i}"` : `data-y="${o.y}"`} ${o.off ? 'disabled' : ''}><b>${o.t}</b>${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('')}</div></div><aside>${e.face ? pic(e.face, 4) : `<span class="art">${pic(e.art, 5)}</span>`}</aside></section></div>`; }
@@ -145,10 +171,11 @@
     const f = document.activeElement, was = ui.contains(f) ? f.id || sig(f) : '', main = $('.main', ui), y = main ? main.scrollTop : 0; let h = '', id = '';
     if (busy && ride.on) h = ''; else if (S && S.over && mode !== 'title') { h = endBox(); id = 'end'; }
     else if (mode === 'play' && S.fight) { h = fightBox(); id = 'fight'; }
+    else if (mode === 'play' && S.brawl) { h = brawlBox(); id = 'brawl' + S.brawl.i + (S.brawl.step || 0) + (S.brawl.done && !bt ? 'x' : ''); }
     else if (mode === 'play' && S.q.length) { const e = Pg.event(S.q[0], road); id = 'q' + S.q.length + S.q[0].node + S.day; h = e.pick ? panel(e, 'lock') : talkBox(e); }
     else if (V) { X.V = V; const p = Pg.PAGES[V.k](); h = panel(p); id = V.k + (V.w || '') + (V.i || '') + (V.g || ''); if (p.end) id += D.texts.length; }
     else if (mode === 'title') { h = titleBox(); id = 'title'; }
-    ui.innerHTML = h; const same = id === shown; shown = id; W.frozen = !!h && mode !== 'title' || busy; document.body.classList.toggle('menu', !!h); hud();
+    ui.innerHTML = h; if (S && S.brawl) drawArena(); const same = id === shown; shown = id; W.frozen = !!h && mode !== 'title' || busy; document.body.classList.toggle('menu', !!h); hud();
     if (h) {
       const m = $('.main', ui); if (m) m.scrollTop = same && !fresh ? y : id.startsWith('chat') ? 1e6 : 0; if (!same) { const s = $('section', ui); if (s) s.classList.add('in'); if ($('#type') && !fresh) type(); if ($('#type') && fresh) type(); }
       const all = focusable(), back = was && all.find(b => (b.id || sig(b)) === was), first = back || all.find(b => b.matches('.go, .good .gr, .opt, .row')) || all[0]; if (first && (keys || back) && document.activeElement !== first) first.focus({ preventScroll: !!same }); if (V && V.k === 'casino') spin();
@@ -194,10 +221,10 @@
   /* ---------- what is in reach ---------- */
   let near = null;
   function reach() {
-    if (mode !== 'play' || V || busy || S.q.length || S.fight || S.over) return null; if (W.room) return { x: W.room.kx, y: W.room.keeper ? W.room.ky - 30 : 40, t: W.room.keeper && W.room.keeper.n ? `Talk to ${W.room.keeper.n}` : W.room.kind === 'pad' ? 'Your place' : W.room.kind === 'unit' ? 'Your shop' : 'Open', go: () => menu(W.room.kind), k: 'E' };
+    if (mode !== 'play' || V || busy || S.q.length || S.fight || S.brawl || S.over) return null; if (W.room && W.room.kind === 'fort') return WR.mine(S, W.room.c) ? null : { x: W.room.kx, y: W.room.ky - 34, t: `Fight ${WR.team(S, W.room.c)[WR.run(S, W.room.c)].n}`, go: () => menu('fort'), k: 'E' }; if (W.room) return { x: W.room.kx, y: W.room.keeper ? W.room.ky - 30 : 40, t: W.room.keeper && W.room.keeper.n ? `Talk to ${W.room.keeper.n}` : W.room.kind === 'pad' ? 'Your place' : W.room.kind === 'unit' ? 'Your shop' : 'Open', go: () => menu(W.room.kind), k: 'E' };
     if (me.car) return { x: me.x, y: me.y - 34, t: me.car.v < 25 ? 'Get out' : '', go: () => W.useCar(), k: 'F', f: 1 }; const c = W.comer; if (c && c.here && Math.hypot(c.x - me.x, c.y - me.y) < 34) return { x: c.x, y: c.y - 34, t: `Trade with ${Pe.DEALERS[S.at].n}`, go: () => menu('dealer'), k: 'E' };
     let b = null, bd = 1; for (const s of W.place.spots) { const dx = Math.abs(s.x - me.x), dy = me.y - s.y, d = s.door || s.k === 'metro' || s.k === 'shut' ? dx < 15 && dy > -10 && dy < 24 ? .5 + dx / 60 : 9 : Math.hypot(dx, dy) / 30; if (d < bd) { bd = d; b = s; } }
-    if (b && (b.k !== 'crew' || S.sk)) { const T_ = { metro: S.day === S.days ? 'Cash out' : 'Take the Metro', dealer: b.door ? 'Go in' : `Trade with ${Pe.DEALERS[S.at].n}`, crew: `Talk to the ${G.CREWS[G.crewAt(S.at)].name}`, courts: 'Play handball', track: 'Run the hill', alley: 'Look around', burgers: 'Ask about work', shut: 'Closed', prop: b.id && S.roam ? !ES.mine(S, b.id) ? `For sale, ${usd(ES.value(S, b.id))}` : S.res === b.id ? 'Go home' : S.own[b.id].let ? ES.BY[b.id].k === 'home' ? 'Rented out' : 'Visit your tenant' : S.own[b.id].biz ? `Your ${BZ.KINDS[S.own[b.id].biz.k].low}` : 'Go in' : '' }; if (!(b.k === 'shut' || !allowed(b.k))) return { x: b.x, y: b.y - (b.door ? 46 : 40), t: T_[b.k] || 'Go in', go: () => use(b), k: 'E' }; if (b.door || b.k === 'shut') return { x: b.x, y: b.y - 46, t: 'Closed', go: () => use(b), k: '' }; }
+    if (b && (b.k !== 'crew' || S.sk)) { const T_ = { metro: S.day === S.days ? 'Cash out' : 'Take the Metro', dealer: b.door ? 'Go in' : `Trade with ${Pe.DEALERS[S.at].n}`, crew: `Talk to the ${G.CREWS[G.crewAt(S.at)].name}`, courts: 'Play handball', track: 'Run the hill', alley: 'Look around', burgers: 'Ask about work', shut: 'Closed', fort: b.k === 'fort' && S.roam ? WR.mine(S, b.c) ? `${b.name}, yours` : `Raid ${b.name}` : '', prop: b.id && S.roam ? !ES.mine(S, b.id) ? `For sale, ${usd(ES.value(S, b.id))}` : S.res === b.id ? 'Go home' : S.own[b.id].let ? ES.BY[b.id].k === 'home' ? 'Rented out' : 'Visit your tenant' : S.own[b.id].biz ? `Your ${BZ.KINDS[S.own[b.id].biz.k].low}` : 'Go in' : '' }; if (!(b.k === 'shut' || !allowed(b.k))) return { x: b.x, y: b.y - (b.door ? 46 : 40), t: T_[b.k] || 'Go in', go: () => use(b), k: 'E' }; if (b.door || b.k === 'shut') return { x: b.x, y: b.y - 46, t: 'Closed', go: () => use(b), k: '' }; }
     let p = null, pd = 20; for (const o of W.peds) { const d = Math.hypot(o.x - me.x, o.y - me.y); if (d < pd && !o.cop && !o.down && !(o.scare > 0)) { pd = d; p = o; } } const car = W.nearCar();
     if (p && !(car && pd > 14)) return { x: p.x, y: p.y - 36, t: 'Talk', go: () => talkTo(p), k: 'E' }; if (car) return { x: car.x, y: car.y - 28, t: car.who === 'none' ? 'Get in' : 'Take this car', go: () => W.useCar(), k: 'F', f: 1 }; return null;
   }
@@ -213,10 +240,10 @@
   const signs = {}, signOf = (t, c) => signs[t] || (signs[t] = Th.board(t, c)); let plant_, lamp_; const guards = {}, guard = c => guards[c] || (guards[c] = R.guard(G.CREWS[c].color));
   Object.assign(W.hooks, {
     extra: q => { if (mode !== 'play' || !S || !S.roam) return null; const o = ES.mine(S, q.sign || q.plus || q.guard); if (q.guard) return o && o.biz && o.biz.front && !o.biz.shut ? guard(BZ.crew(q.guard)) : null; if (q.plus) return !o || o.up < q.n ? null : q.lamp ? lamp_ || (lamp_ = Th.lantern()) : plant_ || (plant_ = Th.planter(3)); return !o ? signOf('For sale', '#c8453c') : S.res === q.sign ? signOf('Home', '#2f7a50') : o.let ? signOf('Rented', '#3f6fb0') : o.biz ? o.biz.shut ? signOf('Closed', '#6a6470') : signOf(BZ.KINDS[o.biz.k].name, BZ.KINDS[o.biz.k].c) : signOf('Yours', '#2f7a50'); },
-    sound: k => { if (mode === 'play') A.play(k); }, door: s => { if (!busy && !V) use(s); }, exit: leaveRoom, came: () => { A.play('good'); toast(`${Pe.DEALERS[S.at].n} is here.`); }, lost: () => { toast('You lost the police.', 'up'); A.music(W.hour > 19 ? 'night' : 'day'); },
+    sound: k => { if (mode === 'play') A.play(k); }, door: s => { if (!busy && !V) use(s); }, exit: leaveRoom, hunted: () => { const g = S.goons; if (!g) return; toast(`${g.n > 1 ? `${['', '', 'Two', 'Three'][g.n]} goons` : 'A goon'} from the ${G.CREWS[g.c].name} ${g.n > 1 ? 'are' : 'is'} after you. Fight or run.`, 'dn'); A.play('bad'); }, gaveUp: () => { delete S.goons; save(); toast('The goons gave up for today.', 'up'); }, jumped: () => { if (busy || S.fight || S.brawl || S.q.length || V || S.over) return; if (me.car) W.useCar(); W.goons = null; if (act({ t: 'wgoons' }, 'bad')) { enterT = now(); A.music('chase'); render(true); } }, came: () => { A.play('good'); toast(`${Pe.DEALERS[S.at].n} is here.`); }, lost: () => { toast('You lost the police.', 'up'); A.music(W.hour > 19 ? 'night' : 'day'); },
     leave: () => { if (S.day >= S.days) { W.turnBack(); return toast('It is the last day. Cash out at the Metro.', 'dn'); } if (W.stars > 0) { W.stars = 0; toast('You left the police behind.', 'up'); } open('metro', { drive: true, to: null }); },
     crime: n => { S.heat = clamp(S.heat + n * 4, 0, 100); A.music('chase'); hud(); }, hurt: n => { if (S.sk) S.karma = clamp(S.karma - n, -100, 100); },
-    caught: () => { if (busy || S.fight || S.q.length || V) return; if (me.car) W.useCar(); const lvl = Math.min(2, S.cop), c = G.COPS[lvl], n = clamp(Math.ceil(W.stars) + (Math.random() * 2 | 0), 1, 5); S.fight = { lvl, deputies: n, start: n, hp: 100, log: [`${c.name} and ${n} ${n > 1 ? c.deps : c.dep} have you cornered.`], done: false, hurt: 0 }; W.stars = 0; W.peds = W.peds.filter(o => !o.cop); A.play('siren'); save(); render(true); }
+    caught: () => { if (busy || S.fight || S.brawl || S.q.length || V) return; if (me.car) W.useCar(); const lvl = Math.min(2, S.cop), c = G.COPS[lvl], n = clamp(Math.ceil(W.stars) + (Math.random() * 2 | 0), 1, 5); S.fight = { lvl, deputies: n, start: n, hp: 100, log: [`${c.name} and ${n} ${n > 1 ? c.deps : c.dep} have you cornered.`], done: false, hurt: 0 }; W.stars = 0; W.peds = W.peds.filter(o => !o.cop); A.play('siren'); save(); render(true); }
   });
 
   /* ---------- what every button does ---------- */
@@ -242,7 +269,13 @@
       if (d.t === 'psell') { const g = ES.sellPrice(S, id) && Math.floor(was * (1 - ES.FEE)) - paid; pop(`${g < 0 ? '-' : '+'}${usd(Math.abs(g))}`, g < 0 ? 'lose' : 'win'); W.coins(20); V = X.V = null; if (W.room) { W.outside(); fit(); A.inside(false); spotAt = null; } else if (from) return open('property'); }
       if (W.room && W.room.id === id && V) { if (p.k === 'home' && o && o.let) { W.outside(); fit(); A.inside(false); spotAt = null; } else redo(id); }
       render(true);
-    }, bizdo(d) { // running a business and working with the gangs
+    },
+    gtab(d) { V.tab = +d.i; V.note = ''; A.play('tap'); render(true); }, warbuy(d) { if (!act({ t: d.t, g: d.g, i: +d.i }, { wgear: 'buy', wkit: 'buy', warmor: 'sell', wheal: 'good' }[d.t] || 'tap')) return A.play('no'); V.note = d.t === 'wgear' ? `${WR.MOVES[d.g].name}: yours.${WR.wearing(S).includes(d.g) ? '' : ' Tap it to bring it along.'}` : d.t === 'wkit' ? 'Good for one bad day.' : d.t === 'warmor' ? `${WR.ARMOR[+d.i].name}: it fits. Every hit hurts ${Math.round(WR.ARMOR[+d.i].cut * 100)}% less.` : ''; if (d.t === 'warmor') { suit(); pop('New armor!', 'big'); A.play('rank'); } render(); },
+    raid(d) { const c = +d.c, go = () => { if (act({ t: 'wraid', i: c }, 'bad')) { V = X.V = null; enterT = now(); A.music('chase'); render(true); } }; if (W.room) return go(); V = X.V = null; W.goons = null; A.play('crash'); W.shake = .3; fade(() => { W.inside(fortRoom(c)); fit(); A.inside(true); setTimeout(() => { if (W.room && W.room.kind === 'fort' && !S.brawl) go(); }, 650); }); },
+    bmove(d) { if (bt || !act({ t: 'wmove', m: d.m })) return; const L = S.last.steps; bPlay(L); }, bnext() { const c = S.brawl.c; if (act({ t: 'wend' })) { refort(c); if (act({ t: 'wraid', i: c }, 'bad')) enterT = now(); render(true); } },
+    bheal() { const b = S.brawl; delete S.brawl; act({ t: 'wheal' }, 'good'); S.brawl = b; save(); render(); },
+    bend() { const b = S.brawl; if (!b || !act({ t: 'wend' }, 'tap')) return; if (b.type === 'fort') { if (b.done === 'won') refort(b.c); else if (W.room) { W.outside(); fit(); A.inside(false); spotAt = null; } } render(true); },
+    bizdo(d) { // running a business and working with the gangs
       const id = d.id, o = ES.mine(S, id), b = o && o.biz, from = V.from, C = G.CREWS[BZ.crew(id)].name; if (!act({ t: d.t, id, k: d.k, i: +d.i }, { bopen: 'sell', bstock: 'buy', bfront: 'good' }[d.t] || 'tap')) return A.play('no');
       const n = o.biz, back = m => { V = X.V = { k: 'estate', n: 0, id, from }; V.note = m; };
       if (d.t === 'bopen') { back(`Doors are open. Keep it stocked${n.k === 'club' ? ', and keep the music loud' : ''}. The money goes to your bank every night.`); pop('Open for business!', 'big'); A.play('rank'); W.coins(30); }
@@ -264,7 +297,7 @@
     },
     do(d) { const a = { t: d.t }; if (d.i !== undefined) a.i = +d.i; if (act(a, 'buy')) { V.note = { home: 'Welcome home.', bag: 'Lighter already.', gun: 'Be careful with that.', hire: 'One more pair of hands.' }[d.t] || ''; render(); } },
     stop(d) { const i = +d.i; if (V.to === i && !(i === S.at && (!S.sk || V.drive))) return ON.go(); V.to = i; A.play('tap'); render(); }, go() { travel(V.to, V.drive); }, finish() { act({ t: 'finish' }); render(true); },
-    ans(d) { const e = $('#type'); if (e) e.dataset.all = 1; if (act({ t: 'answer', yes: !!d.y, i: +d.i || 0 }, 'tap')) { me.look = Pe.walker(Pe.me(S.who)); if (!S.q.length && !S.fight && S.day === 1 && S.stats.trades === 0) banner(); render(true); } },
+    ans(d) { const e = $('#type'); if (e) e.dataset.all = 1; if (act({ t: 'answer', yes: !!d.y, i: +d.i || 0 }, 'tap')) { me.look = Pe.walker(AR.wear(Pe.me(S.who), WR.war(S).arm)); if (!S.q.length && !S.fight && S.day === 1 && S.stats.trades === 0) banner(); render(true); } },
     fight(d) { const hp = S.hp, F = S.fight; drawFight.hurt = F.hurt; drawFight.how = d.h; if (act({ t: 'fight', how: d.h }, d.h === 'shoot' ? (G.gunCount(S) ? 'shot' : 'hit') : 'swing')) { shot = now(); if (!S.over && S.hp < hp) { setTimeout(() => A.play('shot'), 140); document.body.classList.add('ouch'); setTimeout(() => document.body.classList.remove('ouch'), 250); } if (d.h === 'leave') { W.stars = 0; A.music('day'); } render(d.h === 'leave'); } },
     chat(d) { const w = +d.w; for (const t of D.texts) if (t.w === w) t.new = 0; open('chat', { w }); }, ask(d) {
       const w = V.w, say = (q, a) => { text(w, q, 1); render(); A.play('tap'); setTimeout(() => { text(w, a); for (const t of D.texts) if (t.w === w && V && V.k === 'chat') t.new = 0; A.play('phone'); if (V && V.k === 'chat') render(); else hud(); save(); }, 650); };
@@ -287,7 +320,7 @@
   addEventListener('blur', () => { for (const k in held) held[k] = 0; });
   addEventListener('keyup', e => { if (KEYS[e.code]) held[KEYS[e.code]] = 0; });
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return; keys = true; A.wake(); const c = e.code, typing = document.activeElement && document.activeElement.id === 'amount';
+    if (e.ctrlKey || e.metaKey || e.altKey) return; if (bt) { e.preventDefault(); if (!e.repeat) bSkip(); return; } keys = true; A.wake(); const c = e.code, typing = document.activeElement && document.activeElement.id === 'amount';
     if (ui.innerHTML) {
       const lock = $('.lock, .talk', ui); if (c === 'Escape' || (c === 'Backspace' && !typing)) { e.preventDefault(); if (V && !lock) return c === 'Backspace' && $('.bk', ui) || $('.bk', ui) && V.from === 'title' ? ON.back() : mode === 'title' ? ON.back() : close(); return; }
 
@@ -327,7 +360,7 @@
     if (mode !== 'play' || V || busy) { k.x = k.y = k.run = k.brake = 0; } if (W.pan) { W.pan.t += dt; W.pan.x = 640 + Math.sin(W.pan.t * .07) * 330; W.pan.y = 470 + Math.sin(W.pan.t * .05) * 60; }
     const ox = me.x, oy = me.y; if (!ride.on) W.step(dt, k); if (!D.set.shake) W.shake = 0; if (mode === 'play' && D.tut === 0 && !D.done) { walked += Math.hypot(me.x - ox, me.y - oy); if (walked > 50) { D.tut = 1; walked = 0; hud(); } }
     if (ride.on) drawRide(); else W.draw(); if (W.stars > 0 && !W.frozen && (slow2 -= dt) < 0) { slow2 = 1.4; A.play('siren'); }
-    if (mode === 'play' && !ride.on) { labels(); drawFight(); drawWheel(); if ((slow += dt) > .25) { slow = 0; clock(); if (D.tut === 5) tut(); if (!W.stars && !W.frozen) A.music(W.hour > 19 ? 'night' : 'day'); } if (cashShown !== S.cash) { const d = S.cash - cashShown; cashShown = Math.abs(d) < 3 ? S.cash : cashShown + Math.trunc(d * Math.min(1, dt * 9)) + Math.sign(d); put('#h-cash', Math.max(0, cashShown).toLocaleString('en-US')); } } else $('#prompt').style.display = 'none';
+    if (mode === 'play' && !ride.on) { labels(); drawFight(); drawArena(); drawWheel(); if ((slow += dt) > .25) { slow = 0; clock(); if (D.tut === 5) tut(); if (!W.stars && !W.frozen) A.music(W.hour > 19 ? 'night' : 'day'); } if (cashShown !== S.cash) { const d = S.cash - cashShown; cashShown = Math.abs(d) < 3 ? S.cash : cashShown + Math.trunc(d * Math.min(1, dt * 9)) + Math.sign(d); put('#h-cash', Math.max(0, cashShown).toLocaleString('en-US')); } } else $('#prompt').style.display = 'none';
   }
   let slow2 = 0;
   root.Play = { get S() { return S; }, get V() { return V; }, get D() { return D; }, get mode() { return mode; }, get busy() { return busy; }, peek, W, use, open, close, render, travel, start, ON };
