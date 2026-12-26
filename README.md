@@ -26,11 +26,11 @@ Pick one from the home page: https://adeenriotshield-lgtm.github.io/crosstown/
 
 `pixel/` is the same game as a walk-around pixel-art city, for PC and phone. It uses the same rules files as the street edition. It lives on the `pixel` branch and is not on the live site.
 
-The main game there is free roam: no last day, and dying costs a hospital bill. 34 homes and shops across the city can be bought, lived in, rented out, fixed up and sold (`pixel/js/property.js`). Shops can hold a business of your own, and a gang can use it as a front (`pixel/js/business.js`). Gangs that hate you send goons, and each has a stronghold to raid in turn based fights, with five tiers of weapons and armor (`pixel/js/war.js`). The 30 and 60-day games are under Timed runs, with their own save.
+The main game there is free roam: no last day, and dying costs a hospital bill. 34 homes and shops across the city can be bought, lived in, rented out, fixed up and sold (`pixel/js/property.js`). Shops can hold a business of your own, and a gang can use it as a front (`pixel/js/business.js`). Gangs that hate you send goons, and each has a stronghold to raid in turn based fights, with five tiers of weapons and armor (`pixel/js/war.js`). Beat a boss and the stronghold is your hideout, and you can start a gang of your own: recruit, equip and pay members, bring two into fights, and leave guards for when rivals want the place back (`pixel/js/gang.js`). The 30 and 60-day games are under Timed runs, with their own save.
 
 - Play: open `pixel/play.html` in a browser. It is one file with nothing to install.
 - Change: edit `pixel/js/`, `pixel/style.css` or `pixel/index.html`, then `node tools/pixel.js` to rebuild `play.html`.
-- Test: `node tests/pixel.test.js [screenshot folder] [map|walk|homes|business|gangs|midnight|notes|roam|modern|classic|street]` (needs Playwright), and `node tests/property.test.js`, `node tests/business.test.js` and `node tests/war.test.js` for the free roam and property rules.
+- Test: `node tests/pixel.test.js [screenshot folder] [map|walk|homes|business|gangs|crew|midnight|notes|roam|modern|classic|street]` (needs Playwright), and `node tests/property.test.js`, `node tests/business.test.js`, `node tests/war.test.js` and `node tests/gang.test.js` for the free roam and property rules.
 - Patch notes in the game: add an entry on top of `pixel/js/notes.js` with every update.
 - Phone app: `play/` is the same game with an icon, full screen and offline play, made for Add to Home Screen. `node tools/pixel.js` rebuilds it and `node tests/app.test.js` checks it.
 - Pictures and music are made by code when the game loads. Fonts and licences: `pixel/CREDITS.md`.

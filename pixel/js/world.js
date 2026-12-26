@@ -10,7 +10,7 @@
 
   /* ---------- arriving ---------- */
   W.enter = (at, by) => {
-    W.place = PL.build(at); W.room = null; W.peds = []; W.cars = []; W.fx = []; W.birds = []; W.stars = 0; W.seen = 99; W.way = null; W.comer = null; W.goons = null; W.flow = null; me.path = null; me.v = 0; me.room = null;
+    W.place = PL.build(at); W.room = null; W.peds = []; W.cars = []; W.fx = []; W.birds = []; W.stars = 0; W.seen = 99; W.way = null; W.comer = null; W.goons = null; W.siege = null; trail.length = 0; W.flow = null; me.path = null; me.v = 0; me.room = null;
     const p = W.place, f = rng(at * 5 + 3);
     for (const q of p.parked) W.cars.push({ ...q, x: q.x, y: q.y, v: 0, a: art(q.c, q.van ? 'van' : ''), who: 'none' });
     // people who stay put: dealers and the crew
@@ -160,6 +160,11 @@
     }
     if (W.seen > 6) { W.stars = Math.max(0, W.stars - dt * .5); if (W.stars < .05) { W.stars = 0; W.hooks.lost && W.hooks.lost(); } }
   }
+  /** The two you bring walk in your steps */
+  const trail = []; function pals() {
+    const l = trail[trail.length - 1], d = l ? Math.hypot(l[0] - me.x, l[1] - me.y) : 99; if (d > 40) { trail.length = 0; trail.push([me.x, me.y, me.d]); } else if (d > 2) { trail.push([me.x, me.y, me.d]); if (trail.length > 40) trail.shift(); }
+    (W.pals || []).forEach((o, i) => { const q = trail[Math.max(0, trail.length - 1 - 9 * (i + 1))]; o.go = o.x !== undefined && Math.hypot(q[0] - o.x, q[1] - o.y) > .5; if (o.go) o.f += .22; o.x = q[0]; o.y = q[1]; o.d = q[2]; o.off = trail.length < 9 * (i + 1) + 1; });
+  }
   /** Goons come looking: a moment to look around, then they walk straight at you until you lose them. */
   function hunt(h, dt) {
     if ((h.wait -= dt) > 0) return; if (h.list.length < h.looks.length && (h.next = (h.next || 0) - dt) <= 0) { h.next = .5; const o = spawnPed(false); if (o) { W.peds.splice(W.peds.indexOf(o), 1); if (flow(me.x, me.y)[tile(o.x, o.y)] >= 0 && Math.hypot(o.x - me.x, o.y - me.y) < 700) { h.list.push({ x: o.x, y: o.y, d: 'down', f: 0, goon: 1, a: P.walker(h.looks[h.list.length]) }); if (h.list.length === 1) W.hooks.hunted && W.hooks.hunted(); } } }
@@ -197,7 +202,7 @@
         if (W.cars.filter(c => c.who === 'ai').length < (W.night > .5 ? 7 : 10) && R() < dt * 1.5) spawnCar(false);
         if ((flowT -= dt) <= 0 && (W.stars > 0 || W.comer || W.goons)) { flowT = .35; W.flow = flow(me.x, me.y); }
         police(dt); if (W.stars > 0 && W.comer) W.comer = null;
-        if (W.goons && !W.stars) hunt(W.goons, dt);
+        if (!me.car) pals(); if (W.goons && !W.stars) hunt(W.goons, dt);
         if (W.comer) { const c = W.comer; c.left -= dt; if (!c.here && W.flow) { follow(c, W.flow, 100, dt, me.x, me.y); if (Math.hypot(c.x - me.x, c.y - me.y) < 22) { c.here = true; c.f = 0; c.d = c.x < me.x ? 'right' : 'left'; W.hooks.came && W.hooks.came(); } } if (c.left < 0) W.comer = null; }
         for (const b of W.birds) { b.t += dt; if (b.s) { b.z += 42 * dt; b.x += (b.f ? -1 : 1) * 70 * dt; b.y -= 12 * dt; if (b.z > 200) { b.s = 0; b.z = 0; b.x = 430 + R() * 620; b.y = 510 + R() * 180; if (inView(b.x, b.y) || !free(b.x, b.y, 6, 4)) b.s = 1, b.z = 150; } } else if (Math.hypot(b.x - me.x, b.y - me.y) < 34 || (me.car && Math.hypot(b.x - me.x, b.y - me.y) < 60)) { b.s = 1; b.f = b.x < me.x; if (R() < .4) W.hooks.sound && W.hooks.sound('wings'); } else if (R() < dt * .5) { b.x += R() < .5 ? -2 : 2; b.f = !b.f; } }
       }
@@ -232,8 +237,8 @@
     const p = W.place; g.fillStyle = '#2a2038'; g.fillRect(0, 0, W.vw, W.vh); g.drawImage(p.ground, -cx, -cy); if (p.sea) g.drawImage(p.sea[(W.t * 3 | 0) % 6], -cx, p.wy - cy);
     if (W.way) { const x = W.way.x - cx, y = W.way.y - cy, r = 9 + (W.t * 8 | 0) % 5; g.fillStyle = '#ffd85a'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .5), 2, 1); } }
     const L = []; const X0 = cx - 10, X1 = cx + W.vw + 10, Y0 = cy - 10, Y1 = cy + W.vh + 10;
-    for (const q of p.objs) { let o = q; if (q.sign || q.plus || q.guard) { const t = W.hooks.extra && W.hooks.extra(q); if (!t) continue; o = { t, x: q.x, y: q.y }; } const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
-    for (const o of W.stand) if (inView(o.x, o.y)) L.push([o.y, 1, o, 0]); for (const o of W.peds) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.goons) for (const o of W.goons.list) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.comer) L.push([W.comer.y, 1, W.comer, W.comer.here ? 0 : undefined]);
+    for (const q of p.objs) { let o = q; if (q.sign || q.plus || q.guard || q.on) { const t = W.hooks.extra && W.hooks.extra(q); if (!t) continue; o = { t, x: q.x, y: q.y }; } const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
+    for (const o of W.stand) if (inView(o.x, o.y)) L.push([o.y, 1, o, 0]); for (const o of W.peds) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.goons) for (const o of W.goons.list) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.siege) for (const o of W.siege) L.push([o.y, 1, o, 0]); if (!me.car && !W.pan) for (const o of W.pals || []) if (o.x !== undefined && !o.off) L.push([o.y - .1, 1, o, o.go && me.moving ? undefined : 0]); if (W.comer) L.push([W.comer.y, 1, W.comer, W.comer.here ? 0 : undefined]);
     for (const c of W.cars) if (inView(c.x, c.y, 60)) L.push([c.y + (half(c.d)[0] > 15 ? 8 : 16), 2, c]); if (!me.car && !W.pan) L.push([me.y, 3, me]); for (const b of W.birds) if (inView(b.x, b.y, 220)) L.push([b.s ? 9999 : b.y, 4, b]);
     L.sort((a, b) => a[0] - b[0]);
     const mx = me.x, my = me.y;

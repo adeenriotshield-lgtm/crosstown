@@ -98,7 +98,7 @@
     });
     solid.push([-20, 0, RW + 40, WALLH + 4]); objs.sort((a, b) => a.y - b.y);
     const ky = { pub: 78, guns: 76, kitchen: 76, gym: 74, college: 72, homes: 76, pad: 66, casino: 80, lab: 78, office: 78 }[kind] || 80, kx = kind === 'gym' ? 122 : 88, keeper = KEEPERS[kind] ? KEEPERS[kind](o.at || 0) : kind === 'unit' && o.let ? { ...P.someone(rng((o.seed || 1) * 7 + 3)), n: 'your tenant' } : bz ? { ...P.someone(rng((o.seed || 1) * 11 + 5)), apron: bk.c, n: bk.who } : null;
-    if (kind === 'fort') { const [x, y] = root.Arena.SPOTS[Math.min(4, o.i)]; return { kind, id: o.id, c: o.c, W: RW, H: RH, bg, objs, solid, lights: L, keeper: null, kx: x, ky: y, start: { x: 88, y: 142 }, desk: { x, y: y + 12 } }; }
+    if (kind === 'fort') { const [x, y] = o.held ? [88, 74] : root.Arena.SPOTS[Math.min(4, o.i)]; return { kind, held: o.held, who: o.who, id: o.id, c: o.c, W: RW, H: RH, bg, objs, solid, lights: L, keeper: null, kx: x, ky: y, start: { x: 88, y: 142 }, desk: { x, y: y + 12 } }; }
     // shelves on the back wall must not stop the keeper standing there, only the player
     return { kind, id: o.id, W: RW, H: RH, bg, objs, solid, lights: L, keeper, kx, ky: ky - 7, start: { x: 88, y: 142 }, desk: { x: kx, y: ky + 34 } };
   }

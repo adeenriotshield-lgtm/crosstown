@@ -18,6 +18,15 @@
     if (c === 1) { oval(g, x + 5, y + 8, 4, 3, col); for (const [a, b] of [[0, 4], [3, 1], [7, 1], [10, 4]]) oval(g, x + a, y + b, 1, 2, col); }
     if (c === 2) { oval(g, x + 5.5, y + 1.5, 1.5, 1.5, col); box(g, x + 5, y + 2, 2, 10, col); box(g, x + 2, y + 4, 8, 2, col); box(g, x, y + 8, 2, 3, col); box(g, x + 10, y + 8, 2, 3, col); box(g, x + 1, y + 11, 10, 2, col); }
   }
+  /* the symbols for your own gang come after the three rivals: star, crown, lightning, skull, flame, dice */
+  const MARK = [['.....##.....', '.....##.....', '....####....', '############', '.##########.', '..########..', '..########..', '.####..####.', '.##......##.'], ['#....##....#', '##..####..##', '###.####.###', '############', '############', '############', '............', '############'], ['......####..', '.....####...', '....####....', '...########.', '......####..', '.....####...', '....###.....', '...##.......', '..#.........'], ['..########..', '.##########.', '##..####..##', '##..####..##', '#####..#####', '.##########.', '..########..', '..#.#..#.#..', '..#.#..#.#..'], ['.....##.....', '....###.....', '....####....', '..#.#####...', '.##.######..', '.#########..', '.###..####..', '.##....###..', '..###.###...'], ['############', '#..######..#', '#..######..#', '############', '#####..#####', '#####..#####', '############', '#..######..#', '#..######..#', '############']];
+  const bits = (g, i, x, y, col) => MARK[i].forEach((r, j) => [...r].forEach((q, k) => { if (q === '#') box(g, x + k, y + j, 1, 1, col); }));
+  /** A flag to show in menus */
+  const flags_ = {}, flag = (col, mk_) => flags_[col + mk_] || (flags_[col + mk_] = mk(24, 24, g => { box(g, 1, 1, 22, 19, '#33213a'); box(g, 2, 2, 20, 17, col); box(g, 2, 2, 20, 1, sh(col, 1.4)); box(g, 18, 2, 4, 17, sh(col, -1)); bits(g, mk_, 6, 6, '#fff2d0'); for (let i = 0; i < 4; i++) { box(g, 2 + i, 19 + i, 10 - i * 2, 1, col); box(g, 12 + i, 19 + i, 10 - i * 2, 1, col); } }));
+  /** Somebody in your gang, always the same face */
+  const member = (m, col) => { const q = k => h2(m.f % 9973, k, 31), skin = Pe.SKIN[1 + (q(1) * 6 | 0)], hair = ['#2a1c20', '#5b3420', '#8a4f28', '#1c1416', '#c8a050', '#b04a2a'][q(2) * 6 | 0], a = q(3) * 3 | 0; return { n: m.n, skin, hair, pants: ['#2a2636', '#3a3450', '#3f4a5a'][q(4) * 3 | 0], ...(m.st === 'tough' ? { top: col, style: ['bald', 'beard', 'short'][a], chain: 1 } : m.st === 'shooter' ? { top: col, style: ['cap', 'long', 'band'][a], hat: '#2a2636', shades: 1 } : { top: '#3a3450', style: ['beanie', 'bun', 'scarf'][a], hat: col, stripe: col }) }; };
+  /** Your flags over theirs, once a stronghold is yours */
+  const over_ = {}, over = (t, col, m) => over_[t.c.width + col + m] || (over_[t.c.width + col + m] = { ...t, lit: null, c: mk(t.c.width, t.c.height, g => { const w = t.c.width, H = t.c.height; for (const x of [6, w - 26]) { box(g, x, H - 77, 20, 34, col); box(g, x, H - 77, 20, 2, sh(col, 1.4)); box(g, x + 16, H - 77, 4, 34, sh(col, -1.2)); for (let i = 0; i < 5; i++) { box(g, x + i, H - 43 + i, 10 - i * 2, 1, col); box(g, x + 10 + i, H - 43 + i, 10 - i * 2, 1, col); } if (m >= 0) bits(g, m, x + 4, H - 67, '#fff2d0'); } }) });
   /** A stronghold from the street. t: the building it takes over */
   function dress(t, c) {
     const col = G.CREWS[c].color, g = t.c.getContext('2d'), w = t.c.width, H = t.c.height, m = w >> 1;
@@ -43,10 +52,10 @@
     const mine = s && s.who === 'me', hit = s && s.kind === 'hit', lunge = q => Math.sin(Math.min(1, q * 1.6) * Math.PI), m = s && s.move && WR.MOVES[s.move], bob = Math.sin(t / 320) * 1.2;
     let fx = 192, fy = 101 - 96 + bob * .6, mx = 22, my_ = 130 - 100 - bob * .6, flashF = 0, flashM = 0;
     if (s && !mine && (hit || s.kind === 'miss') && !s.gun && s.name) { fx -= lunge(u) * 44; fy += lunge(u) * 12; } if (mine && m && m.k === 'hands') { mx += lunge(u) * 62; my_ -= lunge(u) * 14; }
-    if (hit && u > .35 && u < .75) { const j = (t / 40 | 0) % 2; if (mine) { flashF = j; fx += j * 4; } else { flashM = j; mx -= j * 4; } } if (s && s.kind === 'burn') flashF = (t / 60 | 0) % 2 * .5; if (s && s.kind === 'next' || v.enter) fx += (1 - Math.min(1, u * 1.6)) * 120;
+    if (s && s.kind === 'swap') my_ += (1 - Math.min(1, u * 1.8)) * 110; if (hit && u > .35 && u < .75) { const j = (t / 40 | 0) % 2; if (mine) { flashF = j; fx += j * 4; } else { flashM = j; mx -= j * 4; } } if (s && s.kind === 'burn') flashF = (t / 60 | 0) % 2 * .5; if (s && s.kind === 'next' || v.enter) fx += (1 - Math.min(1, u * 1.6)) * 120;
     if (s && s.kind === 'miss' && !mine === false && u > .3) fx += lunge((u - .3) * 1.4) * 14; if (s && s.kind === 'run' && mine) mx -= u * 120;
     const drop = s && s.kind === 'down' && v.step.who === 'foe' ? u : out ? 1 : 0; if (drop < 1) { g.save(); g.globalAlpha = 1 - drop * .8; if (drop) { g.beginPath(); g.rect(0, 0, w, 101); g.clip(); fy += drop * 90; } big(g, flashF ? ghost(a.down[0]) : a.down[0], fx, fy, 3); g.restore(); }
-    const fell = s && s.kind === 'lost' ? u : b.done === 'lost' ? 1 : 0; if (!(b.done === 'ran' && !s && b.type !== 'x')) big(g, flashM ? ghost(my.up[0]) : my.up[0], mx, my_ + fell * 110, 4);
+    const fell = s && (s.kind === 'lost' || s.kind === 'fell') ? u : b.done === 'lost' ? 1 : 0; if (!(b.done === 'ran' && !s && b.type !== 'x')) big(g, flashM ? ghost(my.up[0]) : my.up[0], mx, my_ + fell * 110, 4);
     if (m && mine && u < .7) {
       if (m.k === 'guns') { if (u < .3) { box(g, 104, 58, 12, 6, '#ffd85a'); box(g, 112, 59, 8, 4, '#fff'); } const n = s.move === 'shotgun' ? 5 : 2; for (let i = 0; i < n; i++) { const q = Math.min(1, u * 2.6 + i * .06); if (s.move === 'flare') oval(g, 108 + q * 110, 60 - q * 14, 5, 5, i ? '#fff2b0' : '#ff7a3c'); else box(g, 108 + q * 110, 60 - q * 14 + (i - n / 2) * 5 * q, 9, 2, '#fff2b0'); } }
       if (m.k === 'tricks') { const col = { sand: '#e8c878', taser: '#8ae0ff', fire: '#ff8a3c', smoke: '#d890e8' }[s.move]; for (let i = 0; i < 16; i++) { const q = Math.min(1, u * 2.2), r = q * 26, an = i * .9 + t / 300; if (s.move === 'taser') { if (i < 6) line(g, 104 + i * 18 * q, 60 - i * 2 + (i % 2 ? 5 : -5), 104 + (i + 1) * 18 * q, 58 - i * 2 + (i % 2 ? -5 : 5), i % 2 ? '#fff' : col); } else { const x = 104 + q * 116 + Math.cos(an) * r * (h2(i, 1, 4) * .9), y = 60 - Math.sin(q * 3.1) * 26 - q * 10 + Math.sin(an) * r * .7; oval(g, x, y, 2 + h2(i, 2, 4) * 4 * q, 2 + h2(i, 3, 4) * 4 * q, i % 3 ? col : '#fff2d0'); } } }
@@ -60,18 +69,20 @@
     else if (s && s.kind === 'miss' && u > .35) { const x = mine ? 224 : 64, y = 30; for (const [q, r] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) label(g, 'MISS', x + q, y + r, '#33213a', 2); label(g, 'MISS', x, y, '#fff', 2); }
   }
   /** Inside a stronghold: they wait along the carpet, the boss at the end. i: how many are down */
+  const HANG = [[52, 122], [124, 122], [52, 92], [124, 92], [36, 106], [140, 106], [36, 136], [140, 136]];
   const SPOTS = [[52, 126], [124, 116], [52, 100], [124, 90], [88, 74]];
   function room(put, g, o, L) {
-    const c = o.c, col = G.CREWS[c].color, RW = 176; box(g, 74, 54, 28, 98, sh(col, -1)); box(g, 76, 54, 24, 98, col); for (let y = 58; y < 150; y += 8) box(g, 78, y, 20, 1, sh(col, 1));
-    for (const x of [14, 46, 114, 146]) { box(g, x, 6, 18, 34, '#33213a'); box(g, x + 1, 6, 16, 32, col); box(g, x + 13, 6, 4, 32, sh(col, -1.2)); mark(g, c, x + 3, 13, '#fff2d0'); }
+    const c = o.c, col = o.color, RW = 176; box(g, 74, 54, 28, 98, sh(col, -1)); box(g, 76, 54, 24, 98, col); for (let y = 58; y < 150; y += 8) box(g, 78, y, 20, 1, sh(col, 1));
+    for (const x of [14, 46, 114, 146]) { box(g, x, 6, 18, 34, '#33213a'); box(g, x + 1, 6, 16, 32, col); box(g, x + 13, 6, 4, 32, sh(col, -1.2)); if (o.mark >= 0) bits(g, o.mark, x + 2, 14, '#fff2d0'); else mark(g, c, x + 3, 13, '#fff2d0'); }
     put(Th.O(44, 40, q => { box(q, 0, 0, 44, 39, '#5a2f22'); box(q, 3, 3, 38, 26, col); box(q, 3, 3, 38, 2, sh(col, 1.4)); box(q, 0, 22, 7, 17, '#8a4a2c'); box(q, 37, 22, 7, 17, '#8a4a2c'); box(q, 7, 28, 30, 7, sh(col, -1)); for (const x of [0, 40]) box(q, x, 0, 4, 4, '#ffd85a'); }, 44, 8), 88, 62);
     if (c === 0) for (const x of [16, 160]) put(Th.crate(), x, 76); if (c === 1) for (const x of [16, 160]) put(Th.planter(x), x, 78); if (c === 2) for (const x of [14, 162]) { put(Th.barrel('#3f7fb0'), x, 74); put(Th.barrel('#e8a03c'), x, 146); }
     for (const x of [20, 156]) { put(Th.O(8, 22, q => { box(q, 3, 6, 2, 15, '#5a5468'); oval(q, 3.5, 4, 3, 4, '#ff9a4a'); oval(q, 3.5, 5, 1.5, 2, '#fff2b0'); }, 6, 3), x, 112); L.push([x, 94, 40, '#ffb060']); }
+    if (o.held) return void o.people.forEach((p, i) => put({ c: Pe.walker(p).down[0], x: 10, y: 30, w: 14, h: 6 }, HANG[i][0], HANG[i][1]));
     o.team.forEach((f, i) => { const a = Pe.walker(look(c, f)); if (i < o.i) return void put({ c: Pe.flat(look(c, f)), x: 16, y: 14, w: 0, h: 0 }, SPOTS[i][0], SPOTS[i][1]); put({ c: a.down[0], x: 10, y: 30, w: 14, h: 6 }, SPOTS[i][0], SPOTS[i][1]); }); void RW;
   }
   /** What your armor looks like: in a list, and on you */
   const WEAR = [null, { coat: '#7a4426', inner: '#e8d49a', top: '#7a4426' }, { coat: '#6a7484', inner: '#a8b4c4', top: '#6a7484' }, { coat: '#26304e', inner: '#4a5a86', top: '#26304e', pants: '#1f2438' }, { coat: '#2a2d36', inner: '#e8b53c', top: '#2a2d36', pants: '#23252e', style: 'police', hat: '#23252e' }, { coat: '#e0a82e', inner: '#fff0b0', top: '#e0a82e', pants: '#5a3a20', chain: 1 }], plates_ = [];
   const plate = i => plates_[i] || (plates_[i] = Th.O(16, 16, g => { const w = WEAR[i], c = w.coat; box(g, 1, 1, 5, 5, c); box(g, 10, 1, 5, 5, sh(c, -1)); box(g, 3, 3, 10, 12, c); box(g, 10, 3, 3, 12, sh(c, -1)); box(g, 6, 1, 4, 3, '#33213a'); box(g, 3, 4, 2, 9, sh(c, 1.2)); box(g, 6, 6, 4, 6, w.inner); box(g, 3, 13, 10, 1, sh(c, -1.8)); }).c);
   const wear = (who, i) => i ? { ...who, ...WEAR[i] } : who;
-  root.Arena = { plate, wear, look, mark, dress, draw, room, SPOTS };
+  root.Arena = { flag, member, over, HANG, plate, wear, look, mark, dress, draw, room, SPOTS };
 })(window);
