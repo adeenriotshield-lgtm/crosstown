@@ -22,6 +22,15 @@ Pick one from the home page: https://adeenriotshield-lgtm.github.io/crosstown/
 - `tests/`: `node tests/engine.test.js [store]` and `node tests/ui.test.js [screenshot folder] [part] [store]` (needs Playwright). They also check that both folders are up to date and that the store edition mentions no drugs.
 - `web/` only forwards old links to `street/`.
 
+## The pixel version
+
+`pixel/` is the same game as a walk-around pixel-art city, for PC and phone. It uses the same rules files as the street edition. It lives on the `pixel` branch and is not on the live site.
+
+- Play: open `pixel/play.html` in a browser. It is one file with nothing to install.
+- Change: edit `pixel/js/`, `pixel/style.css` or `pixel/index.html`, then `node tools/pixel.js` to rebuild `play.html`.
+- Test: `node tests/pixel.test.js [screenshot folder] [map|walk|modern|classic|street]` (needs Playwright).
+- Pictures and music are made by code when the game loads. Fonts and licences: `pixel/CREDITS.md`.
+
 ## Put the native app on your iPhone
 
 Needs a Mac with Xcode 26 or later and an iPhone on iOS 17.5 or later.

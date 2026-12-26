@@ -17,7 +17,7 @@
     W.stand = []; let first = true;
     for (const s of p.spots) {
       if (s.k === 'dealer' && !s.door) { W.stand.push({ x: s.x, y: s.y - 2, d: 'down', a: P.walker(first ? P.DEALERS[at] : P.someone(f)), s }); s.first = first; first = false; }
-      if (s.k === 'crew' && !W.classic) { const c = root.Game.CREWS[root.Game.crewAt(at)].color; [[-13, 0], [0, -4], [13, 1]].forEach(([dx, dy], i) => W.stand.push({ x: s.x + dx, y: s.y + dy, d: i === 2 ? 'left' : i ? 'down' : 'right', a: P.walker({ skin: P.SKIN[(at + i * 2) % 7], hair: '#2a1c20', top: c, pants: '#2f2c40', style: ['beanie', 'cap', 'band'][i], hat: sh(c, -.7), chain: i === 1 }), s })); }
+      if (s.k === 'crew' && !W.classic) { const c = root.Game.CREWS[root.Game.crewAt(at)].color; [[-18, 1], [0, -5], [18, 2]].forEach(([dx, dy], i) => W.stand.push({ x: s.x + dx, y: s.y + dy, d: i === 2 ? 'left' : i ? 'down' : 'right', a: P.walker({ skin: P.SKIN[(at + i * 2) % 7], hair: ['#2a1c20', '#5b3420', '#141113'][i], top: ['#e8dcc8', '#2a2636', '#8a8494'][i], coat: i === 1 ? '#2a2636' : '', inner: c, stripe: i ? '' : c, pants: ['#4a4a5e', '#5b4a3a', '#2f2c40'][i], style: ['beanie', 'band', 'long'][i], hat: c, chain: i === 1, shades: i === 1 }), s })); }
       if (s.k === 'courts' && !W.classic) for (const [dx, dy, d] of [[-40, 22, 'up'], [34, 40, 'up']]) W.stand.push({ x: s.x + dx, y: s.y + dy, d, a: P.walker(P.someone(f)), hop: 1 });
     }
     for (let i = 0; i < 14; i++) spawnPed(true); for (let i = 0; i < 8; i++) spawnCar(true);
@@ -30,7 +30,7 @@
     snap(); W.ready = true;
   };
   const snap = () => { const [x, y] = aim(); W.cam.x = x; W.cam.y = y; };
-  const aim = () => { const A = W.room || W.place, w = W.vw, h = W.vh; return [A.W <= w ? (A.W - w) / 2 : clamp(me.x - w / 2, 0, A.W - w), A.H <= h ? (A.H - h) / 2 : clamp(me.y - 12 - h / 2, 0, A.H - h)]; };
+  const aim = () => { if (W.pan) return [clamp(W.pan.x - W.vw / 2, 0, Math.max(0, W.place.W - W.vw)), clamp(W.pan.y - W.vh / 2, 0, Math.max(0, W.place.H - W.vh))]; const A = W.room || W.place, w = W.vw, h = W.vh; return [A.W <= w ? (A.W - w) / 2 : clamp(me.x - w / 2, 0, A.W - w), A.H <= h ? (A.H - h) / 2 : clamp(me.y - 12 - h / 2, 0, A.H - h)]; };
 
   /* ---------- what is in the way ---------- */
   function free(x, y, w, h) {
@@ -44,10 +44,11 @@
   const walkable = (x, y) => free(x, y, 9, 6) && !W.cars.some(c => c !== me.car && c.v < 12 && hits(c, x, y - 2, 4));
   const tile = (x, y) => clamp(y >> 4, 0, W.place.th - 1) * W.place.tw + clamp(x >> 4, 0, W.place.tw - 1);
   // Steps from every tile to one place: police and dealers walk downhill on it
-  function flow(x, y) {
-    const p = W.place, n = p.tw * p.th, F = new Int16Array(n).fill(-1), q = [tile(x, y)]; F[q[0]] = 0;
-    if (!p.pass) { p.pass = new Uint8Array(n); const keep = W.room; W.room = null; for (let i = 0; i < n; i++) p.pass[i] = free(i % p.tw * 16 + 8, (i / p.tw | 0) * 16 + 11, 10, 6) ? 1 : 0; W.room = keep; }
-    for (let k = 0; k < q.length; k++) { const c = q[k], cx = c % p.tw; for (const s of [cx > 0 ? -1 : 0, cx < p.tw - 1 ? 1 : 0, -p.tw, p.tw]) { const t = c + s; if (s && t >= 0 && t < n && F[t] < 0 && p.pass[t]) { F[t] = F[c] + 1; q.push(t); } } }
+  function flow(x, y, cars) {
+    const p = W.place, n = p.tw * p.th, no = new Uint8Array(n); if (cars) for (const c of W.cars) if (c !== me.car && c.v < 12) { const [a, b] = half(c.d); for (let j = (c.y - b - 6) >> 4; j <= (c.y + b + 8) >> 4; j++) for (let i = (c.x - a - 4) >> 4; i <= (c.x + a + 4) >> 4; i++) if (i >= 0 && j >= 0 && i < p.tw && j < p.th && Math.abs(i * 16 + 8 - c.x) < a + 5 && (Math.abs(j * 16 + 9 - c.y) < b + 5 || Math.abs(j * 16 + 1 - c.y) < b + 5)) no[j * p.tw + i] = 1; }
+    const F = new Int16Array(n).fill(-1), q = [tile(x, y)]; F[q[0]] = 0;
+    if (!p.pass) { p.pass = new Uint8Array(n); const keep = W.room; W.room = null; for (let i = 0; i < n; i++) p.pass[i] = free(i % p.tw * 16 + 8, (i / p.tw | 0) * 16 + 15, 10, 15) ? 1 : 0; W.room = keep; }
+    for (let k = 0; k < q.length; k++) { const c = q[k], cx = c % p.tw; for (const s of [cx > 0 ? -1 : 0, cx < p.tw - 1 ? 1 : 0, -p.tw, p.tw]) { const t = c + s; if (s && t >= 0 && t < n && F[t] < 0 && p.pass[t] && !no[t]) { F[t] = F[c] + 1; q.push(t); } } }
     return F;
   }
   function follow(o, F, sp, dt, tx, ty) {
@@ -58,7 +59,8 @@
   // The way to a point, for a tap or a click
   function route(x, y) {
     if (W.room) return [[x, y]];
-    const F = flow(x, y), p = W.place; let c = tile(me.x, me.y - 3); if (F[c] < 0) return [[x, y]]; const out = [];
+    const F = flow(x, y, true), p = W.place, out = []; let c = tile(me.x, me.y - 3);
+    if (F[c] < 0) { let to = -1; for (const s of [-1, 1, -p.tw, p.tw, -p.tw - 1, -p.tw + 1, p.tw - 1, p.tw + 1]) if (F[c + s] >= 0 && (to < 0 || F[c + s] < F[to])) to = c + s; if (to < 0) return [[x, y]]; c = to; out.push([c % p.tw * 16 + 8, (c / p.tw | 0) * 16 + 11]); }
     while (F[c] > 0) { let to = c; for (const s of [-1, 1, -p.tw, p.tw]) if (F[c + s] >= 0 && F[c + s] < F[to]) to = c + s; if (to === c) break; c = to; out.push([c % p.tw * 16 + 8, (c / p.tw | 0) * 16 + 11]); }
     for (let i = 1; i < out.length - 1;) { const [a, b, d] = [out[i - 1], out[i], out[i + 1]]; if ((a[0] === b[0] && b[0] === d[0]) || (a[1] === b[1] && b[1] === d[1])) out.splice(i, 1); else i++; }
     out[out.length ? out.length - 1 : 0] = [x, y]; return out;
@@ -168,11 +170,11 @@
   W.step = (dt, k) => {
     W.t += dt; if (!W.ready) return; const p = W.place; me.swing = Math.max(0, me.swing - dt); W.shake = Math.max(0, W.shake - dt);
     if (!W.frozen) {
-      if (W.hour < 26) W.hour += dt / 7;
+      if (W.hour < (W.late || 26)) W.hour += dt / 7;
       if (me.car) drive(me.car, dt, k);
       else {
         let mx = k.x, my = k.y; if (mx || my) me.path = null;
-        else if (me.path && me.path.length) { const [x, y] = me.path[0], dx = x - me.x, dy = y - me.y, l = Math.hypot(dx, dy); if (l < 4) { me.path.shift(); if (!me.path.length) { me.path = null; me.then && me.then(); me.then = null; } } else { mx = dx / l; my = dy / l; } me.stuck = (me.stuck || 0) + dt; if (me.stuck > 1.2) { if (Math.hypot(me.x - me.lx, me.y - me.ly) < 6) { me.path = null; me.then && me.then(); me.then = null; } me.stuck = 0; me.lx = me.x; me.ly = me.y; } }
+        else if (me.path && me.path.length) { const [x, y] = me.path[0], dx = x - me.x, dy = y - me.y, l = Math.hypot(dx, dy); if (l < 4) { me.path.shift(); if (!me.path.length) { me.path = null; me.then && me.then(); me.then = null; } } else { mx = dx / l; my = dy / l; } me.stuck = (me.stuck || 0) + dt; if (me.stuck > .7) { if (Math.hypot(me.x - me.lx, me.y - me.ly) < 6) { const [x, y] = me.path ? me.path[0] : [0, 0], end = me.path && me.path[me.path.length - 1]; me.tries = (me.tries || 0) + 1; if (me.path && !W.room && me.tries < 5) { if (Math.hypot(x - me.x, y - me.y) < 28 && walkable(x, y)) { me.x = x; me.y = y; } else me.path = route(end[0], end[1]); } else { me.path = null; me.then && me.then(); me.then = null; } } me.stuck = 0; me.lx = me.x; me.ly = me.y; } }
         const l = Math.hypot(mx, my); if (l > .1) {
           const sp = (k.run ? 168 : 116) * (1 + (W.agi || 0) * .015) * Math.min(1, l), vx = mx / l * sp * dt, vy = my / l * sp * dt, w = W.room ? (x, y) => free(x, y, 9, 6) : walkable, ox = me.x, oy = me.y; if (!w(me.x, me.y)) { me.x += vx; me.y += vy; } else { if (w(me.x + vx, me.y)) me.x += vx; else if (!vy) for (const s of [-1, 1]) if (w(me.x + vx, me.y + s * 5)) { me.y += s * sp * dt * .6; break; } if (w(me.x, me.y + vy)) me.y += vy; else if (!vx) for (const s of [-1, 1]) if (w(me.x + s * 5, me.y + vy)) { me.x += s * sp * dt * .6; break; } }
           me.d = Math.abs(mx) > Math.abs(my) * 1.01 ? mx < 0 ? 'left' : 'right' : my < 0 ? 'up' : 'down'; me.moving = Math.hypot(me.x - ox, me.y - oy) > .1; const was = me.f | 0; if (me.moving) me.f += sp * dt / 13; if ((me.f | 0) !== was && (me.f | 0) % 2) { W.hooks.sound && W.hooks.sound('step'); if (k.run) puff(me.x, me.y, 1, '#d8ccb8'); }
@@ -196,7 +198,7 @@
     if (p.at === 0 || p.at === 1 || p.at === 6) if (R() < dt * 1.2) W.fx.push({ x: W.cam.x + R() * W.vw, y: W.cam.y + R() * W.vh * .7, vx: 10 + R() * 8, vy: 10, g: 2, t: 3, c: '#b590e0', s: 1 + (R() * 2 | 0) });
     const [ax, ay] = aim(), z = Math.min(1, dt * (W.room ? 14 : 9)); W.cam.x += (ax - W.cam.x) * z; W.cam.y += (ay - W.cam.y) * z;
   };
-  W.go = (x, y, then) => { me.path = route(x, y); me.then = then || null; me.stuck = 0; me.lx = me.x; me.ly = me.y; };
+  W.go = (x, y, then) => { me.path = route(x, y); me.then = then || null; me.stuck = me.tries = 0; me.lx = me.x; me.ly = me.y; };
   W.inside = room => { me.back = { x: me.x, y: me.y }; W.room = room; me.x = room.start.x; me.y = room.start.y; me.d = 'up'; me.path = null; snap(); };
   W.outside = () => { W.room = null; me.x = me.back.x; me.y = me.back.y + 6; me.d = 'down'; me.path = null; snap(); };
 
@@ -204,7 +206,7 @@
   const SKY = [[5, '#8a7ab8'], [6.500, '#ffc8a8'], [8, '#fff0dc'], [10, '#ffffff'], [16, '#fffaf0'], [17.500, '#ffdca8'], [18.700, '#f8a890'], [19.700, '#a884b8'], [21, '#6466a8'], [26, '#565aa0'], [29, '#565aa0']];
   const ambient = h => { for (let i = 1; i < SKY.length; i++) if (h <= SKY[i][0]) { const [a, c] = SKY[i - 1], [b, d] = SKY[i]; return mix(c, d, clamp((h - a) / (b - a), 0, 1)); } return SKY[SKY.length - 1][1]; };
   const glows = new Map();
-  function glow(r, c) { const k = r + c; if (!glows.has(k)) glows.set(k, mk(r * 2, r * 2, q => { const [a, b, d] = root.Paint.rgb(c); for (let i = 6; i > 0; i--) { q.fillStyle = `rgba(${a},${b},${d},${.17})`; const w = r * i / 6; for (let y = -w; y < w; y += 1) { const s = Math.sqrt(w * w - y * y) | 0; q.fillRect(r - s, (r + y) | 0, s * 2, 1); } } })); return glows.get(k); }
+  function glow(r, c) { const k = r + c; if (!glows.has(k)) glows.set(k, mk(r * 2, r * 2, q => { const [a, b, d] = root.Paint.rgb(c); for (let i = 14; i > 0; i--) { q.fillStyle = `rgba(${a},${b},${d},${.022 + (14 - i) * .0085})`; const w = r * i / 14; for (let y = -w; y < w; y += 1) { const s = Math.sqrt(w * w - y * y) | 0; q.fillRect(r - s, (r + y) | 0, s * 2, 1); } } })); return glows.get(k); }
   const metroFrames = 0;
 
   /* ---------- drawing ---------- */
@@ -224,7 +226,7 @@
     const L = []; const X0 = cx - 10, X1 = cx + W.vw + 10, Y0 = cy - 10, Y1 = cy + W.vh + 10;
     for (const o of p.objs) { const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
     for (const o of W.stand) if (inView(o.x, o.y)) L.push([o.y, 1, o, 0]); for (const o of W.peds) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.comer) L.push([W.comer.y, 1, W.comer, W.comer.here ? 0 : undefined]);
-    for (const c of W.cars) if (inView(c.x, c.y, 60)) L.push([c.y + (half(c.d)[0] > 15 ? 8 : 16), 2, c]); if (!me.car) L.push([me.y, 3, me]); for (const b of W.birds) if (inView(b.x, b.y, 220)) L.push([b.s ? 9999 : b.y, 4, b]);
+    for (const c of W.cars) if (inView(c.x, c.y, 60)) L.push([c.y + (half(c.d)[0] > 15 ? 8 : 16), 2, c]); if (!me.car && !W.pan) L.push([me.y, 3, me]); for (const b of W.birds) if (inView(b.x, b.y, 220)) L.push([b.s ? 9999 : b.y, 4, b]);
     L.sort((a, b) => a[0] - b[0]);
     const mx = me.x, my = me.y;
     for (const [, k, o, a, b] of L) {
