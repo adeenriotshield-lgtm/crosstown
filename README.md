@@ -31,6 +31,7 @@ The main game there is free roam: no last day, and dying costs a hospital bill. 
 - Play: open `pixel/play.html` in a browser. It is one file with nothing to install.
 - Change: edit `pixel/js/`, `pixel/style.css` or `pixel/index.html`, then `node tools/pixel.js` to rebuild `play.html`.
 - Test: `node tests/pixel.test.js [screenshot folder] [map|walk|homes|roam|modern|classic|street]` (needs Playwright), and `node tests/property.test.js` for the free roam and property rules.
+- Phone app: `play/` is the same game with an icon, full screen and offline play, made for Add to Home Screen. `node tools/pixel.js` rebuilds it and `node tests/app.test.js` checks it.
 - Pictures and music are made by code when the game loads. Fonts and licences: `pixel/CREDITS.md`.
 
 ## Put the native app on your iPhone
