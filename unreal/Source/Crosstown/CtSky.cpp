@@ -45,7 +45,7 @@ ACtSky::ACtSky()
 	S.bOverride_FilmGrainIntensityShadows = true; S.FilmGrainIntensityShadows = 1; S.bOverride_FilmGrainIntensityMidtones = true; S.FilmGrainIntensityMidtones = 0.8f; S.bOverride_FilmGrainIntensityHighlights = true; S.FilmGrainIntensityHighlights = 0.35f;
 	S.bOverride_BloomThreshold = true; S.BloomThreshold = -1; S.bOverride_LensFlareThreshold = true; S.LensFlareThreshold = 10;
 	// Grade() fills these in as the day goes by
-	S.bOverride_BloomIntensity = S.bOverride_VignetteIntensity = S.bOverride_MotionBlurAmount = S.bOverride_FilmGrainIntensity = S.bOverride_LensFlareIntensity = S.bOverride_SceneFringeIntensity = true;
+	S.bOverride_BloomIntensity = S.bOverride_VignetteIntensity = S.bOverride_MotionBlurAmount = S.bOverride_MotionBlurMax = S.bOverride_FilmGrainIntensity = S.bOverride_LensFlareIntensity = S.bOverride_SceneFringeIntensity = true;
 	S.bOverride_WhiteTemp = S.bOverride_ColorSaturation = S.bOverride_ColorContrast = S.bOverride_ColorGainShadows = S.bOverride_ColorGainMidtones = S.bOverride_ColorGainHighlights = S.bOverride_ColorOffsetShadows = true;
 }
 void ACtSky::BeginPlay()
@@ -87,7 +87,7 @@ void ACtSky::Grade(float Up)
 	S.ColorGainHighlights = Mix(1.02, 1.0, 0.95 - 0.04 * Gold); S.ColorGainMidtones = Mix(1.01, 1.0, 0.98); S.ColorGainShadows = Mix(0.985, 1.0, 1.015 + 0.03 * N);
 	const float Sat = Style == 2 ? 0.8f : Style == 1 ? 1 : 0.9f, Con = Style == 0 ? 1.04f : 1, Lift = Style == 2 ? 0.012f : Style == 1 ? 0 : 0.0015f;
 	S.ColorSaturation = FVector4(Sat, Sat, Sat, 1); S.ColorContrast = FVector4(Con, Con, Con, 1); S.ColorOffsetShadows = FVector4(Lift, Lift, Lift * 0.8, 0);
-	S.BloomIntensity = (P ? P->Glow : 1) * FMath::Lerp(0.42f + 0.25f * Gold, 1.35f, N); S.FilmGrainIntensity = (P ? P->Grain : 1) * (Style == 2 ? 0.6f : FMath::Lerp(0.16f, 0.3f, N)); S.MotionBlurAmount = (P ? P->Blur : 1) * 0.3f;
+	S.BloomIntensity = (P ? P->Glow : 1) * FMath::Lerp(0.42f + 0.25f * Gold, 1.35f, N); S.FilmGrainIntensity = (P ? P->Grain : 1) * (Style == 2 ? 0.6f : FMath::Lerp(0.16f, 0.3f, N)); S.MotionBlurAmount = (P ? P->Blur : 1) * 0.22f; S.MotionBlurMax = 1.6f; // enough to feel speed; running must stay sharp
 	S.VignetteIntensity = bLens ? 0.28f : 0; S.LensFlareIntensity = bLens ? 0.1f : 0; S.SceneFringeIntensity = bLens ? 0.08f : 0;
 	Ambient->SetIntensity(FMath::Lerp(1.45f, 0.8f, N)); Fog->SetFogDensity(FMath::Lerp(0.005f + 0.004f * Gold, 0.014f, N)); // summer haze by day, the glow of the city hanging in the air at night
 	Sun->SetLightColor(FMath::Lerp(FLinearColor(1, 0.95f, 0.87f), FLinearColor(1, 0.82f, 0.6f), Gold * Warm));

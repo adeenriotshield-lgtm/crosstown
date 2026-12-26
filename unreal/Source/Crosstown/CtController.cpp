@@ -4,6 +4,7 @@
 #include "CtCity.h"
 #include "CtGameMode.h"
 #include "CtNpc.h"
+#include "CtPeople.h"
 #include "CtSky.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -67,11 +68,19 @@ void ACtController::Check(float Dt)
 	if (Now()) Shot(TEXT("20_people.png"));
 	if (Now() && Shop) { const FVector Side(-Inward.Y, Inward.X, 0), Mid = Shop->At - Inward * 420; Look(Mid - Inward * 95 + Side * 75 + FVector(0, 0, 162), Mid + Side * 37 + FVector(0, 0, 158), 50); }
 	if (Now()) Shot(TEXT("21_faces.png"));
-	// the player's hair: standing still, then on the run, then the moment they stop
-	if (Now() && Shop && C) { Go(Shop->At - Inward * 420, InYaw + 180, -4); Look(C->GetActorLocation() - Inward * 95 + FVector(-Inward.Y, Inward.X, 0) * 45 + FVector(0, 0, 75), C->GetActorLocation() + FVector(0, 0, 70), 34); }
+	// hair up close: the player and somebody with long hair, first still, then a moment after a shove
+	static TWeakObjectPtr<ACtNpc> Long; const FVector Side2(-Inward.Y, Inward.X, 0);
+	if (Now() && Shop && C) { Go(Shop->At - Inward * 760, InYaw + 180, -4); FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn; if (ACtNpc* X = GetWorld()->SpawnActor<ACtNpc>(Shop->At - Inward * 760 + Side2 * 90 + FVector(0, 0, 110), FRotator(0, InYaw + 180, 0), P)) { X->Setup(M->City, false, true); FCtPeople::Dress(X, TEXT("Grey")); X->SetLifeSpan(16); Long = X; } }
+	if (Now() && C) { const FVector Me = C->GetActorLocation() + FVector(0, 0, 66); Look(Me - Inward * 75 - Side2 * 40, Me, 36); }
 	if (Now()) Shot(TEXT("22_hair.png"));
-	if (Now()) { SetViewTarget(GetPawn()); const FCtSpot* Start = M->City->Spot(TEXT("start")); if (Start) Go(Start->At, 90, -2); ZoomTo = Zoom = 0.45f; bJog = true; }
-	if (Now()) { Shot(TEXT("23_hair_run.png")); if (C) UE_LOG(LogTemp, Display, TEXT("CtCheck hair trails %.1f cm at %.0f cm/s"), FVector::Dist(C->Hair.At, C->Hair.Last), C->GetVelocity().Size2D()); }
+	if (Now() && C) { C->Hair.Speed = Inward * 200; CheckFor = 1.93f; }
+	if (Now()) Shot(TEXT("23_hair_moving.png"));
+	if (Now() && Long.IsValid()) { const FVector Me = Long->GetActorLocation() + FVector(0, 0, 52); Look(Me + Inward * 85 + Side2 * 55, Me, 42); }
+	if (Now()) Shot(TEXT("26_long_hair.png"));
+	if (Now() && Long.IsValid()) { Long->Hair.Speed = Inward * 200 + Side2 * 60; CheckFor = 1.93f; }
+	if (Now()) Shot(TEXT("27_long_moving.png"));
+	if (Now()) { SetViewTarget(GetPawn()); const FCtSpot* Start = M->City->Spot(TEXT("start")); if (Start) Go(Start->At, 90, -2); bJog = true; }
+	if (Now()) { Shot(TEXT("28_running.png")); if (C) UE_LOG(LogTemp, Display, TEXT("CtCheck hair trails %.1f cm at %.0f cm/s"), FVector::Dist(C->Hair.At, C->Hair.Last), C->GetVelocity().Size2D()); }
 	if (Now()) { bJog = false; ZoomTo = Zoom = 1; if (C) C->bSprint = false; const FCtSpot* Start = M->City->Spot(TEXT("start")); if (Start) Go(Start->At, 90, -4); }
 	if (Now()) Shot(TEXT("24_street.png"));
 	if (Now()) { for (int32 G = 0; G < 12; G++) if (M->Rules.Price(G)) { Ct::Action A; A.T = "buy"; A.G = G; A.N = FMath::Min(3, M->Rules.MaxBuy(G)); if (A.N > 0) { M->Rules.Act(A); for (auto& X : M->Rules.Cost.L) X.second *= 0.4; } } Show([this]() { PageTrade(); }); }
