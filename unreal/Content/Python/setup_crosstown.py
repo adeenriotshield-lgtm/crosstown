@@ -169,7 +169,7 @@ def person(name, d):
         g.out(g.code('return float3(%g, %g, %g) * lerp(0.3, 1.15, saturate(Free.y * 1.4));' % tuple(d['tint']), 3, Free=free), P.MP_BASE_COLOR)
         g.out(g.code(FIBRE, 3, UV=uv, Far=far), P.MP_NORMAL)
         g.out(number(d['rough']), P.MP_ROUGHNESS)
-        g.out(g.code('return 0.42 * saturate(Free.y * 1.6);', 1, Free=free), P.MP_SPECULAR)
+        g.out(g.code('return 0.24 * saturate(Free.y * 1.6);', 1, Free=free), P.MP_SPECULAR)
         g.out(sway, P.MP_WORLD_POSITION_OFFSET)
         return g.done(('MATUSAGE_SKELETAL_MESH',))
     t = 'T_' + d['tex']

@@ -71,7 +71,7 @@ void ACtController::Check(float Dt)
 	// hair up close: the player and somebody with long hair, first still, then a moment after a shove
 	static TWeakObjectPtr<ACtNpc> Long; const FVector Side2(-Inward.Y, Inward.X, 0);
 	if (Now() && Shop && C) { Go(Shop->At - Inward * 760, InYaw + 180, -4); FActorSpawnParameters P; P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn; if (ACtNpc* X = GetWorld()->SpawnActor<ACtNpc>(Shop->At - Inward * 760 + Side2 * 90 + FVector(0, 0, 110), FRotator(0, InYaw + 180, 0), P)) { X->Setup(M->City, false, true); FCtPeople::Dress(X, TEXT("Grey")); X->SetLifeSpan(16); Long = X; } }
-	if (Now() && C) { const FVector Me = C->GetActorLocation() + FVector(0, 0, 66); Look(Me - Inward * 75 - Side2 * 40, Me, 36); }
+	if (Now() && C) { const FVector Me = C->GetActorLocation() + FVector(0, 0, 74); Look(Me - Inward * 95 - Side2 * 60 + FVector(0, 0, 12), Me, 40); }
 	if (Now()) Shot(TEXT("22_hair.png"));
 	if (Now() && C) { C->Hair.Speed = Inward * 200; CheckFor = 1.93f; }
 	if (Now()) Shot(TEXT("23_hair_moving.png"));

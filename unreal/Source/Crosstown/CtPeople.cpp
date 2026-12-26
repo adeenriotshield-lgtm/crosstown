@@ -51,6 +51,7 @@ void FCtPeople::Dress(ACharacter* Who, const FString& Name)
 	if (bAny) { TArray<int32> Fresh; for (const int32 I : Fit) if (!Seen.Contains(I)) Fresh.Add(I); if (Fresh.Num()) Fit = Fresh; }
 	const int32 Pick = Fit[FMath::RandRange(0, Fit.Num() - 1)]; if (bAny) { Seen.Add(Pick); if (Seen.Num() > 6) Seen.RemoveAt(0); }
 	const FBody& B = F.Bodies[Pick];
+	M->EmptyOverrideMaterials(); // someone who changes clothes must not keep the old ones' textures
 	M->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, *B.Mesh)); M->SetRelativeScale3D(FVector(B.Size));
 	if (UClass* A = F.Anim.IsEmpty() ? nullptr : LoadClass<UAnimInstance>(nullptr, *F.Anim)) M->SetAnimInstanceClass(A);
 	// strangers wear the same clothes dyed other colours, the ones people really buy, and no two are quite the same height
