@@ -26,7 +26,7 @@
       const e = pick(p.exits.filter(e => e.d !== 'down' && e.d !== 'up' || !p.coast || e.d === 'up')), d = BACKW[e.d], [dx, dy] = DV[d], lane = p.lanes[d], c = by.car; c.d = d;
       if (dx) { c.x = e.x + e.w / 2 + dx * 60; c.y = lane.reduce((a, b) => Math.abs(b - e.y - e.h / 2) < Math.abs(a - e.y - e.h / 2) ? b : a); } else { c.y = e.y + e.h / 2 + dy * 60; c.x = lane.reduce((a, b) => Math.abs(b - e.x - 32) < Math.abs(a - e.x - 32) ? b : a); }
       W.cars = W.cars.filter(q => Math.abs(q.x - c.x) > 70 || Math.abs(q.y - c.y) > 60); c.v = 120; W.cars.push(c); me.car = c; me.x = c.x; me.y = c.y;
-    } else { me.car = null; me.x = p.start.x; me.y = p.start.y; me.d = 'down'; }
+    } else { const q = by && by.home ? p.spots.find(s => s.id === by.home) : null; me.car = null; me.x = q ? q.x : p.start.x; me.y = q ? q.y + 10 : p.start.y; me.d = 'down'; }
     snap(); W.ready = true;
   };
   const snap = () => { const [x, y] = aim(); W.cam.x = x; W.cam.y = y; };
@@ -224,7 +224,7 @@
     const p = W.place; g.fillStyle = '#2a2038'; g.fillRect(0, 0, W.vw, W.vh); g.drawImage(p.ground, -cx, -cy); if (p.sea) g.drawImage(p.sea[(W.t * 3 | 0) % 6], -cx, p.wy - cy);
     if (W.way) { const x = W.way.x - cx, y = W.way.y - cy, r = 9 + (W.t * 8 | 0) % 5; g.fillStyle = '#ffd85a'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .5), 2, 1); } }
     const L = []; const X0 = cx - 10, X1 = cx + W.vw + 10, Y0 = cy - 10, Y1 = cy + W.vh + 10;
-    for (const o of p.objs) { const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
+    for (const q of p.objs) { let o = q; if (q.sign || q.plus) { const t = W.hooks.extra && W.hooks.extra(q); if (!t) continue; o = { t, x: q.x, y: q.y }; } const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
     for (const o of W.stand) if (inView(o.x, o.y)) L.push([o.y, 1, o, 0]); for (const o of W.peds) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.comer) L.push([W.comer.y, 1, W.comer, W.comer.here ? 0 : undefined]);
     for (const c of W.cars) if (inView(c.x, c.y, 60)) L.push([c.y + (half(c.d)[0] > 15 ? 8 : 16), 2, c]); if (!me.car && !W.pan) L.push([me.y, 3, me]); for (const b of W.birds) if (inView(b.x, b.y, 220)) L.push([b.s ? 9999 : b.y, 4, b]);
     L.sort((a, b) => a[0] - b[0]);

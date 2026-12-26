@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Crosstown</title>
-<meta name="claude:search" content="Crosstown, a pixel-art trading game set in Los Angeles. Walk or drive around eight neighborhoods, buy low and sell high, ride the Metro, visit shops and pay off a loan shark in 30 days. Top-down view in a warm pixel style, for PC and phone. A street trading game like Dope Wars.">
+<meta name="claude:search" content="Crosstown, a pixel-art trading game set in Los Angeles. Walk or drive around eight neighborhoods, buy low and sell high, ride the Metro, visit shops pay off a loan shark, and buy homes and shops all over the city. Top-down view in a warm pixel style, for PC and phone. A street trading game like Dope Wars.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2a2038">
@@ -108,6 +108,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 }
 @media (max-height: 520px) { .panel { margin-top: 1.2rem; } .vb { height: 6.5rem; } .touch #touch { bottom: calc(max(.5rem, env(safe-area-inset-bottom)) + 7.6rem); } .title { justify-content: flex-start; } .rank small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .title h1 span, .in, .mk.me { animation: none; } }
+.hs { outline: 0 !important; background-color: transparent !important; } aside > .hs { background-color: transparent !important; } .ri .hs { max-width: 3rem; } .kv.top span { text-align: right; }
 </style>
 </head>
 <body>
@@ -460,6 +461,9 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     { name: '.38 Special', price: 3500, dmg: 9 }
   ];
   const GUN_SPACE = 4;
+  /* Free roam (s.roam) has no last day: dying costs you a hospital bill, the bank pays less, and the shark stops counting.
+     EXT lets another file add rules to it without the timed games noticing: home(s), net(s), night(s) and act(s, a). */
+  const EXT = {}, FOREVER = 1e9, ROAM = { rate: 0.01, most: 10000, debt: 250000, bill: 0.25, billMost: 250000, hist: 90 };
 
   /* ---------- character (Modern and Long haul only) ---------- */
   const SKILLS = {
@@ -501,7 +505,8 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   const lv = (s, k) => s.sk ? s.sk[k].lv : 0;
   const need = l => Math.floor(l / 2) + 1; // sessions to reach the next level
   const maxHp = s => 100 + lv(s, 'tough') * 10;
-  const maxEnergy = s => HOMES[s.home || 0].energy;
+  const homeOf = s => { const h = HOMES[s.home || 0], x = EXT.home && EXT.home(s); return x ? { energy: Math.max(h.energy, x.energy), heal: Math.max(h.heal, x.heal) } : h; };
+  const maxEnergy = s => homeOf(s).energy;
   const debtRate = s => 0.1 - lv(s, 'smarts') * 0.004;
   const sellPrice = (s, g) => Math.round((s.prices[g] || 0) * (1 + (s.fresh && s.fresh[g] ? 0 : lv(s, 'charm') * 0.015)));
   const trainPrice = (s, at, k) => TRAIN[at][k] * (lv(s, k) + 1);
@@ -552,7 +557,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     'The lady next to you says, "I would never carry that much in one trip."'
   ];
   const RANKS = [
-    [10000000, 'King of Los Angeles'], [3000000, Pack.kingpin], [1000000, 'Millionaire'], [400000, 'Heavy hitter'],
+    [1e9, 'Owns the skyline'], [2.5e8, 'Legend'], [5e7, 'Mogul'], [10000000, 'King of Los Angeles'], [3000000, Pack.kingpin], [1000000, 'Millionaire'], [400000, 'Heavy hitter'],
     [100000, 'Connected'], [25000, 'Hustler'], [1, 'Small time'], [-Infinity, 'Broke']
   ];
 
@@ -587,7 +592,23 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   }
   const fee = v => Math.ceil(v * 0.01); // the broker takes 1% each way
   function maxShares(s, i) { const p = stockPrice(s, i); let n = Math.floor(s.cash / (p * 1.01)); while (n > 0 && n * p + fee(n * p) > s.cash) n--; return n; }
-  const quote = (s, i, day = s.day) => walk(s.seed, i)[day + 9];
+  // Free roam goes on past those 71 days. From there prices wander round a slowly rising middle, so nothing runs off to infinity.
+  const longer = new Map();
+  function later(seed, i, day) {
+    const key = seed + ':' + i, K = STOCKS[i]; let o = longer.get(key);
+    if (!o) { if (longer.size > 40) longer.clear(); o = { f: stream(hash(seed, i, 913)), p: walk(seed, i)[70].p, dir: 0, left: 0, out: [] }; longer.set(key, o); }
+    while (o.out.length < day - 61) {
+      const d = 62 + o.out.length, f = o.f, turn = f(), len = f(), g = (f() + f() + f() - 1.5) * 2, e = f(), size = f(), city = stream(hash(seed, d, 902)), c = city(), cs = city();
+      if (o.left-- <= 0) { o.dir = turn < 0.4 ? 1 : turn < 0.8 ? -1 : 0; o.left = 2 + Math.floor(len * 6); }
+      let r = o.dir * (K.trend || K.vol * 0.35) + K.vol * g, news = 0;
+      if (i && e < 0.07) { news = e < 0.035 ? 1 : -1; r = news * (0.08 + K.vol * (1 + size)); }
+      if (c < 0.04) { const w = c < 0.02 ? 1 : -1; r = w * (0.04 + 0.08 * cs) * (0.5 + 8 * K.vol); news = w * 2; }
+      r -= 0.02 * Math.log(o.p / (K.p * 1.8 * (1 + 0.002 * (d - 61))));
+      o.p = Math.max(2, o.p * Math.exp(r)); o.out.push({ p: Math.round(o.p), news });
+    }
+    return o.out[day - 62];
+  }
+  const quote = (s, i, day = s.day) => day > 61 ? later(s.seed, i, day) : walk(s.seed, i)[day + 9];
   const stockPrice = (s, i) => quote(s, i).p;
   const stockMove = (s, i) => stockPrice(s, i) / quote(s, i, s.day - 1).p - 1;
   const stockValue = s => Object.keys(s.port || {}).reduce((a, i) => a + s.port[i] * stockPrice(s, i), 0);
@@ -767,7 +788,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   const capacity = s => s.coat + s.crew * 10 + lv(s, 'str') * 3 + bagRoom(s);
   const used = s => carried(s) + (s.mode === 'classic' ? 0 : gunCount(s) * GUN_SPACE) + sum(s.parts || {}); // classic guns shrink the coat itself
   const free = s => Math.max(0, capacity(s) - used(s));
-  const net = s => s.cash + s.bank - s.debt + stockValue(s);
+  const net = s => s.cash + s.bank - s.debt + stockValue(s) + (EXT.net ? EXT.net(s) : 0);
   const atCost = (o, c) => Object.keys(o).reduce((a, g) => a + o[g] * (c[g] || 0), 0);
   const worth = s => Math.round(net(s) + atCost(s.inv, s.cost) + atCost(s.stash, s.stashCost) + (s.lab && s.lab.batch ? s.lab.batch.n * s.lab.batch.cost : 0) + Object.keys(s.parts || {}).reduce((a, i) => a + s.parts[i] * PARTS[i], 0)); // goods valued at what they cost
   const rank = n => RANKS.find(r => n >= r[0])[1];
@@ -820,7 +841,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   }
 
   /* ---------- setup ---------- */
-  function create({ mode = 'modern', days = 30, seed = (Math.random() * 4294967296) >>> 0, daily = null, pick = false, known = [] } = {}) {
+  function create({ mode = 'modern', days = 30, seed = (Math.random() * 4294967296) >>> 0, daily = null, pick = false, known = [], roam = false } = {}) {
     const s = {
       v: 1, mode, days, seed, daily, r: hash(seed, 5), day: 1, at: 0,
       cash: 2000, bank: 0, debt: mode === 'classic' ? 5000 : 5500,
@@ -829,12 +850,15 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
       cop: 0, warned: false, borrowed: false, over: null,
       stats: { profit: 0, best: 0, bestText: '', trades: 0, wins: 0 }
     };
+    if (roam) endless(s);
     upgrade(s); if (s.sk) s.known = known.slice();
     if (pick && s.sk) s.q.push({ k: 'pick', title: 'Who were you before this?' });
     arrive(s);
     s.hist.push(worth(s));
     return s;
   }
+  /** Turns a Modern game into one without a last day. */
+  function endless(s) { if (s.mode !== 'modern' || s.daily) return s; s.roam = true; s.days = FOREVER; return s; }
   function arrive(s) {
     const m = market(s, s.day, s.at);
     s.prices = { ...m.p }; s.news = m.news; s.borrowed = false; if (s.sk) { s.fresh = {}; priceMixes(s); }
@@ -867,22 +891,29 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
       say(s, 'Somebody pulls you out', 'You wake up on a kitchen table in a stranger\'s apartment. "You helped my brother once," she says. You lose 60 karma, but you are alive.', 'good', 'halo');
       return;
     }
+    if (s.roam) { // nobody stays dead in free roam, but it is not cheap
+      const bill = Math.min(ROAM.billMost, Math.floor(s.cash * ROAM.bill)), had = used(s) > 0;
+      s.cash -= bill; s.inv = {}; s.cost = {}; s.parts = {}; s.guns = {}; s.hp = maxHp(s); s.fight = null; s.q = []; heat(s, -50);
+      if (s.at !== 3) { s.at = 3; arrive(s); }
+      return say(s, 'You wake up in the hospital', `${how} A doctor Downtown put you back together${bill ? ` for $${bill.toLocaleString('en-US')}` : ''}.${had ? ' Everything in your pockets is gone.' : ''}`, 'bad', 'doctor');
+    }
     s.hp = Math.max(0, s.hp); s.over = { how, dead: true, net: net(s) }; s.fight = null; s.q = []; s.hist.push(net(s)); }
 
   /* ---------- travelling ---------- */
   function travel(s, to) {
     s.day++;
-    s.debt = Math.floor(s.debt * (1 + debtRate(s)) + 1e-6);
-    s.bank = Math.floor(s.bank * (s.mode === 'classic' ? 1.06 : 1.05));
+    const owe = Math.floor(s.debt * (1 + debtRate(s)) + 1e-6); s.debt = s.roam ? Math.max(s.debt, Math.min(ROAM.debt, owe)) : owe;
+    s.bank = s.roam ? s.bank + Math.min(ROAM.most, Math.floor(s.bank * ROAM.rate)) : Math.floor(s.bank * (s.mode === 'classic' ? 1.06 : 1.05));
+    if (s.roam) { s.raids = s.raids.filter(r => r.day > s.day - 9); for (const k in s.sales) if (+k.split('.')[1] < Math.floor((s.day - 1) / 4)) delete s.sales[k]; if (EXT.night) EXT.night(s); }
     const laylow = to === s.at;
     s.at = to;
     if (s.mode === 'modern') {
       heat(s, laylow ? -35 : -6);
-      s.hp = Math.min(maxHp(s), s.hp + (laylow ? 15 : 0) + HOMES[s.home].heal);
+      s.hp = Math.min(maxHp(s), s.hp + (laylow ? 15 : 0) + homeOf(s).heal);
       s.energy = maxEnergy(s);
     }
     const m = arrive(s);
-    s.hist.push(worth(s));
+    s.hist.push(worth(s)); if (s.roam) s.hist = s.hist.slice(-ROAM.hist);
     if (s.mode === 'classic') classicEvent(s, m.d); else modernEvent(s, laylow);
   }
 
@@ -1202,8 +1233,8 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
         if (a.to === s.at && s.mode === 'classic') return false;
         travel(s, a.to); return true;
       case 'finish':
-        if (s.day < s.days) return false;
-        s.over = { how: 'Time is up.', dead: false, net: net(s) }; s.hist.push(net(s)); return true;
+        if (s.day < s.days && !s.roam) return false;
+        s.over = { how: s.roam ? 'You retired.' : 'Time is up.', dead: false, net: net(s) }; s.hist.push(net(s)); return true;
       case 'deposit': if (!sv.includes('bank') || !whole(n) || n > s.cash) return false; s.cash -= n; s.bank += n; return true;
       case 'withdraw': if (!sv.includes('bank') || !whole(n) || n > s.bank) return false; s.bank -= n; s.cash += n; return true;
       case 'repay': if (!sv.includes('shark') || !whole(n) || n > Math.min(s.cash, s.debt)) return false; s.cash -= n; s.debt -= n; if (!s.debt) s.warned = false; return true;
@@ -1229,7 +1260,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
         s.cash -= p; s.tips.push(t); say(s, 'The bartender leans in', tipText(s, t), 'good', 'train'); return true;
       }
       case 'doctor': { const p = doctorPrice(s); if (!sv.includes('doctor') || s.hp >= maxHp(s) || s.cash < p) return false; s.cash -= p; s.hp = maxHp(s); return true; }
-      default: return s.sk ? daily(s, a, sv) : false;
+      default: return s.sk ? !!(EXT.act && EXT.act(s, a)) || daily(s, a, sv) : false;
     }
     return false;
   }
@@ -1301,8 +1332,95 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   const maxBuy = (s, g) => s.prices[g] && !(s.mixes && s.mixes[g]) ? Math.min(free(s), Math.floor(s.cash / s.prices[g])) : 0;
   const maxBorrow = s => s.borrowed ? 0 : s.mode === 'classic' ? 5000 : Math.max(0, Math.min(5000, 25000 - s.debt));
 
-  root.Game = { low, PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, BAGS, bagRoom, runOdds, STOCKS, walk, quote, stockPrice, stockMove, stockValue, stockNews, readOdds, read, fee, maxShares, CREWS, crewAt, crewGoods, rep, repName, raided, ERRANDS, errandOdds, tribute, snitchOdds, traceOdds, SNITCH_WAIT, DEAL_WAIT, deal, SHOP, BASES, VALUE, REACT, LABS, METHODS, PICKY, PACK, partName, partPrice, mixing, lovedAt, failOdds, grade, packsFor, demand, refusal, maxSell, donation, robOdds, gunPrice };
+  root.Game = { EXT, ROAM, endless, low, PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, BAGS, bagRoom, runOdds, STOCKS, walk, quote, stockPrice, stockMove, stockValue, stockNews, readOdds, read, fee, maxShares, CREWS, crewAt, crewGoods, rep, repName, raided, ERRANDS, errandOdds, tribute, snitchOdds, traceOdds, SNITCH_WAIT, DEAL_WAIT, deal, SHOP, BASES, VALUE, REACT, LABS, METHODS, PICKY, PACK, partName, partPrice, mixing, lovedAt, failOdds, grade, packsFor, demand, refusal, maxSell, donation, robOdds, gunPrice };
   if (typeof module !== 'undefined') module.exports = root.Game;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+/* Real estate: every home and shop you can buy, what it is worth, and what it earns. No drawing here. Free roam only. */
+(function (root) {
+  'use strict';
+  const G = typeof module !== 'undefined' ? require('../../street/engine.js') : root.Game;
+
+  // What each size of home gives you when you live there, and how much it can hold
+  const HOME = [null, { name: 'Bungalow', energy: 4, heal: 6, box: 60, rent: .014 }, { name: 'Family house', energy: 5, heal: 12, box: 150, rent: .013 }, { name: 'Villa', energy: 6, heal: 20, box: 400, rent: .012 }, { name: 'Mansion', energy: 8, heal: 35, box: 1000, rent: .01 }];
+  const SHOP = [null, { name: 'Storefront', box: 120, rent: .018 }, { name: 'Corner building', box: 350, rent: .017 }, { name: 'Commercial block', box: 1200, rent: .016 }];
+  /* at: neighborhood, k: home or shop, t: size, x and y: where it stands (shut: it takes over an empty shop on the main street instead) */
+  const LIST = [
+    { id: 'boyle1', at: 0, k: 'home', t: 1, name: '12 Soto Street', price: 45000, x: 58, y: 690 },
+    { id: 'boyle2', at: 0, k: 'home', t: 1, name: '18 Soto Street', price: 62000, x: 184, y: 690 },
+    { id: 'boyle3', at: 0, k: 'home', t: 2, name: 'Mariachi Corner', price: 210000, x: 1290, y: 690 },
+    { id: 'boyle4', at: 0, k: 'shop', t: 1, name: 'First Street', price: 85000, x: 186, y: 336, c: '#c8583c' },
+    { id: 'boyle5', at: 0, k: 'shop', t: 2, name: 'Old Brewery', price: 360000, x: 1370, y: 336, c: '#8a5c34' },
+    { id: 'holly1', at: 1, k: 'home', t: 2, name: 'Vine Cottage', price: 420000, x: 70, y: 700 },
+    { id: 'holly2', at: 1, k: 'home', t: 3, name: 'Starlet Villa', price: 1650000, x: 1344, y: 700, lot: 1 },
+    { id: 'holly3', at: 1, k: 'shop', t: 1, name: 'Old record shop', price: 230000, shut: 'Records', c: '#3f3a58' },
+    { id: 'holly4', at: 1, k: 'shop', t: 2, name: 'Sunset Corner', price: 880000, x: 168, y: 336, c: '#d9668a' },
+    { id: 'griff1', at: 2, k: 'home', t: 1, name: "Ranger's Cabin", price: 95000, x: 120, y: 690, lot: 1 },
+    { id: 'griff2', at: 2, k: 'home', t: 3, name: 'Canyon Villa', price: 1250000, x: 1344, y: 690, lot: 1 },
+    { id: 'griff3', at: 2, k: 'shop', t: 1, name: 'Trail Cafe', price: 150000, x: 1300, y: 336, c: '#5a8a3e', lot: 1 },
+    { id: 'down1', at: 3, k: 'home', t: 2, name: 'Spring Street Lofts', type: 'Loft', price: 680000, x: 120, y: 700, tall: 3 },
+    { id: 'down2', at: 3, k: 'home', t: 4, name: 'Skyline Penthouse', type: 'Penthouse', price: 5200000, x: 1344, y: 700, tall: 4, lot: 1 },
+    { id: 'down3', at: 3, k: 'shop', t: 2, name: 'Broadway Offices', price: 1200000, x: 120, y: 336, c: '#3f7fb0' },
+    { id: 'down4', at: 3, k: 'shop', t: 3, name: 'Grand Tower', price: 9500000, x: 1344, y: 336, c: '#c8a03c', tall: 6, lot: 1 },
+    { id: 'monica1', at: 4, k: 'home', t: 2, name: 'Ocean Avenue', price: 900000, x: 70, y: 700 },
+    { id: 'monica2', at: 4, k: 'home', t: 3, name: 'Palisade Villa', price: 3200000, x: 120, y: 336, lot: 1 },
+    { id: 'monica3', at: 4, k: 'home', t: 4, name: 'Bluff House', price: 8500000, x: 1344, y: 700, lot: 1 },
+    { id: 'monica4', at: 4, k: 'shop', t: 1, name: 'Old surf shop', price: 320000, shut: 'Surf shop', c: '#3fa3a0' },
+    { id: 'monica5', at: 4, k: 'shop', t: 1, name: 'Old ice cream parlor', price: 290000, shut: 'Ice cream', c: '#e88ab0' },
+    { id: 'venice1', at: 5, k: 'home', t: 1, name: 'Canal Bungalow', price: 155000, x: 58, y: 700 },
+    { id: 'venice2', at: 5, k: 'home', t: 2, name: 'Rose Avenue', price: 540000, x: 186, y: 700 },
+    { id: 'venice3', at: 5, k: 'home', t: 3, name: 'Boardwalk Villa', price: 1950000, x: 1344, y: 700, lot: 1 },
+    { id: 'venice4', at: 5, k: 'shop', t: 1, name: 'Old skate shop', price: 250000, shut: 'Boards', c: '#7a5bb0' },
+    { id: 'venice5', at: 5, k: 'shop', t: 2, name: 'Abbot Corner', price: 780000, x: 168, y: 336, c: '#3f9a6a' },
+    { id: 'west1', at: 6, k: 'home', t: 1, name: 'Campus Bungalow', price: 135000, x: 58, y: 690 },
+    { id: 'west2', at: 6, k: 'home', t: 2, name: 'Faculty House', price: 490000, x: 186, y: 690 },
+    { id: 'west3', at: 6, k: 'home', t: 4, name: 'Holmby Mansion', price: 6800000, x: 1344, y: 690, lot: 1 },
+    { id: 'west4', at: 6, k: 'shop', t: 1, name: 'Old book shop', price: 260000, shut: 'Books', c: '#8a5c34' },
+    { id: 'west5', at: 6, k: 'shop', t: 2, name: 'Village Corner', price: 940000, x: 168, y: 336, c: '#c8583c' },
+    { id: 'beach1', at: 7, k: 'home', t: 1, name: 'Harbor Cottage', price: 72000, x: 60, y: 700 },
+    { id: 'beach2', at: 7, k: 'shop', t: 1, name: 'Old fish market', price: 110000, shut: 'Fish', c: '#3f7fb0' },
+    { id: 'beach3', at: 7, k: 'shop', t: 3, name: 'Pier 9 Warehouse', type: 'Warehouse', price: 1500000, x: 1344, y: 336, c: '#e8a03c', lot: 1 }
+  ];
+  const BY = Object.fromEntries(LIST.map(p => [p.id, p])), FEE = .06, FIX = { most: 3, cost: .2, value: .2, rent: .35 };
+  const kind = id => (BY[id].k === 'home' ? HOME : SHOP)[BY[id].t], typeName = id => BY[id].type || kind(id).name;
+  const mine = (s, id) => s.own && s.own[id] || null, owned = s => Object.keys(s.own || {}).filter(id => BY[id]), sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+
+  /** How dear a neighborhood is today: a slow climb with long waves on it, different for each place and each game. 1 is where it started. */
+  function level(s, at, day = s.day) { const h = G.hash(s.seed, at, 971), wave = x => .14 * Math.sin(x / (16 + h % 13) + (h >>> 8) % 628 / 100); return 1 + .0012 * Math.min(day - 1, 1500) + wave(day) - wave(1); }
+  const round = n => n >= 1e6 ? Math.round(n / 5000) * 5000 : n >= 1e5 ? Math.round(n / 500) * 500 : Math.round(n / 100) * 100;
+  const value = (s, id) => { const o = mine(s, id); return round(BY[id].price * level(s, BY[id].at) * (1 + FIX.value * (o ? o.up : 0))); };
+  const rent = (s, id) => { const o = mine(s, id); return Math.round(BY[id].price * kind(id).rent * (1 + FIX.rent * (o ? o.up : 0)) / 10) * 10; };
+  const income = s => owned(s).reduce((a, id) => a + (s.own[id].let ? rent(s, id) : 0), 0), worth = s => owned(s).reduce((a, id) => a + value(s, id), 0);
+  const fixPrice = (s, id) => round(BY[id].price * level(s, BY[id].at) * FIX.cost), sellPrice = (s, id) => Math.floor(value(s, id) * (1 - FEE));
+  const funds = s => s.cash + s.bank, room = (s, id) => kind(id).box - sum(mine(s, id).inv), full = (s, id) => sum(mine(s, id).inv);
+  const pay = (s, n) => { const c = Math.min(s.cash, n); s.cash -= c; s.bank -= n - c; };
+  const whole = n => Number.isSafeInteger(n) && n > 0;
+  const home = s => { const id = s.res; if (!id || !mine(s, id)) return null; const k = kind(id); return { energy: k.energy, heal: k.heal + 5 * s.own[id].up }; };
+  // Moving changes how much energy you have to spend today
+  const move = (s, id) => { const was = G.maxEnergy(s); s.res = id; s.energy = Math.max(0, Math.min(G.maxEnergy(s), s.energy + G.maxEnergy(s) - was)); };
+
+  function act(s, a) {
+    const p = BY[a.id]; if (!s.roam || !p || (p.at !== s.at && ['pbuy', 'pput', 'ptake'].includes(a.t))) return false; // the rest can be done by phone
+    const o = mine(s, p.id), n = a.n;
+    if (a.t === 'pbuy') {
+      const c = value(s, p.id); if (o || funds(s) < c) return false;
+      pay(s, c); s.own = s.own || {}; s.own[p.id] = { up: 0, let: true, paid: c, day: s.day, inv: {}, cost: {} };
+      if (p.k === 'home' && kind(p.id).energy > G.maxEnergy(s)) { s.own[p.id].let = false; move(s, p.id); } return true; // better than where you sleep now, so you move in
+    }
+    if (!o) return false;
+    if (a.t === 'psell') { if (full(s, p.id)) return false; const c = sellPrice(s, p.id); if (s.res === p.id) move(s, null); delete s.own[p.id]; s.cash += c; s.stats.estate = (s.stats.estate || 0) + c - o.paid; return true; }
+    if (a.t === 'pfix') { const c = fixPrice(s, p.id); if (o.up >= FIX.most || funds(s) < c) return false; pay(s, c); o.up++; o.paid += c; return true; }
+    if (a.t === 'plive') { if (p.k !== 'home' || s.res === p.id) return false; const old = mine(s, s.res); if (old && !full(s, s.res)) old.let = true; o.let = false; move(s, p.id); return true; }
+    if (a.t === 'plet') { if (o.let) { o.let = false; return true; } if (full(s, p.id)) return false; if (s.res === p.id) move(s, null); o.let = true; return true; }
+    if (a.t === 'pput') { if (o.let || !whole(n) || n > Math.min(s.inv[a.g] || 0, room(s, p.id))) return false; const had = o.inv[a.g] || 0; o.cost[a.g] = ((o.cost[a.g] || 0) * had + s.cost[a.g] * n) / (had + n); o.inv[a.g] = had + n; if (!(s.inv[a.g] -= n)) { delete s.inv[a.g]; delete s.cost[a.g]; } return true; }
+    if (a.t === 'ptake') { if (!whole(n) || n > Math.min(o.inv[a.g] || 0, G.free(s))) return false; const had = s.inv[a.g] || 0; s.cost[a.g] = ((s.cost[a.g] || 0) * had + o.cost[a.g] * n) / (had + n); s.inv[a.g] = had + n; if (!(o.inv[a.g] -= n)) { delete o.inv[a.g]; delete o.cost[a.g]; } return true; }
+    return false;
+  }
+  function night(s) { s.rent = income(s); s.bank += s.rent; if (s.rent) s.stats.rent = (s.stats.rent || 0) + s.rent; }
+  Object.assign(G.EXT, { act, night, net: s => s.own ? worth(s) : 0, home });
+  root.Estate = { LIST, BY, HOME, SHOP, FEE, FIX, kind, typeName, mine, owned, level, value, rent, income, worth, fixPrice, sellPrice, funds, room, full };
+  if (typeof module !== 'undefined') module.exports = root.Estate;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -1601,6 +1719,8 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   const hoopwall = () => O(150, 60, g => { const c = '#d8b088'; box(g, 0, 0, 150, 58, c); box(g, 0, 0, 150, 4, sh(c, 1.4)); for (let y = 10; y < 56; y += 8) for (let x = (y / 8 % 2) * 8; x < 150; x += 16) { box(g, x, y, 1, 8, sh(c, -.7)); box(g, x, y, 16, 1, sh(c, -.7)); } box(g, 0, 53, 150, 5, sh(c, -1.6)); const M = ['#e04a3c', '#f0a03c', '#3fa3a0', '#7a5bb0']; for (let i = 0; i < 26; i++) { box(g, 14 + i * 4, 28 - Math.round(Math.sin(i * .5) * 9), 5, 13, M[i % 4]); } label(g, 'EASTSIDE', 74, 14, '#fff', 2); box(g, 20, 48, 110, 2, '#f4efe6'); }, 150, 12);
   const rack = () => O(40, 30, g => { const c = '#4a4458'; box(g, 2, 0, 3, 29, c); box(g, 35, 0, 3, 29, c); box(g, 0, 8, 40, 2, '#c8c8d0'); for (const x of [0, 4, 33, 37]) box(g, x, 3, 3, 12, '#241c2c'); box(g, 8, 20, 24, 4, '#d95d4a'); box(g, 8, 24, 24, 1, '#7a2a28'); box(g, 11, 24, 2, 5, c); box(g, 27, 24, 2, 5, c); }, 36, 9);
   const statue = () => O(34, 60, g => { const c = '#d8cbb4', b = '#6fa090'; box(g, 2, 40, 30, 19, c); box(g, 22, 40, 10, 19, sh(c, -1.2)); box(g, 0, 38, 34, 4, sh(c, .8)); box(g, 8, 46, 16, 6, '#c9a050'); box(g, 12, 14, 10, 24, b); box(g, 18, 14, 4, 24, sh(b, -1.3)); oval(g, 16.5, 9, 4.500, 5, b); box(g, 7, 16, 5, 12, b); box(g, 22, 8, 4, 12, sh(b, -1)); box(g, 23, 2, 3, 7, b); box(g, 21, 0, 7, 3, '#ffd85a'); }, 30, 12);
+  const lantern = () => { const t = O(9, 20, g => { const c = '#4a4458'; box(g, 3, 8, 3, 11, c); box(g, 1, 17, 7, 2, c); box(g, 1, 1, 7, 8, c); box(g, 2, 2, 5, 6, '#ffeeb0'); box(g, 4, 0, 1, 1, c); }, 0, 0); t.lit = mk(11, 22, g => box(g, 3, 3, 5, 6, '#fff2b0')); return t; };
+  const board = (t, c, c2 = '#fff') => { const w = Math.max(30, wide(t) + 10); return O(w, 28, g => { box(g, w / 2 - 1, 0, 3, 27, '#8a6242'); box(g, w / 2 + 1, 0, 1, 27, '#5a3a28'); box(g, 0, 3, w, 14, '#f6f0e2'); box(g, 1, 4, w - 2, 12, c); box(g, 1, 4, w - 2, 1, sh(c, 1.4)); box(g, 1, 15, w - 2, 1, sh(c, -1.6)); label(g, t, w / 2, 8, c2); }); };
   const sign = (t, c = '#3f7a5a') => { const w = Math.max(28, wide(t) + 12); return O(w, 30, g => { box(g, w / 2 - 8, 14, 3, 15, '#8a6242'); box(g, w / 2 + 5, 14, 3, 15, '#8a6242'); box(g, 0, 0, w, 15, c); box(g, 0, 0, w, 1, sh(c, 1.4)); box(g, 0, 13, w, 2, sh(c, -1.6)); label(g, t, w / 2, 5, '#fff'); }, 20, 5); };
   const exit = () => O(84, 60, g => { for (const x of [4, 76]) { box(g, x, 12, 4, 47, '#8a949c'); box(g, x + 3, 12, 1, 47, '#5b646c'); } box(g, 0, 0, 84, 26, '#2f7a50'); box(g, 1, 1, 82, 1, '#e8f0e0'); box(g, 1, 24, 82, 1, '#e8f0e0'); box(g, 1, 1, 1, 24, '#e8f0e0'); box(g, 82, 1, 1, 24, '#e8f0e0'); label(g, 'FREEWAY', 42, 5, '#fff', 1); label(g, 'ALL LA', 36, 14, '#ffe9a0', 1); for (let i = 0; i < 4; i++) box(g, 66 + i, 13 + i, 1, 8 - i * 2, '#fff'); });
 
@@ -1678,7 +1798,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     talk: I(g => { box(g, 1, 1, 14, 9, '#f4efe6'); box(g, 4, 10, 4, 2, '#f4efe6'); box(g, 4, 12, 2, 2, '#f4efe6'); for (const x of [4, 7, 10]) box(g, x, 5, 2, 2, K); }),
     car: I(g => { box(g, 0, 7, 16, 5, '#e04a3c'); box(g, 3, 3, 9, 4, '#7cb4c8'); box(g, 3, 2, 9, 1, '#e04a3c'); oval(g, 4, 12, 2, 2, '#241c2c'); oval(g, 11, 12, 2, 2, '#241c2c'); })
   };
-  root.Things = { thing, tree, jacaranda, palm, bush, flowers, hedge, cactus, lamp, bench, bin, hydrant, newsbox, mailbox, planter, table, busstop, cone, post, crate, box2, barrel, dumpster, signal, pole, umbrella, towel, container, fountain, metro, lifeguard, surf, taco, kiosk, hoopwall, rack, statue, sign, exit, car, PAINTS, goods, mixes, parts, UI, leaves, O, K, TRAIT };
+  root.Things = { thing, tree, jacaranda, palm, bush, flowers, hedge, cactus, lamp, bench, bin, hydrant, newsbox, mailbox, planter, table, busstop, cone, post, crate, box2, barrel, dumpster, signal, pole, umbrella, towel, container, fountain, metro, lifeguard, surf, taco, kiosk, hoopwall, rack, statue, sign, board, lantern, exit, car, PAINTS, goods, mixes, parts, UI, leaves, O, K, TRAIT };
 })(window);
 </script>
 <script>
@@ -1772,6 +1892,36 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     });
     const oc = outline(c, K); return { c: oc, lit: mk(w + 2, H + 2, g => g.drawImage(L0, 1, 1)), x: w / 2 | 0, y: H, w: w - 8, h: 34, tall: 1 };
   }
+  const tiles = (g, x, y, w, h, r, slope = .28) => { const cut = q => Math.max(0, Math.round((h * .8 - q) * slope)); for (let q = 0; q < h; q++) box(g, x + cut(q), y + q, w - cut(q) * 2, 1, r); for (let q = 2; q < h - 2; q += 5) for (let i = (q % 2) * 3 - 2; i < w; i += 6) { const e = cut(q); if (i > e && i < w - e - 5) { box(g, x + i, y + q, 5, 1, sh(r, .9)); box(g, x + i, y + q + 3, 5, 1, sh(r, -1)); box(g, x + i + 5, y + q, 1, 4, sh(r, -1.2)); } } box(g, x + cut(0), y, w - cut(0) * 2, 2, sh(r, 1.2)); box(g, x, y + h - 3, w, 3, sh(r, -1.6)); };
+  const rail = (g, x, y, w, c = '#f6f0e2') => { box(g, x, y, w, 2, c); box(g, x, y + 9, w, 2, sh(c, -.8)); for (let i = 0; i < w; i += 4) box(g, x + i, y + 2, 2, 7, c); box(g, x, y + 11, w, 2, 'rgba(40,16,60,.3)'); };
+  /** The bigger homes: two floors, and with size a tower, a balcony, wings and columns. t: 2 family house, 3 villa, 4 mansion */
+  function manor(o) {
+    const f = rng(o.seed || 1), t = o.t, w = o.w, wall = o.wall, r = o.roof, trim = '#f6f0e2', rf = t > 3 ? 44 : 36, H = rf + 66 + (t > 2 ? 10 : 0), L0 = mk(w, H), mid = w >> 1;
+    const c = mk(w, H, g => {
+      const L = L0.getContext('2d'), top = H - 66, win = (x, y, ww = 14, h = 16, e = 0) => window_(g, L, x | 0, y | 0, ww, h, trim, f, e);
+      wallTex(g, 5, top - 4, w - 10, 70, wall, o.style || 'stucco', f); g.fillStyle = 'rgba(40,16,70,.2)'; g.fillRect(w - 10, top, 5, 66); g.fillRect(5, top, w - 10, 5); box(g, 5, top + 31, w - 10, 3, trim); box(g, 5, top + 34, w - 10, 1, sh(wall, -1.4));
+      tiles(g, 0, top - rf, w, rf, r); box(g, w - 30, top - rf - 2, 10, 14, '#b88a70'); box(g, w - 31, top - rf, 12, 3, '#d8b098'); if (t > 3) { box(g, 20, top - rf - 2, 10, 14, '#b88a70'); box(g, 19, top - rf, 12, 3, '#d8b098'); }
+      const n = t === 2 ? 3 : t === 3 ? 5 : 8; for (let i = 0; i < n; i++) { const x = 5 + (w - 10) * (i + .5) / n - 7; if (Math.abs(x + 7 - mid) > (t > 2 ? 24 : 8) || t === 2) win(x, top + 9); if (Math.abs(x + 7 - mid) > 18) win(x, H - 27, 14, 16, 'box'); }
+      if (t > 2) { // the middle comes forward
+        const m = t > 3 ? 74 : 56, x = mid - m / 2; wallTex(g, x, top - 6, m, 72, sh(wall, .5), o.style || 'stucco', f); box(g, x, top - 6, 1, 72, sh(wall, 1.4)); box(g, x + m - 3, top - 6, 3, 72, sh(wall, -.8));
+        for (let i = 0; i < 22; i++) box(g, mid - (m / 2 + 4) * (i + 1) / 22, top - 28 + i, (m + 8) * (i + 1) / 22, 1, i > 19 ? trim : i % 5 === 4 ? sh(r, -1) : r); for (let i = 0; i < 22; i++) { box(g, mid - (m / 2 + 4) * (i + 1) / 22, top - 28 + i, 3, 1, trim); box(g, mid + (m / 2 + 4) * (i + 1) / 22 - 3, top - 28 + i, 3, 1, trim); }
+        if (t > 3) { oval(g, mid - 1, top - 14, 5, 5, trim); oval(g, mid - 1, top - 14, 3, 3, '#ffd85a'); } for (const q of [-1, 0, 1]) { const X0 = mid - 6 + q * (m / 3.2); arch(g, L, X0 | 0, top + 2, 12, 24); }
+        rail(g, x - 2, top + 20, m + 4); if (t > 3) for (let i = 0; i < 4; i++) { const X0 = x + 2 + i * (m - 10) / 3; box(g, X0, top + 34, 6, 32, trim); box(g, X0 + 4, top + 34, 2, 32, sh(trim, -.8)); box(g, X0 - 1, top + 33, 8, 3, sh(trim, .8)); box(g, X0 - 1, H - 3, 8, 3, sh(trim, -.4)); }
+      } else rail(g, mid - 18, top + 24, 36);
+      door(g, L, mid - 9, H - 32, o.door || '#7a4a30'); box(g, mid - 16, H - 2, 32, 2, '#d8cbb4'); for (const q of [-17, 15]) { box(g, mid + q, H - 27, 3, 5, '#ffd85a'); box(L, mid + q - 1, H - 28, 5, 7, '#fff2b0'); }
+      g.fillStyle = K; for (const x of [4, w - 5]) g.fillRect(x, top, 1, 66);
+    });
+    return { c: outline(c, K), lit: mk(w + 2, H + 2, g => g.drawImage(L0, 1, 1)), x: w / 2 | 0, y: H, w: w - 8, h: 44, tall: 1, glow: t > 2 ? '#ffd890' : 0 };
+  }
+  /** What a property looks like (p is a line of the list in property.js). w: the room there is for it. */
+  function estate(p, w) {
+    const s = [...p.id].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), q = (a, i) => a[(s >>> i) % a.length], roof = q(['#c8583c', '#4f7a8a', '#b06a48', '#7a5a7a', '#3f7a6a'], 3), wall = q(['#f0dcb8', '#e8b8a0', '#b8d4c8', '#f0e4d0', '#e8cc88', '#c8c8e0'], 5), dr = q(['#3f7a8a', '#a8503c', '#d8a03c', '#4f7a4a'], 7); let t;
+    if (p.tall) t = p.k === 'home' ? building({ w: Math.min(w, p.t > 3 ? 120 : 126), n: p.tall, wall: p.t > 3 ? '#7ab0c0' : '#b8604a', style: p.t > 3 ? 'glass' : 'brick', seed: s % 999, tank: p.t < 4, plain: 1, roof: p.t > 3 ? '#5f9a56' : '#8a7a86', door: '#c8a03c', trim: '#f6e8c8' }) : building({ w: 150, n: p.tall, wall: '#5f88a8', style: 'glass', seed: s % 999, shop: { k: 'office', name: p.name, c: p.c }, trim: '#f6e8c8' });
+    else if (p.k === 'home') { if (p.t === 1) { t = house({ w: Math.min(w, 100), wall, roof, seed: s % 999, flip: s & 8, door: dr, style: s & 4 ? 'siding' : 'stucco' }); t.dx = (Math.min(w, 100) * (s & 8 ? .3 : .62) | 0) - (Math.min(w, 100) >> 1); } else t = manor({ t: p.t, w: p.t === 2 ? Math.min(w, 108) : p.t === 3 ? 156 : 212, wall: p.t > 3 ? '#f4ead8' : wall, roof, seed: s % 999, door: dr }); }
+    else if (p.type === 'Warehouse') t = building({ w: 200, n: 1, wall: '#8aa0a8', style: 'metal', seed: s % 999, shop: { k: 'stash', name: 'Pier 9', c: p.c }, rd: 40 });
+    else t = building({ w: Math.min(w, 128), n: p.t, wall: q(['#c87a5a', '#e0c8a0', '#a85a48', '#8fb0a8'], 4), style: q(['brick', 'deco', 'stucco'], 6), seed: s % 999, shop: { k: 'shop', name: p.name, c: p.c } });
+    return t;
+  }
   const lm = (w, h, fn, bw, bh, more) => { const L = mk(w, h), c = mk(w, h, g => fn(g, L.getContext('2d'), rng(w))); return { c: outline(c, K), lit: mk(w + 2, h + 2, g => g.drawImage(L, 1, 1)), x: w / 2 | 0, y: h, w: bw, h: bh, tall: 1, ...more }; };
   const arch = (g, L, x, y, w, h, c = '#2c4860') => { oval(g, x + w / 2 - .5, y + w / 2, w / 2 - .5, w / 2, c); box(g, x, y + w / 2, w, h - w / 2, c); if (L) { oval(L, x + w / 2 - .5, y + w / 2, w / 2 - .5, w / 2, '#ffdf90'); box(L, x, y + w / 2, w, h - w / 2, '#ffdf90'); } };
   const LAND = {
@@ -1806,14 +1956,14 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
       const c = '#e04a3c'; box(g, 4, 36, 96, 51, '#fff2d8'); box(g, 4, 62, 96, 25, c); for (let x = 4; x < 100; x += 8) for (let y = 74; y < 87; y += 4) if ((x / 8 + y / 4 | 0) % 2) box(g, x, y, 8, 4, '#f4efe6'); box(g, 10, 44, 84, 18, '#4a2a3a'); box(L, 10, 44, 84, 18, '#ffdf90'); box(g, 6, 61, 92, 3, '#d8d0c8'); awning(g, 0, 32, 104, c); for (const q of [g, L]) { oval(q, 52, 16, 26, 12, '#e8a850'); box(q, 26, 16, 53, 4, '#6aa84a'); box(q, 28, 19, 49, 5, '#7a4028'); box(q, 27, 23, 51, 2, '#ffd85a'); box(q, 28, 25, 49, 7, '#d8963c'); for (const [x, y] of [[40, 8], [50, 6], [60, 9], [46, 11], [66, 12]]) box(q, x, y, 2, 2, '#fff2c8'); } g.drawImage(root.People.walker({ skin: '#e3b088', hair: '#5b3420', top: '#f4efe6', style: 'paper', apron: '#e04a3c' }).down[0], 0, 0, 20, 18, 42, 44, 20, 18); label(g, 'BURGERS', 52, 66, '#fff2b0', 1); }, 100, 34, { glow: '#ffb070' }),
     trailhead: () => T.O(90, 66, g => { const c = '#9a6a42'; for (const x of [4, 78]) { box(g, x, 6, 8, 59, c); box(g, x + 6, 6, 2, 59, sh(c, -1.4)); box(g, x - 3, 56, 14, 9, '#a8a0a0'); } box(g, 0, 8, 90, 18, sh(c, .3)); box(g, 0, 8, 90, 2, sh(c, 1.4)); box(g, 0, 23, 90, 3, sh(c, -1.4)); label(g, 'HIKING TRAIL', 45, 14, '#fff2d0'); }, 0, 0)
   };
-  root.Buildings = { building, house, LAND, GH, FH };
+  root.Buildings = { building, house, estate, LAND, GH, FH };
 })(window);
 </script>
 <script>
 /* The eight neighborhoods: what the ground is, what stands where, and where people and cars can go. Tiles are 16 pixels. */
 (function (root) {
   'use strict';
-  const { mk, rng, rgb, sh, mix, box, dot, oval, line, h2, noise, label } = root.Paint, T = root.Things, B = root.Buildings;
+  const { mk, rng, rgb, sh, mix, box, dot, oval, line, h2, noise, label } = root.Paint, T = root.Things, B = root.Buildings, ES = root.Estate;
   const TS = 16, W = 92, GRASS = 0, WALK = 1, ROAD = 2, SAND = 3, DIRT = 4, PLAZA = 5, WOOD = 6, WATER = 7, YARD = 8, COURT = 9;
   const V = [18, 70], RW = 4, MAIN = 24, MH = 5, BACK = 46; // road positions in tiles
   const ROW = 336; // where the shop fronts stand
@@ -1895,7 +2045,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   const kept = new Map();
   function build(at) {
     if (kept.has(at)) return kept.get(at);
-    const coast = COAST[at], H = coast ? 78 : 64, kind = new Uint8Array(W * H), look = LOOK[at], f = rng(100 + at * 17), objs = [], spots = [], flat = [], lights = [], parked = [], hangs = [];
+    const coast = COAST[at], H = coast ? 78 : 64, kind = new Uint8Array(W * H), look = LOOK[at], f = rng(100 + at * 17), objs = [], spots = [], flat = [], lights = [], parked = [], hangs = [], mine = ES.LIST.filter(p => p.at === at), dyn = [];
     const fill = (x, y, w, h, k) => { for (let j = Math.max(0, y); j < Math.min(H, y + h); j++) for (let i = Math.max(0, x); i < Math.min(W, x + w); i++) kind[j * W + i] = k; };
     const C4 = 4, SW = W * 4, solid = new Uint8Array(SW * H * 4);
     const block = (x, y, w, h) => { for (let j = Math.floor(y / 4); j < Math.ceil((y + h) / 4); j++) for (let i = Math.floor(x / 4); i < Math.ceil((x + w) / 4); i++) if (i >= 0 && j >= 0 && i < SW && j < H * 4) solid[j * SW + i] = 1; };
@@ -1905,6 +2055,11 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     // clear of anything already standing there
     const open = (x, y, r = 14) => { for (let j = y - r; j <= y + 4; j += 4) for (let i = x - r; i <= x + r; i += 4) { if (i < 4 || j < 4 || i > W * 16 - 4 || j > H * 16 - 4 || solid[(j >> 2) * SW + (i >> 2)] || kind[(j >> 4) * W + (i >> 4)] === ROAD || kind[(j >> 4) * W + (i >> 4)] === WATER) return false; } return spots.every(s => Math.hypot(s.x - x, s.y - y) > 34); };
     const scatter = (x0, y0, x1, y1, n, fn, r) => { for (let i = 0, k = 0; i < n * 8 && k < n; i++) { const x = f.int(x0, x1), y = f.int(y0, y1); if (kind[(y >> 4) * W + (x >> 4)] === GRASS && open(x, y, r)) { fn(x, y); k++; } } };
+
+    // a property: the way in, the sign in front of it (drawn by the world, since it changes), and what fixing it up adds
+    const own = (p, x, y, w) => { spot('prop', x, y + 6, p.name, { door: 1, id: p.id }); dyn.push({ sign: p.id, x: x + 31, y: y + 12 }); for (const [n, d] of [[1, -1], [2, 1]]) dyn.push({ plus: p.id, n, x: x + d * (d > 0 ? 54 : 36), y: y + 3 }); dyn.push({ plus: p.id, n: 3, x: x - 17, y: y + 8, lamp: 1 }, { plus: p.id, n: 3, x: x + 17, y: y + 8, lamp: 1 }); };
+    // a corner lot with one big place on it, and a garden round homes
+    const lot = (x0, x1, y, fn) => { const p = mine.find(p => p.lot && p.y === y && p.x > x0 && p.x < x1); if (!p) return fn && fn(); const x = (x0 + x1) >> 1, t = B.estate(p, 200); put(t, x, y); own(p, x + (t.dx || 0), y, t.w); const e = t.w / 2 + 6; if (p.k === 'home' && !p.tall) for (const s of [-1, 1]) { const room = (x1 - x0) / 2 - e, k = Math.floor(room / 16) * 16; if (k >= 16) put(T.hedge(k), x + s * (e + k / 2), y); if (room > 30) { plant(x + s * (e + room / 2), y - 40); put(T.flowers(3 + s), x + s * (e + 12), y - 14); } } else for (const s of [-1, 1]) put(T.planter(s + 4), x + s * (e + 14), y); };
 
     // pavements, then roads on top
     const vEnd = coast ? BACK + RW : H;
@@ -1924,7 +2079,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
         if (k === 'cityhall') { const L = B.LAND.cityhall(), X = x + dir * 86; put(L, X, ROW); spot('office', X, ROW + 6, 'City office', { door: 1 }); x += dir * 176; continue; }
         const X = x + dir * w / 2, n = k === 'dealer' ? Math.min(2, look.floors[1]) : f.int(look.floors[0], look.floors[1]), port = k === 'lab';
         put(B.building({ w: w - 2, n: at === 7 && k !== 'homes' ? 1 : k === 'homes' ? 2 : n, wall: port ? '#7a8f98' : look.walls[spots.length % look.walls.length], style: port ? 'metal' : look.styles[(spots.length + 1) % look.styles.length], seed: at * 31 + spots.length * 7, tank: at === 3 || at === 0 ? spots.length % 2 : 0, board: !k && at !== 3 ? [name, c] : 0, shop: { k: k || 'shop', name, c } }), X, ROW);
-        if (k) spot(k, X, ROW + 6, name, { door: 1 }); else spot('shut', X, ROW + 6, name);
+        const p = !k && mine.find(p => p.shut === name); if (k) spot(k, X, ROW + 6, name, { door: 1 }); else if (p) own(p, X, ROW, w); else spot('shut', X, ROW + 6, name);
         x += dir * w;
       }
       return x;
@@ -1939,13 +2094,15 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     let most = 9; const one = w => ({ w, n: Math.min(most, f.int(look.floors[0], look.floors[1]) + (at === 3 ? 1 : 0)), wall: f.pick(look.walls), style: f.pick(look.styles), seed: f.int(1, 9999), shut: f.chance(.35), tank: f.chance(.3), roof: f.pick(['#8a7a86', '#9a8078', '#7a8088']), door: f.pick(['#a8503c', '#3f7a8a', '#4f7a4a', '#7a5bb0']) });
     const homes = (x0, x1, y) => { for (let x = x0; x + 96 <= x1; x += 118) { const w = f.pick([92, 104]); put(B.house({ w, wall: f.pick(look.walls), roof: f.pick(['#c8583c', '#b06a48', '#8a6a7a', '#c87a4a']), seed: f.int(1, 999), flip: f.chance(.5), door: f.pick(['#3f7a8a', '#a8503c', '#d8a03c', '#4f7a4a']) }), x + 54, y); const px = x + 54; put(T.bush(f.int(1, 6)), px - w / 2 + 6, y + 6); put(T.mailbox(), px + w / 2 + 6, y + 10); } };
     if (at === 1) { put(B.LAND.theatre(), 1344, ROW); fillRow(4, 252, ROW); put(B.LAND.hill(), 736, 236, { back: 1 }); }
-    else if (at === 2) { for (const [a, b] of [[8, 248], [1220, 1464]]) { scatter(a, 40, b, ROW - 12, 11, plant, 16); scatter(a, 60, b, ROW - 8, 9, (x, y) => put(T.bush(f.int(1, 6)), x, y), 10); } }
-    else { fillRow(4, 252, ROW); fillRow(1220, 1468, ROW); }
+    else if (at === 2) { lot(1220, 1468, ROW); for (const [a, b] of [[8, 248], [1220, 1464]]) { scatter(a, 40, b, ROW - 12, 11, plant, 16); scatter(a, 60, b, ROW - 8, 9, (x, y) => put(T.bush(f.int(1, 6)), x, y), 10); } }
+    else for (const [a, b] of [[4, 252], [1220, 1468]]) lot(a, b, ROW, () => fillRow(a, b, ROW));
     // the far side of the block, behind the shops
     if (at !== 2) for (const [a, b] of [[4, 252], [388, 1084], [1220, 1468]]) { if (at === 1 && a === 388) { scatter(a, 60, b, 190, 0, plant); continue; } if (at === 3) { most = 1; fillRow(a, b, 128); most = 9; } else if (at === 7) { for (let x = a + 46; x + 40 < b; x += 90) if (f.chance(.7) && Math.abs(x - 520) > 70) put(T.container(f.pick(['#d95d4a', '#3f7fb0', '#e8a03c', '#4f9a6a', '#7a5bb0'])), x, 100); } else homes(a + 4, b, 122); scatter(a + 14, 40, b - 14, ROW - 100, (b - a) / 60 | 0, plant, 16); }
     else scatter(720, 40, 1080, 220, 16, plant, 15);
     most = 3;
-    if (at === 0 || at === 6) { homes(6, 252, 690); homes(1220, 1468, 690); } else if (at === 2) for (const [a, b] of [[8, 248], [1220, 1464]]) scatter(a, 520, b, 690, 9, plant, 16); else { fillRow(4, 252, 700); fillRow(1220, 1468, 700); }
+    for (const [a, b] of [[4, 252], [1220, 1468]]) if (at === 0 || at === 6) lot(a, b, 690, () => homes(a + 2, b, 690)); else if (at === 2) { lot(a, b, 690); scatter(a + 4, 520, b - 4, 690, 9, plant, 16); } else lot(a, b, 700, () => fillRow(a, b, 700));
+    // the other properties take the place of a building in their row
+    const took = new Set(); for (const p of mine) if (!p.lot && !p.shut) { let o = null; for (const q of objs) if (q.t.tall && q.y === p.y && !took.has(q) && (!o || Math.abs(q.x - p.x) < Math.abs(o.x - p.x))) o = q; const t = B.estate(p, o.t.c.width - 2); took.add(o); o.t = t; own(p, o.x + (t.dx || 0), p.y, t.w); }
     // the block across from the Metro: every neighborhood keeps its best thing here. Pixels 384 to 1088 across, 496 to 704 down.
     const path = (x, y, w, h, k = PLAZA) => fill(x, y, w, h, k);
     if (at === 0) { path(24, 31, 44, 13); fill(25, 32, 12, 11, GRASS); fill(56, 32, 11, 11, GRASS); put(T.kiosk(), 736, 612); fill(39, 34, 0, 0, 0); fill(26, 33, 10, 9, COURT); put(T.hoopwall(), 496, 556); spot('courts', 496, 590, 'Handball courts'); flat.push(['court', 418, 560, 156, 108]); put(T.statue(), 940, 640); for (const x of [650, 820]) { put(T.bench(), x, 566); put(T.planter(x), x, 640); } put(T.taco(), 850, 690); }
@@ -1972,7 +2129,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     for (let i = 0; i < W * H; i++) if (kind[i] === WATER) block(i % W * 16, (i / W | 0) * 16, 16, 16);
 
     // the kerb: lamps, trees, bins
-    const kerb = (x0, x1, y, o) => { let k = 0; for (let x = x0; x < x1; x += 46, k++) { if (!spots.every(s => Math.abs(s.x - x) > 20 || Math.abs(s.y - y) > 60) || Math.abs(x - 736) < 60) continue; const m = k % 6; if (m === 0 || m === 3) put(T.lamp(), x, y); else if (m === 1 || m === 4) { if (o) plant(x, y, .9); } else { const t = f.pick([T.bin, T.hydrant, T.newsbox, T.mailbox, T.bin]); if (f.chance(.75)) put(t(), x, y); } } };
+    const kerb = (x0, x1, y, o) => { let k = 0; for (let x = x0; x < x1; x += 46, k++) { if (!spots.every(s => Math.abs(s.x - x) > 20 || Math.abs(s.y - y) > 60) || Math.abs(x - 736) < 60 || dyn.some(q => q.sign && Math.abs(q.x - x) < 30 && y > q.y && y - q.y < 60)) continue; const m = k % 6; if (m === 0 || m === 3) put(T.lamp(), x, y); else if (m === 1 || m === 4) { if (o) plant(x, y, .9); } else { const t = f.pick([T.bin, T.hydrant, T.newsbox, T.mailbox, T.bin]); if (f.chance(.75)) put(t(), x, y); } } };
     for (const [a, b] of [[14, 246], [398, 1078], [1228, 1462]]) { kerb(a, b, 383, 0); kerb(a + 22, b, 509 - 14, 1); kerb(a + 10, b, 735 - 0, 0); if (!coast) kerb(a, b, 831, 1); else kerb(a, b, 830, 0); }
     for (const v of V) for (const [x, s] of [[v * 16 - 5, 1], [(v + RW) * 16 + 5, 0]]) for (const [a, b] of [[30, 300], [520, 690], ...(coast ? [] : [[850, 990]])]) for (let y = a + s * 24, k = 0; y < b; y += 58, k++) if (k % 2) plant(x, y, .9); else put(T.lamp(), x, y);
     for (const v of V) for (const r of [[MAIN, MH], [BACK, RW]]) { put(T.signal(), v * 16 - 7, r[0] * 16 - 2); put(T.signal(), (v + RW) * 16 + 7, (r[0] + r[1]) * 16 + 12); }
@@ -1998,7 +2155,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     // soft shadows on the ground, leaning right
     g.fillStyle = 'rgba(48,24,80,.26)';
     for (const o of objs) { const t = o.t; if (o.back || (o.ghost && at === 7)) continue; if (t.tall && t.w > 60) { g.fillRect(o.x - t.w / 2, o.y, t.w + 6, 5); g.fillRect(o.x + t.w / 2, o.y - Math.min(t.h, 90), 7, Math.min(t.h, 90)); } else { const w = Math.max(6, Math.min(26, t.c.width * .36)), h = Math.max(2, Math.min(8, w * .36)); for (let y = -h; y <= h; y++) { const q = Math.floor(w * Math.sqrt(Math.max(0, 1 - y * y / (h * h)))); g.fillRect(o.x + 3 - q, o.y - 1 + Math.round(y), q * 2 + 1, 1); } } }
-    objs.sort((a, b) => a.y - b.y);
+    objs.push(...dyn); objs.sort((a, b) => a.y - b.y);
     const wy = (coast === 'beach' ? 67 : 63) * TS, sea = coast ? water(kind, H, wy, coast === 'port') : null;
 
     // where people walk: corners joined along the pavements
@@ -2046,11 +2203,12 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     casino: () => ({ skin: '#74462e', hair: '#1c1416', top: '#8a2f38', style: 'short', tie: '#1c1626', n: 'The croupier' }), kitchen: () => ({ skin: '#d49a70', hair: '#e9e4e4', top: '#8fb7d9', style: 'bun', apron: '#f4efe6', n: 'Rosa' }), gym: () => ({ skin: '#b9784f', hair: '#1c1416', top: '#e8a03c', style: 'band', hat: '#d62828', n: 'Coach Ray' }),
     college: () => ({ skin: '#f0c8a4', hair: '#8d8480', top: '#6b5340', style: 'bald', glasses: 1, tie: '#4f9a6a', n: 'Professor Whitt' }), office: () => ({ skin: '#eac3a0', hair: '#5b3420', top: '#4a5a8a', style: 'short', tie: '#d62828', n: 'The manager' }), lab: () => ({ skin: '#96603f', hair: '#2a1c20', top: '#f0ecd8', style: 'fro', shades: 1, n: 'The chemist' }), homes: () => ({ skin: '#e3b088', hair: '#c98d3c', top: '#d9668a', style: 'long', n: 'Lupe' })
   };
-  const STYLE = { dealer: ['#4f7a5a', 'wood'], shark: ['#4a5a7a', 'carpet', '#7a3a4a'], bank: ['#d8c8a8', 'marble'], stash: ['#9a8a7a', 'concrete'], pub: ['#7a4a3a', 'wood'], bags: ['#d8a878', 'wood'], guns: ['#6a6a5a', 'concrete'], shop: ['#a8c8a0', 'tile'], doctor: ['#c8e0e0', 'tile'], casino: ['#7a2a4a', 'carpet', '#8a2f48'], kitchen: ['#e8c890', 'tile'], gym: ['#b8604a', 'mat'], college: ['#7a9a7a', 'wood'], office: ['#a8b0c0', 'carpet', '#5a6a8a'], lab: ['#6a7a80', 'concrete'], homes: ['#e8c8b0', 'wood'] };
+  const STYLE = { dealer: ['#4f7a5a', 'wood'], shark: ['#4a5a7a', 'carpet', '#7a3a4a'], bank: ['#d8c8a8', 'marble'], stash: ['#9a8a7a', 'concrete'], pub: ['#7a4a3a', 'wood'], bags: ['#d8a878', 'wood'], guns: ['#6a6a5a', 'concrete'], shop: ['#a8c8a0', 'tile'], doctor: ['#c8e0e0', 'tile'], casino: ['#7a2a4a', 'carpet', '#8a2f48'], kitchen: ['#e8c890', 'tile'], gym: ['#b8604a', 'mat'], college: ['#7a9a7a', 'wood'], office: ['#a8b0c0', 'carpet', '#5a6a8a'], lab: ['#6a7a80', 'concrete'], homes: ['#e8c8b0', 'wood'], pad: ['#d8c0a0', 'wood'], unit: ['#b8b0a8', 'concrete'] };
+  const PADS = [null, ['#d8b890', 'wood', '', '#8a7a6a', '#d8803c', '#c8583c'], ['#a8c0b0', 'wood', '', '#3f7fb0', '#d8803c', '#4f7a8a'], ['#d8a890', 'carpet', '#8a5a6a', '#4f9a6a', '#3fa3a0', '#e8c88a'], ['#e8dcc0', 'marble', '', '#8a3a6a', '#c8a03c', '#8a2f48']];
 
   /** o: {at, prices: [[good, text, tone]], home, lab level} */
   function build(kind, o = {}) {
-    const [wall, floor, carpet] = STYLE[kind] || STYLE.shop, objs = [], solid = [], L = [], f = rng(kind.length * 77 + (o.at || 0));
+    const pad = kind === 'pad' && PADS[o.t], [wall, floor, carpet] = pad || STYLE[kind] || STYLE.shop, objs = [], solid = [], L = [], f = rng(kind.length * 77 + (o.at || 0));
     const put = (t, x, y) => { objs.push({ t, x, y }); if (t.w) solid.push([x - t.w / 2, y - t.h, t.w, t.h]); if (t.light) L.push([x + t.light[0], y + t.light[1], t.light[2], t.light[3]]); };
     const bg = mk(RW, RH, g => {
       // floor
@@ -2083,14 +2241,20 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
       if (kind === 'office') { box(g, 18, 8, 140, 32, '#8a949c'); box(g, 20, 10, 136, 28, '#a8d8ec'); for (let i = 0; i < 14; i++) { const h = 8 + (h2(i, 1, 81) * 16 | 0); box(g, 20 + i * 10, 38 - h, 9, h, ['#6a8aa8', '#7a9ab4', '#5a7a9a'][i % 3]); for (let y = 0; y < h - 3; y += 4) box(g, 22 + i * 10, 40 - h + y, 2, 2, '#fff2b0'); } for (const x of [64, 110]) box(g, x, 10, 2, 28, '#8a949c'); put(counter(62, '#5a4a3a', '#a87a50', q => { box(q, 24, -0, 14, 7, '#d8d0c8'); box(q, 25, 0, 12, 5, '#7cc8d8'); box(q, 46, 2, 10, 5, '#f4efe6'); }), 88, 94); for (const [x, y] of [[30, 90], [148, 90], [30, 126], [148, 126]]) put(desk(pc), x, y); put(plant(), 62, 144); }
       if (kind === 'lab') { const lv = o.lab || 0; box(g, 10, 8, 40, 26, '#5b646c'); for (let y = 10; y < 34; y += 4) box(g, 10, y, 40, 2, '#4a5258'); label(g, 'IMPORT', 88, 11, '#f0a03c', 1); label(g, 'EXPORT', 88, 19, '#f0a03c', 1); put(counter(104, '#6a7680', '#c8d0d4', flasks), 88, 94); if (lv > 0) put(vat('#8ee07a'), 24, 72); if (lv > 1) put(vat('#f0607a'), 152, 72); if (lv > 2) { put(vat('#7cc8f0'), 24, 116); put(vat('#ffd85a'), 152, 116); } put(T.barrel('#3f7fb0'), 14, 140); put(T.barrel('#e8a03c'), 30, 144); put(T.crate(), 160, 140); }
       if (kind === 'homes') { win(16, 9); win(132, 9); pic(74, 8, 28, 22, (x, y) => { box(g, x, y, 28, 22, '#f0a05c'); oval(g, x + 14, y + 12, 6, 6, '#ffe08a'); box(g, x, y + 14, 28, 8, '#3f6a9a'); }); put(counter(70, '#c87a5a', '#f0d8b8', q => { box(q, 8, 0, 16, 8, '#4f9a6a'); box(q, 12, -0, 8, 6, '#f0e4cc'); box(q, 11, 0, 10, 2, '#c8583c'); box(q, 46, 2, 12, 5, '#f4efe6'); }), 88, 92); const h = o.home || 0; put(bed(['#8a7a6a', '#3f7fb0', '#4f9a6a', '#b04a8a'][h]), 26, 128); put(sofa(['#8a7a6a', '#d8803c', '#3fa3a0', '#c8a03c'][h]), 146, 112); put(O(30, 26, q => { box(q, 2, 0, 26, 17, '#2a2438'); box(q, 4, 2, 22, 12, '#7cc8d8'); box(q, 4, 2, 9, 5, '#c8ecf2'); box(q, 0, 17, 30, 8, '#8a5c34'); }, 28, 8, { light: [0, -14, 28, '#a8e0f0'] }), 146, 144); if (h > 0) put(plant(), 60, 142); rug(g, 74, 104, 40, 28, ['#a89a8a', '#d95d4a', '#7a5bb0', '#e8b53c'][h]); }
+      if (pad) { // your own place, better with every size
+        const t = o.t, up = o.up || 0; win(14, 9, t > 2 ? 40 : 28); win(t > 2 ? 122 : 132, 9, t > 2 ? 40 : 28); if (t > 3) { for (const x of [66, 104]) { box(g, x, 6, 8, 44, '#f4ecd8'); box(g, x + 6, 6, 2, 44, '#c8b898'); } pic(80, 10, 18, 26, (x, y) => { box(g, x, y, 18, 26, '#3a5a7a'); oval(g, x + 9, y + 9, 4, 5, '#e8b48c'); box(g, x + 3, y + 15, 12, 11, '#c8a03c'); }); } else pic(74, 8, 28, 22, (x, y) => { box(g, x, y, 28, 22, '#f0a05c'); oval(g, x + 14, y + 12, 6, 6, '#ffe08a'); box(g, x, y + 14, 28, 8, '#3f6a9a'); });
+        rug(g, 56, 100, 64, 34, pad[5]); put(bed(pad[3]), 26, 112); put(sofa(pad[4]), 146, 106); put(O(30, 26, q => { box(q, 2, 0, 26, 17, '#2a2438'); box(q, 4, 2, 22, 12, '#7cc8d8'); box(q, 4, 2, 9, 5, '#c8ecf2'); box(q, 0, 17, 30, 8, '#8a5c34'); }, 28, 8, { light: [0, -14, 28, '#a8e0f0'] }), 146, 144);
+        put(O(34, 22, q => { box(q, 0, 4, 34, 17, '#8a5434'); box(q, 0, 0, 34, 8, '#a86c44'); box(q, 0, 0, 34, 2, '#d09a68'); box(q, 0, 8, 34, 1, '#4a2a20'); for (const x of [4, 27]) box(q, x, 0, 3, 21, '#ffd85a'); box(q, 14, 7, 6, 6, '#ffd85a'); box(q, 16, 9, 2, 3, K); }, 34, 12), 88, 74); if (t > 1) put(plant(), 60, 72); if (t > 1) put(shelf(34, q => { for (let i = 0; i < 8; i++) for (const y of [6, 24]) box(q, 4 + i * 3, y + (i % 3), 2, 12 - (i % 3), ['#d95d4a', '#3f7fb0', '#4f9a6a', '#e8a03c', '#7a5bb0'][(i + y) % 5]); }), t > 2 ? 152 : 156, 66); if (t > 2) put(table(), 88, 122); if (t > 3) { put(O(40, 34, q => { box(q, 0, 0, 40, 24, '#3f9ab8'); box(q, 0, 0, 40, 3, '#a8e0ec'); box(q, 0, 20, 40, 4, '#e8d098'); oval(q, 14, 11, 6, 3, '#f0a03c'); oval(q, 29, 15, 4, 2, '#f0607a'); box(q, 0, 24, 40, 10, '#c8a03c'); }, 40, 11, { light: [0, -20, 40, '#6ad0f0'] }), 32, 68); L.push([88, 40, 70, '#ffe0a0']); }
+        if (up > 0) put(plant(), 14, 142); if (up > 1) put(plant(), 116, 142); if (up > 2) { put(T.statue ? O(18, 30, q => { box(q, 2, 20, 14, 9, '#a8a0a8'); oval(q, 9, 8, 5, 5, '#ffd85a'); box(q, 6, 12, 7, 9, '#ffd85a'); box(q, 11, 12, 2, 9, '#c98d2c'); }, 14, 6) : plant(), 50, 144); } }
+      if (kind === 'unit') { if (o.let) { for (const x of [40, 136]) put(shelf(76, q => { for (let i = 0; i < 6; i++) for (const y of [6, 24]) box(q, 6 + i * 11, y, 8, 12, ['#d95d4a', '#3f7fb0', '#4f9a6a', '#e8a03c', '#7a5bb0'][(i * 3 + y + x) % 5]); }), x, 62); put(counter(86, '#a8683c', '#e8c08a', q => till(q)(60, 3)), 88, 96); put(plant(), 14, 142); put(plant(), 164, 142); rug(g, 60, 108, 56, 28, '#4f7a8a'); } else { for (let i = 0; i < 26; i++) box(g, f.int(4, 170), f.int(60, 146), f.int(2, 6), 1, '#7a7478'); put(T.crate(), 20, 80); put(T.crate(), 36, 78); put(T.crate(), 28, 96); put(T.box2(), 152, 76); put(T.box2(), 140, 82); put(O(12, 44, q => { box(q, 5, 0, 2, 40, '#c89a5c'); box(q, 1, 34, 10, 9, '#e8c878'); for (let i = 1; i < 11; i += 2) box(q, i, 38, 1, 5, '#b8904a'); }, 8, 4), 118, 64); put(O(48, 26, q => { box(q, 2, 4, 44, 21, '#e8e4dc'); box(q, 6, 0, 30, 6, '#f8f4ec'); for (let i = 6; i < 44; i += 7) box(q, i, 8, 2, 16, '#c8c0c0'); }, 44, 14), 140, 130); label(g, 'YOURS', 88, 14, '#8a5c34', 2); } }
       // the way out
       box(g, 72, RH - 6, 32, 6, '#8a4a3a'); box(g, 74, RH - 5, 28, 4, '#c87a5a'); for (let i = 0; i < 28; i += 4) box(g, 74 + i, RH - 5, 2, 4, '#a85a48');
       if (o.prices) o.prices.forEach(([, t, c], i) => { /* drawn by the game, so they are always today's */ });
     });
     solid.push([-20, 0, RW + 40, WALLH + 4]); objs.sort((a, b) => a.y - b.y);
-    const ky = { pub: 78, guns: 76, kitchen: 76, gym: 74, college: 72, homes: 76, casino: 80, lab: 78, office: 78 }[kind] || 80, kx = kind === 'gym' ? 122 : 88, keeper = KEEPERS[kind] ? KEEPERS[kind](o.at || 0) : null;
+    const ky = { pub: 78, guns: 76, kitchen: 76, gym: 74, college: 72, homes: 76, pad: 66, casino: 80, lab: 78, office: 78 }[kind] || 80, kx = kind === 'gym' ? 122 : 88, keeper = KEEPERS[kind] ? KEEPERS[kind](o.at || 0) : kind === 'unit' && o.let ? { ...P.someone(rng((o.seed || 1) * 7 + 3)), n: 'your tenant' } : null;
     // shelves on the back wall must not stop the keeper standing there, only the player
-    return { kind, W: RW, H: RH, bg, objs, solid, lights: L, keeper, kx, ky: ky - 7, start: { x: 88, y: 142 }, desk: { x: kx, y: ky + 34 } };
+    return { kind, id: o.id, W: RW, H: RH, bg, objs, solid, lights: L, keeper, kx, ky: ky - 7, start: { x: 88, y: 142 }, desk: { x: kx, y: ky + 34 } };
   }
   root.Rooms = { build, KEEPERS, RW, RH };
 })(window);
@@ -2124,7 +2288,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
       const e = pick(p.exits.filter(e => e.d !== 'down' && e.d !== 'up' || !p.coast || e.d === 'up')), d = BACKW[e.d], [dx, dy] = DV[d], lane = p.lanes[d], c = by.car; c.d = d;
       if (dx) { c.x = e.x + e.w / 2 + dx * 60; c.y = lane.reduce((a, b) => Math.abs(b - e.y - e.h / 2) < Math.abs(a - e.y - e.h / 2) ? b : a); } else { c.y = e.y + e.h / 2 + dy * 60; c.x = lane.reduce((a, b) => Math.abs(b - e.x - 32) < Math.abs(a - e.x - 32) ? b : a); }
       W.cars = W.cars.filter(q => Math.abs(q.x - c.x) > 70 || Math.abs(q.y - c.y) > 60); c.v = 120; W.cars.push(c); me.car = c; me.x = c.x; me.y = c.y;
-    } else { me.car = null; me.x = p.start.x; me.y = p.start.y; me.d = 'down'; }
+    } else { const q = by && by.home ? p.spots.find(s => s.id === by.home) : null; me.car = null; me.x = q ? q.x : p.start.x; me.y = q ? q.y + 10 : p.start.y; me.d = 'down'; }
     snap(); W.ready = true;
   };
   const snap = () => { const [x, y] = aim(); W.cam.x = x; W.cam.y = y; };
@@ -2322,7 +2486,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     const p = W.place; g.fillStyle = '#2a2038'; g.fillRect(0, 0, W.vw, W.vh); g.drawImage(p.ground, -cx, -cy); if (p.sea) g.drawImage(p.sea[(W.t * 3 | 0) % 6], -cx, p.wy - cy);
     if (W.way) { const x = W.way.x - cx, y = W.way.y - cy, r = 9 + (W.t * 8 | 0) % 5; g.fillStyle = '#ffd85a'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .5), 2, 1); } }
     const L = []; const X0 = cx - 10, X1 = cx + W.vw + 10, Y0 = cy - 10, Y1 = cy + W.vh + 10;
-    for (const o of p.objs) { const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
+    for (const q of p.objs) { let o = q; if (q.sign || q.plus) { const t = W.hooks.extra && W.hooks.extra(q); if (!t) continue; o = { t, x: q.x, y: q.y }; } const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
     for (const o of W.stand) if (inView(o.x, o.y)) L.push([o.y, 1, o, 0]); for (const o of W.peds) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.comer) L.push([W.comer.y, 1, W.comer, W.comer.here ? 0 : undefined]);
     for (const c of W.cars) if (inView(c.x, c.y, 60)) L.push([c.y + (half(c.d)[0] > 15 ? 8 : 16), 2, c]); if (!me.car && !W.pan) L.push([me.y, 3, me]); for (const b of W.birds) if (inView(b.x, b.y, 220)) L.push([b.s ? 9999 : b.y, 4, b]);
     L.sort((a, b) => a[0] - b[0]);
@@ -2463,12 +2627,12 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 /* What every menu says and shows. Each page returns {title, pic|who, say, body}; main.js frames it and handles the buttons. */
 (function (root) {
   'use strict';
-  const G = root.Game, K = root.Pack, T = root.Stories, Th = root.Things, Pe = root.People, R = root.Rooms, { pic, P } = root.Skin, { mk, box, oval, line, label, sh } = root.Paint;
+  const G = root.Game, ES = root.Estate, K = root.Pack, T = root.Stories, Th = root.Things, Pe = root.People, R = root.Rooms, { pic, P } = root.Skin, { mk, box, oval, line, label, sh } = root.Paint;
   const usd = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
   const short = n => { const a = Math.abs(n), g = n < 0 ? '-$' : '$', cut = (x, u) => g + (Math.floor(x * 100) / 100).toFixed(x < 100 ? 2 : 1).replace(/\.?0+$/, '') + u; return a >= 1e9 ? cut(a / 1e9, 'B') : a >= 1e6 ? cut(a / 1e6, 'M') : a >= 1e5 ? cut(a / 1e3, 'k') : usd(n); };
   const X = { S: null, V: null, D: null }; // the run, the open page and the saved settings, set by main.js
   const SV = { shark: 'Loan shark', bank: 'Bank', stash: 'Storage', pub: 'The pub', guns: 'Gun shop', doctor: 'Doctor', gym: 'Muscle gym', courts: 'Handball courts', track: 'Hiking trail', college: 'College', office: 'City office', burgers: 'Burger stand', casino: 'Casino', homes: 'Apartments', kitchen: 'Soup kitchen', alley: 'Dark alley', lab: K.lab.name, bags: 'Luggage shop', metro: 'Metro', dealer: 'Dealer' };
-  const SVI = { shark: 'debt', bank: 'bank', stash: 'pocket', pub: 'mug', guns: 'gun', doctor: 'cross', gym: 'weight', courts: 'ball', track: 'shoe', college: 'book', office: 'cash', burgers: 'burger', casino: 'dice', homes: 'house', kitchen: 'pot', alley: 'fist', lab: 'flask', bags: 'bag', metro: 'metro', dealer: 'talk', crew: 'crew', shop: 'flask' };
+  const SVI = { shark: 'debt', bank: 'bank', stash: 'pocket', pub: 'mug', guns: 'gun', doctor: 'cross', gym: 'weight', courts: 'ball', track: 'shoe', college: 'book', office: 'cash', burgers: 'burger', casino: 'dice', homes: 'house', kitchen: 'pot', alley: 'fist', lab: 'flask', bags: 'bag', metro: 'metro', dealer: 'talk', prop: 'house', crew: 'crew', shop: 'flask' };
   const svName = (k, at) => k === 'shop' ? K.shops[at] : k === 'crew' ? G.CREWS[G.crewAt(at)].name : SV[k] || k;
   const listOf = (a, cap) => { const s = a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0] || ''; return cap ? s[0].toUpperCase() + s.slice(1) : s; };
   const goodPic = (g, z) => { const m = G.goods(X.S)[g]; return pic(m && m.mix ? Th.mixes[m.t.slice().sort((a, b) => G.VALUE[b] - G.VALUE[a])[0]] : Th.goods[g], z); };
@@ -2497,6 +2661,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     if (k === 'stock') return V.side === 'sbuy' ? G.maxShares(S, V.i) : S.port[V.i] || 0;
     if (k === 'casino') return S.energy ? Math.min(S.cash, G.BET) : 0;
     if (k === 'stash') return V.side === 'in' ? S.inv[V.g] || 0 : Math.min(S.stash[V.g] || 0, G.free(S));
+    if (k === 'box') return V.side === 'in' ? Math.min(S.inv[V.g] || 0, ES.room(S, V.id)) : Math.min(S.own[V.id].inv[V.g] || 0, G.free(S));
     return 0;
   }
   function confirmText() {
@@ -2551,7 +2716,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   }
   const mini = new Map();
   /** A small picture of a whole neighborhood */
-  function miniMap(at) { if (!mini.has(at)) { const p = root.Places.build(at), f = mk(p.W, p.H, g => { g.drawImage(p.ground, 0, 0); if (p.sea) g.drawImage(p.sea[0], 0, p.wy); for (const o of p.objs) if (o.t.w > 20 || o.t.c.width > 40) g.drawImage(o.t.c, o.x - o.t.x, o.y - o.t.y); }), c = document.createElement('canvas'); c.width = p.W / 4; c.height = p.H / 4; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(f, 0, 0, c.width, c.height); mini.clear(); mini.set(at, { src: c.toDataURL(), W: p.W, H: p.H, spots: p.spots }); } return mini.get(at); }
+  function miniMap(at) { if (!mini.has(at)) { const p = root.Places.build(at), f = mk(p.W, p.H, g => { g.drawImage(p.ground, 0, 0); if (p.sea) g.drawImage(p.sea[0], 0, p.wy); for (const o of p.objs) if (o.t && (o.t.w > 20 || o.t.c.width > 40)) g.drawImage(o.t.c, o.x - o.t.x, o.y - o.t.y); }), c = document.createElement('canvas'); c.width = p.W / 4; c.height = p.H / 4; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(f, 0, 0, c.width, c.height); mini.clear(); mini.set(at, { src: c.toDataURL(), W: p.W, H: p.H, spots: p.spots }); } return mini.get(at); }
 
   /* ---------- shared bits ---------- */
   const DO = { gym: { str: 'Lift weights', tough: 'Spar a few rounds' }, courts: { agi: 'Play handball' }, track: { tough: 'Run the hill' }, college: { smarts: 'Take a class' }, pub: { charm: 'Work the room' } };
@@ -2570,7 +2735,15 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     const S = X.S, Q = G.PLACES[to], seen = S.seen[to], here = to === S.at, sv = Q.sv.filter(k => S.sk || ['shark', 'bank', 'stash'].includes(k)), tips = S.tips.filter(t => t.at === to), held = seen && !here ? Object.keys(S.inv).filter(g => seen.p[g]).slice(0, 4) : [];
     return `<div class="pi"><b class="big">${here ? `Lie low in ${Q.name}` : Q.name}</b><p>${here ? (S.sk ? 'Stay one day. Heat drops a lot, you heal a little, and prices change.' : 'You are here. Pick another stop.') : `${sv.map(k => svName(k, to)).join(', ')}${sv.length ? '. ' : ''}${S.sk ? (Q.cops >= 70 ? 'Heavy police. ' : Q.cops >= 40 ? 'Some police. ' : 'Light police. ') : ''}${seen ? `Last visit: day ${seen.day}.` : 'Not visited yet.'}`}</p>${held.length ? `<p>Paid then: ${held.map(g => `${G.goods(S)[g].name} ${usd(seen.p[g])}`).join(', ')}.</p>` : ''}${S.sk && !here ? `<p>${G.CREWS[G.crewAt(to)].name} turf (${G.repName(G.rep(S, G.crewAt(to))).toLowerCase()}). They love ${K.traits[G.lovedAt(S, to)]}.</p>` : ''}${tips.map(t => `<p class="${t.dir > 0 ? 'dn' : 'up'}">Tip: ${G.tipText(S, t)}</p>`).join('')}</div>${btn(here ? 'Lie low for a day' : `${drive ? 'Drive' : 'Ride'} to ${Q.name}`, 'go', {}, { c: 'go big', off: here && (!S.sk || drive) })}`;
   };
-  const owed = () => X.S.debt ? dim(`Your debt grows to ${usd(Math.floor(X.S.debt * (1 + G.debtRate(X.S)) + 1e-6))} overnight.`) : '';
+  const owed = () => { const S = X.S, n = Math.floor(S.debt * (1 + G.debtRate(S)) + 1e-6), m = S.roam ? Math.max(S.debt, Math.min(G.ROAM.debt, n)) : n; return m > S.debt ? dim(`Your debt grows to ${usd(m)} overnight.`) : ''; };
+  const dayName = () => { const S = X.S; return S.roam ? `Day ${S.day}` : S.day === S.days ? 'Last day' : `Day ${S.day} of ${S.days}`; };
+
+  /* ---------- real estate ---------- */
+  const looks = new Map(), look = id => { if (!looks.has(id)) looks.set(id, root.Buildings.estate(ES.BY[id], 108).c); return looks.get(id); };
+  const house = (id, rem) => { const c = look(id), z = Math.min(rem * 16 / c.width, rem * 20 / c.height); return pic(c, z, 'hs'); };
+  const what = id => { const p = ES.BY[id], k = ES.kind(id); return p.k === 'home' ? `${k.energy} energy a day, heals ${k.heal} overnight` : `Holds a tenant, or ${k.box.toLocaleString('en-US')} goods`; };
+  const status = (S, id) => S.res === id ? 'You live here' : S.own[id].let ? `Rented, ${usd(ES.rent(S, id))} a day` : 'Empty';
+
   const bubble = (t, me, day) => `<div class="msg ${me ? 'me' : ''}"><span>${t}</span></div>`;
   const WHO = { 100: ['Sal, loans', () => R.KEEPERS.shark()], 101: ['The block', () => ({ ...Pe.DEALERS[3], style: 'beanie', hat: G.CREWS[G.crewAt(X.S.at)].color, top: G.CREWS[G.crewAt(X.S.at)].color })], 102: ['The lab', () => R.KEEPERS.lab ? R.KEEPERS.lab(7) : Pe.DEALERS[2]], 103: ['City alerts', () => ({ ...Pe.COP, style: 'police' })] };
   const whoName = w => w < 100 ? Pe.DEALERS[w].n : WHO[w][0], whoFace = w => w < 100 ? Pe.DEALERS[w] : WHO[w][1]();
@@ -2602,10 +2775,10 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     },
     deal() { const S = X.S, d = G.deal(S); return d ? { title: "A friend's price", pic: goodPic(d.g, 5), back: 'crew', body: `<p>${G.goods(S)[d.g].name} at <b>${usd(d.price)}</b> each. One bundle, then nothing for three days.</p>${amount('Quantity')}` } : { title: 'No deal', back: 'crew', body: '<p>Come back another day.</p>' }; },
     shark() { const { S, V } = X; return { say: S.debt ? `You owe me ${usd(S.debt)}. It grows ${(G.debtRate(S) * 100).toFixed(1).replace('.0', '')}% every day.${S.sk ? ' After day 12, I send people.' : ''}` : 'We are square. I almost miss you.', body: seg([['repay', 'Pay back'], ['borrow', 'Borrow']]) + amount('Amount in dollars') + (V.side === 'borrow' ? dim(`Up to $5,000 a visit${S.sk ? ', and never more than $25,000 owed' : ''}.`) : '') }; },
-    bank() { const S = X.S; return { say: `Your balance is ${usd(S.bank)}. It earns ${S.sk ? 5 : 6}% a day, and nobody can mug a bank account.`, body: seg([['in', 'Deposit'], ['out', 'Withdraw']]) + amount('Amount in dollars') }; },
+    bank() { const S = X.S; return { say: S.roam ? `Your balance is ${usd(S.bank)}. It earns ${G.ROAM.rate * 100}% a day, up to ${usd(G.ROAM.most)}. Rent is paid in here too.` : `Your balance is ${usd(S.bank)}. It earns ${S.sk ? 5 : 6}% a day, and nobody can mug a bank account.`, body: seg([['in', 'Deposit'], ['out', 'Withdraw']]) + amount('Amount in dollars') }; },
     stash() {
       const { S, V } = X, o = V.side === 'in' ? S.inv : S.stash; if (!o[V.g]) { V.g = Object.keys(o)[0]; V.n = limit(); }
-      return { say: 'Your unit is around back. I never saw you.', body: dim(`Goods here take no pockets and the police can't find them on you.${S.sk ? ' Small chance of a break-in.' : ''} Collect them before the last day.`) + seg([['in', 'Leave goods'], ['out', 'Take goods']]) + (V.g ? Object.keys(o).map(g => row(goodPic(g, 2), G.goods(S)[g].name, '', o[g], 'pick', { g }, { c: V.g === g ? 'on' : '' })).join('') + amount('Quantity') : `<p>${V.side === 'in' ? 'Your pockets are empty.' : 'The unit is empty.'}</p>`) };
+      return { say: 'Your unit is around back. I never saw you.', body: dim(`Goods here take no pockets and the police can't find them on you.${S.sk ? ' Small chance of a break-in.' : ''}${S.roam ? '' : ' Collect them before the last day.'}`) + seg([['in', 'Leave goods'], ['out', 'Take goods']]) + (V.g ? Object.keys(o).map(g => row(goodPic(g, 2), G.goods(S)[g].name, '', o[g], 'pick', { g }, { c: V.g === g ? 'on' : '' })).join('') + amount('Quantity') : `<p>${V.side === 'in' ? 'Your pockets are empty.' : 'The unit is empty.'}</p>`) };
     },
     gym: place('gym', 'Iron, chalk, and a heavy bag held together with tape. Get in.'), courts: place('courts', 'Old men with bad knees will run you off the wall. Free, if you can take it.'), track: place('track', 'Up to the observatory and back. Then again. Free.'), college: place('college', 'Night classes. Accounting, mostly. It turns out to be useful.'),
     kitchen() { const S = X.S, n = G.donation(S), given = S.gave === S.day; return { say: 'Long tables, bad coffee, good people. Grab an apron.', body: energy() + note() + kbar() + btn('Serve lunch<small>Karma +6</small>', 'deed', { t: 'volunteer' }, { off: !S.energy, c: 'go' }) + btn(given ? 'You already gave today' : `Donate ${usd(n)}<small>Karma +10, no energy</small>`, 'deed', { t: 'donate' }, { off: given || S.cash < n }) }; },
@@ -2613,7 +2786,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     office() { const S = X.S, j = G.job(S), next = G.JOBS.find(x => x.need > S.sk.smarts.lv); return { say: `You are in: ${j.name}. ${next ? `${next.name} needs Smarts ${next.need} and pays ${usd(next.pay)}.` : 'There is nowhere higher to go.'}`, body: energy() + note() + G.JOBS.map(x => row(x === j ? 'cash' : '', x.name, x.need ? `Smarts ${x.need}` : 'Anyone', usd(x.pay), '', {}, { c: x === j ? 'on' : S.sk.smarts.lv < x.need ? 'faded' : '' })).join('') + btn(`Work a shift for ${usd(j.pay)}`, 'work', { at: 'office' }, { off: !S.energy, c: 'go' }) + dim('Honest work also cools your heat a little.') }; },
     burgers() { const S = X.S; return { who: { skin: '#e3b088', hair: '#5b3420', top: '#d8584a', style: 'paper', hat: '#fff' }, say: 'Paper hat included. Charm earns tips.', body: energy() + note() + btn(`Work a shift for ${usd(150 + 50 * S.sk.charm.lv)}`, 'work', { at: 'burgers' }, { off: !S.energy, c: 'go' }) + dim('Honest work also cools your heat a little.') }; },
     casino() { return { say: 'Red and black pay even money. Green pays 17 to 1. Limit $50,000.', body: `<canvas id="wheel" width="92" height="92"></canvas>` + energy() + note() + seg([['red', 'Red'], ['black', 'Black'], ['green', 'Green']]) + amount('Bet in dollars') }; },
-    homes() { const S = X.S; return { say: 'A better place means more energy every day, and healing overnight. No refunds, so buy early or not at all.', body: note() + G.HOMES.map((h, i) => row('house', h.name, `${h.energy} energy a day${h.heal ? `, heals ${h.heal}` : ''}`, i === S.home ? 'Yours' : i < S.home ? '' : usd(h.price), i > S.home ? 'do' : '', { t: 'home', i }, { off: S.cash < h.price, c: i === S.home ? 'on' : '' })).join('') }; },
+    homes() { const S = X.S; return { say: S.roam ? 'My apartments are cheap, but you never get the money back. A house of your own keeps its value. I have a list.' : 'A better place means more energy every day, and healing overnight. No refunds, so buy early or not at all.', body: note() + (S.roam ? btn('Everything for sale in the city', 'open', { k: 'property' }, { c: 'go', i: 'house' }) : '') + G.HOMES.map((h, i) => row('house', h.name, `${h.energy} energy a day${h.heal ? `, heals ${h.heal}` : ''}`, i === S.home ? 'Yours' : i < S.home ? '' : usd(h.price), i > S.home ? 'do' : '', { t: 'home', i }, { off: S.cash < h.price, c: i === S.home ? 'on' : '' })).join('') }; },
     bags() { const S = X.S; return { say: `You have ${G.capacity(S)} pockets. We can do better.`, body: note() + G.BAGS.map((b, i) => row('bag', `${b.name}, +${b.n}`, `${b.text}${b.slow ? ` ${Math.round(b.slow * 100)}% harder to outrun police.` : ''}`, S.bags.includes(i) ? 'Yours' : usd(b.price), S.bags.includes(i) ? '' : 'do', { t: 'bag', i }, { off: S.cash < b.price, c: S.bags.includes(i) ? 'on' : '' })).join('') + dim(`Your chance to outrun the police is now ${Math.round(G.runOdds(S) * 100)}%.`) }; },
     shop() { const S = X.S; return { say: `${K.lab.part[0].toUpperCase() + K.lab.part.slice(1)} for your ${K.lab.name.toLowerCase()} in Long Beach. One of each makes ${G.PACK}.`, body: note() + dim(`Each takes a pocket. ${G.free(S)} free.`) + G.SHOP[S.at].map(i => { const p = G.partPrice(S, i), can = Math.min(G.free(S), Math.floor(S.cash / p)); return `<div class="good"><div class="gr">${pic(Th.parts[i], 2)}<span class="rt"><b>${G.partName(i)}</b><small>${i < 3 ? `Base ${i + 1}, starts ${K.traits[G.BASES[i].trait]}` : `Adds ${K.traits[i - 3]}`}${S.parts[i] ? `, you have ${S.parts[i]}` : ''}</small></span><span class="pr">${usd(p)}</span></div>${[1, 4].map(n => btn(`+${n}`, 'crewdo', { t: 'part', i, n }, { off: can < n, c: 'nar' })).join('')}</div>`; }).join('') }; },
     lab() {
@@ -2628,10 +2801,34 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     pub() { const S = X.S, c = G.crewPrice(S), t = G.tipPrice(S); return { say: 'What will it be? Company, muscle, or information?', body: energy() + note() + train('pub') + h3('Arm wrestling') + btn(`Put ${usd(G.wrestleStake(S))} on yourself<small>${Math.round(G.wrestleOdds(S) * 100)}% chance, even money</small>`, 'wrestle', {}, { off: !S.energy || S.cash < G.wrestleStake(S) }) + h3('Hire a runner') + dim(`Ten more pockets, and they take a bullet before you do. You have ${S.crew} of 10.`) + btn(`Hire for ${usd(c)}`, 'do', { t: 'hire' }, { off: S.cash < c || S.crew >= 10 }) + h3('Buy the bartender a drink') + dim('They hear about busts and shipments up to three days early, and they are never wrong.') + btn(`Get a tip for ${usd(t)}`, 'do', { t: 'tip' }, { off: S.cash < t || S.day === S.days }) + S.tips.map(x => `<p>${G.tipText(S, x)}</p>`).join('') }; },
     doctor() { const S = X.S, p = G.doctorPrice(S), ok = S.hp >= G.maxHp(S); return { say: ok ? 'You are in perfect health. How disappointing.' : 'No questions, no paperwork. Sit.', body: `<div class="hpl">${pic(P.heart, 3)}<b>${S.hp} of ${G.maxHp(S)}</b></div>${meter(S.hp / G.maxHp(S) * 100, '#e0404c')}${ok ? '' : btn(`Full health for ${usd(p)}`, 'do', { t: 'doctor' }, { off: S.cash < p, c: 'go big' })}` }; },
 
+    estate() {
+      const { S, V } = X, id = V.id, p = ES.BY[id], o = ES.mine(S, id), v = ES.value(S, id), here = p.at === S.at, k = ES.kind(id), base = p.price * (1 + ES.FIX.value * (o ? o.up : 0)), up = v / base - 1, r = ES.rent(S, id), far = V.from ? 'property' : '';
+      const head = `<div class="kv top"><b class="big">${usd(v)}</b><span>${ES.typeName(id)}, ${G.PLACES[p.at].name}</span></div>`, trend = Math.abs(up) >= .01 ? kv('Prices around here', `${up > 0 ? 'up' : 'down'} ${Math.round(Math.abs(up) * 100)}%`, up > 0 ? 'up' : 'dn') : '', art = house(id, 11);
+      if (!o) { const short_ = v - ES.funds(S), better = p.k === 'home' && k.energy > G.maxEnergy(S); return { title: p.name, pic: V.from ? '' : art, back: far, phone: V.from ? 1 : 0, big: 1, body: (V.from ? `<p class="mid">${art}</p>` : '') + head + `<div class="kvs">${p.k === 'home' ? kv('If you live here', what(id)) + kv('Room for goods', k.box.toLocaleString('en-US')) : kv('Room for goods', k.box.toLocaleString('en-US'))}${kv('If you rent it out', `${usd(r)} a day`, 'up')}${trend}</div>` + (!here ? dim(`Go to ${G.PLACES[p.at].name} and look for the sign to buy it.`) : btn(short_ > 0 ? `You need ${usd(short_)} more` : `Buy for ${usd(v)}`, 'prop', { t: 'pbuy', id }, { off: short_ > 0, c: 'go big' }) + dim(short_ > 0 ? 'Money in the bank counts too.' : `${S.cash < v ? 'The rest comes out of your bank account. ' : ''}${p.k === 'shop' ? 'A tenant moves in right away.' : better ? 'Better than where you sleep now, so you move in right away.' : 'A tenant moves in right away. You can also live here.'}`)) }; }
+      const f = ES.fixPrice(S, id), g = v - o.paid, full = ES.full(S, id), home = p.k === 'home', inside = !!root.World.room;
+      return { title: p.name, pic: V.from ? '' : art, back: far, phone: V.from ? 1 : 0, big: 1, body: (V.from ? `<p class="mid">${art}</p>` : '') + note() + head + `<div class="kvs">${kv('Now', status(S, id))}${kv('You paid', `${usd(o.paid)} ${g ? `<span class="${g > 0 ? 'up' : 'dn'}">${g > 0 ? 'up' : 'down'} ${short(Math.abs(g))}</span>` : ''}`)}${home ? kv('Living here', `${k.energy} energy, heals ${k.heal + 5 * o.up}`) : ''}${trend}</div>` +
+        (home && S.res === id && here && inside ? btn('Sleep until tomorrow<small>Heat drops, you heal, and prices change</small>', 'sleep', {}, { c: 'go big' }) : '') +
+        (home && S.res !== id ? btn(`Live here<small>${what(id)}</small>`, 'prop', { t: 'plive', id }) : '') +
+        btn(o.let ? 'Send the tenant away' : `Rent it out for ${usd(r)} a day`, 'prop', { t: 'plet', id }, { off: !o.let && full > 0, c: o.let || S.res === id ? '' : 'go' }) + (!o.let && full ? dim('Take your goods out first, then you can rent it out or sell it.') : '') +
+        (o.let ? '' : btn(`Keep goods here<small>${full.toLocaleString('en-US')} of ${k.box.toLocaleString('en-US')}</small>`, 'box', { id }, { off: !here })) +
+        btn(o.up >= ES.FIX.most ? 'Fixed up as far as it goes' : `Fix it up for ${usd(f)}<small>Step ${o.up + 1} of ${ES.FIX.most}: more rent, worth more${home ? ', heals 5 more' : ''}</small>`, 'prop', { t: 'pfix', id }, { off: o.up >= ES.FIX.most || ES.funds(S) < f }) + btn(`Sell for ${usd(ES.sellPrice(S, id))}`, 'sellit', { id }, { off: full > 0 }) };
+    },
+    sellit() { const { S, V } = X, id = V.id, o = ES.mine(S, id), g = ES.sellPrice(S, id) - o.paid; return { title: 'Sell it?', pic: house(id, 11), back: 'estate', body: `<p>${ES.BY[id].name} sells for <b>${usd(ES.sellPrice(S, id))}</b> after the 6% fee. That is ${usd(Math.abs(g))} ${g >= 0 ? 'more' : 'less'} than you put in.${S.res === id ? ' You live here, so you would lose the extra energy.' : ''}</p><div class="two">${btn('Keep it', 'estate', { id, ...(V.from ? { from: V.from } : {}) })}${btn('Sell', 'prop', { t: 'psell', id }, { c: 'red' })}</div>` }; },
+    box() {
+      const { S, V } = X, own = S.own[V.id], o = V.side === 'in' ? S.inv : own.inv; if (!o[V.g]) { V.g = Object.keys(o)[0]; V.n = limit(); }
+      return { title: 'Your storage', pic: house(V.id, 11), back: 'estate', body: dim(`${ES.room(S, V.id).toLocaleString('en-US')} places free. Goods here take no pockets, and nobody else has the key.`) + seg([['in', 'Leave goods'], ['out', 'Take goods']]) + (V.g ? Object.keys(o).map(g => row(goodPic(g, 2), G.goods(S)[g].name, '', o[g], 'pick', { g }, { c: V.g === g ? 'on' : '' })).join('') + amount('Quantity') : `<p>${V.side === 'in' ? 'Your pockets are empty.' : 'Nothing here yet.'}</p>`) };
+    },
+    property() {
+      const S = X.S, mine = ES.owned(S), inc = ES.income(S), line = id => { const p = ES.BY[id], o = ES.mine(S, id), v = ES.value(S, id); return row(house(id, 3), p.name, o ? `${status(S, id)}, ${G.PLACES[p.at].name}` : `${ES.typeName(id)}, rents for ${short(ES.rent(S, id))} a day`, `<span class="${!o && ES.funds(S) >= v ? 'up' : ''}">${short(v)}</span>`, 'estate', { id, from: 'property' }); }, order = [S.at, ...G.PLACES.map((_, i) => i).filter(i => i !== S.at)];
+      return { phone: 1, big: 1, back: 'phone', title: 'Property', body: `<div class="kvs">${kv('You own', `${mine.length} of ${ES.LIST.length}`)}${mine.length ? kv('Worth', usd(ES.worth(S))) + kv('Rent every day', usd(inc), 'up') : ''}</div>` + (mine.length ? h3('Yours') + mine.map(line).join('') : dim('Look for the red signs on the street. Live in a home for more energy, or rent places out and get paid every day.')) + order.map(at => { const L = ES.LIST.filter(p => p.at === at && !ES.mine(S, p.id)); return L.length ? h3(`For sale in ${G.PLACES[at].name}`) + L.map(p => line(p.id)).join('') : ''; }).join('') };
+    },
+    timed() { const D = X.D, on = X.peek('timed'); return { title: 'Timed runs', back: 'title', body: dim('The original game against the clock. Your free roam city is kept safe.') + (on ? btn(`Continue<small>${X.modeName(on)}, day ${on.day} of ${on.days}</small>`, 'timed', {}, { c: 'go big' }) : '') + X.MODES.concat([['daily', 'Daily run', '30 days. Everyone gets the same city today.']]).map(m => `<button class="row" data-a="run" data-m="${m[0]}"><span class="rt"><b>${m[1]}</b><small>${m[2]}</small></span></button>`).join('') + (on ? dim('Starting a new one replaces the run in progress.') : '') }; },
+    fresh() { const S = X.S; return { title: 'Start again?', back: 'title', body: `<p>Your city is on day ${S.day} and worth ${usd(G.net(S))}. A new game replaces it for good.</p><div class="two">${btn('Keep my city', 'back')}${btn('New game', 'new', {}, { c: 'red' })}</div>` }; },
+
     /* ---------- the phone ---------- */
     phone() {
       const S = X.S, n = X.unread(), app = (i, t, k, more = '') => `<button class="app" data-a="open" data-k="${k}"><span>${pic(P[i], 3)}${more}</span>${t}</button>`;
-      return { phone: 1, title: 'Phone', body: `<div class="apps">${app('talk', 'Messages', 'msgs', n ? `<em>${n}</em>` : '')}${app('map', 'Map', 'map')}${app('cash', 'Prices', 'prices')}${S.sk ? app('stocks', 'Stocks', 'stocks') : ''}${app('you', S.sk ? 'You' : 'Your coat', 'you')}${app('news', 'News', 'news')}${app('cup', 'Scores', 'scores')}${app('help', 'How to play', 'how')}${app('gear', 'Settings', 'settings')}</div>` };
+      return { phone: 1, title: 'Phone', body: `<div class="apps">${app('talk', 'Messages', 'msgs', n ? `<em>${n}</em>` : '')}${app('map', 'Map', 'map')}${app('cash', 'Prices', 'prices')}${S.sk ? app('stocks', 'Stocks', 'stocks') : ''}${S.roam ? app('house', 'Property', 'property') : ''}${app('you', S.sk ? 'You' : 'Your coat', 'you')}${app('news', 'News', 'news')}${app('cup', 'Scores', 'scores')}${app('help', 'How to play', 'how')}${app('gear', 'Settings', 'settings')}</div>` };
     },
     msgs() { const S = X.S, D = X.D, last = {}; for (const t of D.texts) last[t.w] = t; const ids = Object.keys(last).map(Number).sort((a, b) => D.texts.lastIndexOf(last[b]) - D.texts.lastIndexOf(last[a])); return { phone: 1, back: 'phone', title: 'Messages', body: ids.map(w => { const n = X.unread(w); return `<button class="row" data-a="chat" data-w="${w}"><span class="ri">${pic(Pe.face(whoFace(w)), 1)}</span><span class="rt"><b>${whoName(w)}${n ? ` <em>${n}</em>` : ''}</b><small class="one">${last[w].me ? 'You: ' : ''}${last[w].t}</small></span></button>`; }).join('') || '<p>No messages yet.</p>' }; },
     chat() {
@@ -2640,8 +2837,8 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
       return { phone: 1, back: 'msgs', title: whoName(w), pic: pic(Pe.face(whoFace(w)), 1.500), end: 1, body: `<div class="chat">${B.map(t => (t.day !== day ? `<i>Day ${day = t.day}</i>` : '') + bubble(t.t, t.me)).join('')}</div>`, foot: ask };
     },
     map() {
-      const { S } = X, m = miniMap(S.at), W = root.World, seen = {}, sp = m.spots.filter(s => s.k !== 'shut' && (S.sk || ['metro', 'dealer', 'shark', 'bank', 'stash'].includes(s.k)) && !(s.k === 'dealer' && s.door === undefined && seen.d++));
-      return { phone: 1, big: 1, back: 'phone', title: G.PLACES[S.at].name, body: `<div class="nb" style="aspect-ratio:${m.W}/${m.H}"><img src="${m.src}" alt="">${sp.map(s => `<button class="mk" style="left:${s.x / m.W * 100}%;top:${s.y / m.H * 100}%" data-a="mark" data-x="${s.x}" data-y="${s.y}" data-n="${s.name}" title="${s.name}">${pic(P[SVI[s.k]] || P.map, 1)}</button>`).join('')}<i class="mk me" style="left:${W.me.x / m.W * 100}%;top:${W.me.y / m.H * 100}%">${pic(P.you, 1)}</i></div>${dim('Tap a place to walk there.')}<div class="two">${sp.filter((s, i) => sp.findIndex(q => q.name === s.name) === i).map(s => row(SVI[s.k] || 'map', s.k === 'crew' ? G.CREWS[G.crewAt(S.at)].name : s.name, '', '', 'mark', { x: s.x, y: s.y, n: s.name })).join('')}</div>` };
+      const { S } = X, m = miniMap(S.at), W = root.World, seen = {}, sp = m.spots.filter(s => s.k !== 'shut' && (s.k !== 'prop' || S.roam) && (S.sk || ['metro', 'dealer', 'shark', 'bank', 'stash'].includes(s.k)) && !(s.k === 'dealer' && s.door === undefined && seen.d++));
+      return { phone: 1, big: 1, back: 'phone', title: G.PLACES[S.at].name, body: `<div class="nb" style="aspect-ratio:${m.W}/${m.H}"><img src="${m.src}" alt="">${sp.map(s => `<button class="mk" style="left:${s.x / m.W * 100}%;top:${s.y / m.H * 100}%" data-a="mark" data-x="${s.x}" data-y="${s.y}" data-n="${s.name}" title="${s.name}">${pic(P[SVI[s.k]] || P.map, 1)}</button>`).join('')}<i class="mk me" style="left:${W.me.x / m.W * 100}%;top:${W.me.y / m.H * 100}%">${pic(P.you, 1)}</i></div>${dim('Tap a place to walk there.')}<div class="two">${sp.filter((s, i) => sp.findIndex(q => q.name === s.name) === i).map(s => row(SVI[s.k] || 'map', s.k === 'crew' ? G.CREWS[G.crewAt(S.at)].name : s.name, s.k !== 'prop' ? '' : ES.mine(S, s.id) ? status(S, s.id) : `For sale, ${short(ES.value(S, s.id))}`, '', 'mark', { x: s.x, y: s.y, n: s.name })).join('')}</div>` };
     },
     prices() {
       const S = X.S, goods = G.goods(S), ids = Object.keys(goods).filter(g => !goods[g].mix), pl = G.placeIds(S).filter(i => S.seen[i]);
@@ -2658,7 +2855,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     },
     you() {
       const S = X.S, goods = G.goods(S), n = G.net(S), w = X.worth(), bagL = S.sk ? [['Coat', S.coat], ['Strength', '+' + S.sk.str.lv * 3], ['Bags', '+' + G.bagRoom(S)], ['Runners', '+' + S.crew * 10]] : [['Coat', S.coat], ['Runners', '+' + S.crew * 10]];
-      return { phone: 1, big: 1, back: 'phone', title: S.sk ? S.who || 'You' : 'Your coat', body: `<div class="self">${pic(Pe.face(Pe.me(S.who)), 2)}<div>${kv('Net worth', usd(n))}${kv('With goods', usd(w))}${kv('Standing', G.rank(n))}${kv('Trading profit', usd(S.stats.profit))}</div></div>` + h3(`In your pockets, ${G.used(S)} of ${G.capacity(S)}`) + (Object.keys(S.inv).map(g => row(goodPic(g, 2), `${S.inv[g]} ${goods[g].name}`, `Paid ${usd(S.cost[g])} each`, S.prices[g] ? usd(G.sellPrice(S, g)) : 'No buyers')).join('') || dim('Nothing to sell.')) + Object.keys(S.parts || {}).map(i => `<div class="good"><div class="gr">${pic(Th.parts[i], 2)}<span class="rt"><b>${S.parts[i]} ${G.partName(+i)}</b></span></div>${btn('Throw away', 'toss', { i })}</div>`).join('') + (S.mode === 'classic' ? (G.gunCount(S) ? row('gun', 'Guns', '', G.gunCount(S)) : '') : Object.keys(S.guns).map(i => row('gun', G.GUNS[i].name, `Damage ${G.GUNS[i].dmg}`, S.guns[i])).join('')) + Object.keys(S.stash).map(g => row(goodPic(g, 2), `${S.stash[g]} ${goods[g].name}`, 'In storage, Boyle Heights')).join('') + `<div class="kvs">${bagL.map(([a, b]) => kv(a, b)).join('')}</div>` + (S.sk ? dim('More pockets: the luggage shop and pub runners in Hollywood, the gym in Venice, and tailors you meet on the way.') + h3('Karma and skills') + kbar() + Object.keys(G.SKILLS).map(skill).join('') + dim(`Home: ${G.HOMES[S.home].name}. Train at the gym (Venice), courts (Boyle Heights), trail (Griffith Park), college (Westwood) and pub (Hollywood).`) : '') };
+      return { phone: 1, big: 1, back: 'phone', title: S.sk ? S.who || 'You' : 'Your coat', body: `<div class="self">${pic(Pe.face(Pe.me(S.who)), 2)}<div>${kv('Net worth', usd(n))}${kv('With goods', usd(w))}${kv('Standing', G.rank(n))}${kv('Trading profit', usd(S.stats.profit))}</div></div>` + h3(`In your pockets, ${G.used(S)} of ${G.capacity(S)}`) + (Object.keys(S.inv).map(g => row(goodPic(g, 2), `${S.inv[g]} ${goods[g].name}`, `Paid ${usd(S.cost[g])} each`, S.prices[g] ? usd(G.sellPrice(S, g)) : 'No buyers')).join('') || dim('Nothing to sell.')) + Object.keys(S.parts || {}).map(i => `<div class="good"><div class="gr">${pic(Th.parts[i], 2)}<span class="rt"><b>${S.parts[i]} ${G.partName(+i)}</b></span></div>${btn('Throw away', 'toss', { i })}</div>`).join('') + (S.mode === 'classic' ? (G.gunCount(S) ? row('gun', 'Guns', '', G.gunCount(S)) : '') : Object.keys(S.guns).map(i => row('gun', G.GUNS[i].name, `Damage ${G.GUNS[i].dmg}`, S.guns[i])).join('')) + Object.keys(S.stash).map(g => row(goodPic(g, 2), `${S.stash[g]} ${goods[g].name}`, 'In storage, Boyle Heights')).join('') + `<div class="kvs">${bagL.map(([a, b]) => kv(a, b)).join('')}</div>` + (S.sk ? dim('More pockets: the luggage shop and pub runners in Hollywood, the gym in Venice, and tailors you meet on the way.') + h3('Karma and skills') + kbar() + Object.keys(G.SKILLS).map(skill).join('') + dim(`Home: ${S.res ? ES.BY[S.res].name : G.HOMES[S.home].name}. Train at the gym (Venice), courts (Boyle Heights), trail (Griffith Park), college (Westwood) and pub (Hollywood).`) : '') };
     },
     settings() {
       const s = X.D.set, r = (k, t, v, max = 10) => `<label class="set"><span>${t}</span><input type="range" min="0" max="${max}" value="${v}" data-set="${k}"></label>`;
@@ -2666,11 +2863,11 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     },
     how() {
       const key = (k, t) => `<div class="kv"><span>${t}</span><b><kbd>${k}</kbd></b></div>`;
-      return { phone: X.V.from === 'phone' ? 1 : 0, big: 1, title: 'How to play', back: X.V.from || 'phone', pic: X.V.from === 'phone' ? '' : pic(P.help, 4), body: `<div class="how"><p><b>Buy low, ride, sell high.</b> Every ride costs a day and every neighborhood has its own prices. The dot beside each price shows where it sits in its usual range: left is cheap, right is expensive.</p><p><b>Pay the shark.</b> You start with $2,000 and a debt that grows 10% a day. He, the bank and storage are all in Boyle Heights.</p><p><b>Get more pockets.</b> The luggage shop in Hollywood sells five upgrades. Runners and strength add more. Big bags make you slower.</p><p><b>Mind the heat.</b> Big sales draw police. Lie low by picking your own stop on the Metro map. Runners and guns help; so does running.</p><p><b>Mind the stars.</b> Hit someone or take a car and the police on the street come for you. Stay out of sight and they give up.</p><p><b>Build yourself up.</b> Energy is for training, work, gambling and talking to people. A better apartment gives you more.</p><p><b>${K.gangs}</b> own the streets. Jobs and gifts earn respect, deals and protection.</p><p><b>Make your own.</b> Set up in Long Beach. Ingredients react, so order matters.</p><p><b>Only money counts.</b> On the last day, sell everything, then cash out at the Metro. Your score is cash, bank and shares, minus debt.</p></div>${h3('Keys')}${key('W A S D', 'Walk or drive')}${key('Shift', 'Run')}${key('E', 'Use, talk, go in')}${key('F', 'Get in or out of a car')}${key('Space', 'Punch, or brake')}${key('T', 'Phone')}${key('M', 'Map')}${key('Q', 'In a trade: sell all, or buy the most you can')}${key('X', 'In a trade: sell everything in profit')}${key('Esc', 'Pause, or close a menu')}${dim('Mouse: click where you want to go. Scroll to zoom. On a phone: drag to walk, tap to use.')}` };
+      return { phone: X.V.from === 'phone' ? 1 : 0, big: 1, title: 'How to play', back: X.V.from || 'phone', pic: X.V.from === 'phone' ? '' : pic(P.help, 4), body: `<div class="how"><p><b>Buy low, ride, sell high.</b> Every ride costs a day and every neighborhood has its own prices. The dot beside each price shows where it sits in its usual range: left is cheap, right is expensive.</p><p><b>Pay the shark.</b> You start with $2,000 and a debt that grows 10% a day. He, the bank and storage are all in Boyle Heights.</p><p><b>Get more pockets.</b> The luggage shop in Hollywood sells five upgrades. Runners and strength add more. Big bags make you slower.</p><p><b>Mind the heat.</b> Big sales draw police. Lie low by picking your own stop on the Metro map. Runners and guns help; so does running.</p><p><b>Mind the stars.</b> Hit someone or take a car and the police on the street come for you. Stay out of sight and they give up.</p><p><b>Build yourself up.</b> Energy is for training, work, gambling and talking to people. A better home gives you more.</p><p><b>Buy the city.</b> Red signs mark homes and shops for sale. Live in one for more energy and storage, rent the others out for money every day, and fix them up so they earn more. The Property app lists them all.</p><p><b>${K.gangs}</b> own the streets. Jobs and gifts earn respect, deals and protection.</p><p><b>Make your own.</b> Set up in Long Beach. Ingredients react, so order matters.</p><p><b>There is no last day.</b> If you get killed you wake up in the hospital, short a quarter of your cash and everything in your pockets. In a timed run it is over, and you cash out at the Metro on the last day.</p></div>${h3('Keys')}${key('W A S D', 'Walk or drive')}${key('Shift', 'Run')}${key('E', 'Use, talk, go in')}${key('F', 'Get in or out of a car')}${key('Space', 'Punch, or brake')}${key('T', 'Phone')}${key('M', 'Map')}${key('Q', 'In a trade: sell all, or buy the most you can')}${key('X', 'In a trade: sell everything in profit')}${key('Esc', 'Pause, or close a menu')}${dim('Mouse: click where you want to go. Scroll to zoom. On a phone: drag to walk, tap to use.')}` };
     },
     scores() { const r = X.D.scores.slice(0, 10); return { title: 'High scores', phone: X.V.from === 'phone' ? 1 : 0, back: X.V.from || 'phone', pic: X.V.from === 'phone' ? '' : pic(P.cup, 4), body: r.length ? r.map((x, i) => row(`<span class="nth">${i + 1}</span>`, usd(x.n), `${X.modeName(x)}${x.dead ? `, died day ${x.day}` : ''}, ${G.rank(x.n)}`)).join('') + dim('Saved on this device.') : '<p>No finished runs yet. Go make one.</p>' }; },
-    pause() { const S = X.S; return { title: 'Paused', pic: '', body: `<p class="mid">Day ${S.day} of ${S.days}, ${X.modeName(S)}</p>` + btn('Keep playing', 'close', {}, { c: 'go big' }) + btn('Phone', 'open', { k: 'phone' }) + btn('How to play', 'open', { k: 'how', from: 'pause' }) + btn('High scores', 'open', { k: 'scores', from: 'pause' }) + btn('Settings', 'open', { k: 'settings', from: 'pause' }) + btn('Save and go to title', 'title') + btn('Abandon this run', 'open', { k: 'quit' }, { c: 'red' }) }; },
-    quit() { return { title: 'Abandon this run?', back: 'pause', body: `<p>You are on day ${X.S.day}. This run won't be scored.</p><div class="two">${btn('Keep playing', 'close')}${btn('Abandon', 'drop', {}, { c: 'red' })}</div>` }; }
+    pause() { const S = X.S; return { title: 'Paused', pic: '', body: `<p class="mid">${dayName()}, ${X.modeName(S)}</p>` + btn('Keep playing', 'close', {}, { c: 'go big' }) + btn('Phone', 'open', { k: 'phone' }) + btn('How to play', 'open', { k: 'how', from: 'pause' }) + btn('High scores', 'open', { k: 'scores', from: 'pause' }) + btn('Settings', 'open', { k: 'settings', from: 'pause' }) + btn('Save and go to title', 'title') + btn(S.roam ? 'Retire' : 'Abandon this run', 'open', { k: 'quit' }, { c: S.roam ? '' : 'red' }) }; },
+    quit() { if (X.S.roam) return { title: 'Retire?', back: 'pause', body: `<p>You stop here on day ${X.S.day} with a net worth of <b>${usd(G.net(X.S))}</b>, and it goes on the score list. This city is then finished.</p><div class="two">${btn('Keep playing', 'close')}${btn('Retire', 'finish', {}, { c: 'red' })}</div>` }; return { title: 'Abandon this run?', back: 'pause', body: `<p>You are on day ${X.S.day}. This run won't be scored.</p><div class="two">${btn('Keep playing', 'close')}${btn('Abandon', 'drop', {}, { c: 'red' })}</div>` }; }
   };
   function pickLine(a, n) { return a[n % a.length]; }
 
@@ -2685,45 +2882,50 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     }
     return { talk: 1, title: road && ROAD[e.title] || e.title, art: e.art === 'risk' ? Th.goods.weed : P[ART[e.art]] || P.metro, text: road ? e.text.replace('before the doors closed', 'before the light changed') : e.text, sum: [], opts: e.k === 'ask' ? [{ t: e.yes, y: 1 }, { t: e.no, y: '' }] : [{ t: 'Keep moving', y: '' }] };
   }
-  root.Pages = { X, PAGES, event, limit, confirmText, hint, usd, short, btn, row, kv, pic, svName, winners, wheel, landing, newsLines, whoName, whoFace, goodPic, SV, SVI, route, listOf, meter };
+  root.Pages = { X, PAGES, dayName, event, limit, confirmText, hint, usd, short, btn, row, kv, pic, svName, winners, wheel, landing, newsLines, whoName, whoFace, goodPic, SV, SVI, route, listOf, meter };
 })(window);
 </script>
 <script>
 /* The game itself: the run, the menus on screen, the money display, keys, mouse and touch, saving. */
 (function (root) {
   'use strict';
-  const G = root.Game, W = root.World, A = root.Sound, Pg = root.Pages, X = Pg.X, Pe = root.People, R = root.Rooms, Th = root.Things, { pic, P } = root.Skin, { mk, box, oval, line, label, sh, mix } = root.Paint, { usd, short } = Pg;
+  const G = root.Game, W = root.World, A = root.Sound, Pg = root.Pages, ES = root.Estate, X = Pg.X, Pe = root.People, R = root.Rooms, Th = root.Things, { pic, P } = root.Skin, { mk, box, oval, line, label, sh, mix } = root.Paint, { usd, short } = Pg;
   const $ = (q, e = document) => e.querySelector(q), KEY = 'crosstown.pixel.v1', now = () => performance.now(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), me = W.me;
   const localDay = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
   const ui = $('#ui'), hudEl = $('#hud'), pops = $('#pops'), news = $('#news');
 
   /* ---------- saving ---------- */
-  const blank = { game: null, hour: 9, scores: [], known: [], texts: [], textRun: 0, textDay: 0, mode: 'modern', tut: 0, run: {}, set: { fx: .8, music: .5, shake: true, hints: true, night: true, zoom: 0 } };
+  const blank = { game: null, hour: 9, scores: [], known: [], texts: [], textRun: 0, textDay: 0, mode: 'modern', slot: '', other: null, tut: 0, run: {}, set: { fx: .8, music: .5, shake: true, hints: true, night: true, zoom: 0 } };
   let D; try { D = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* storage blocked */ } D = Object.assign({}, blank, D && typeof D === 'object' ? D : {}); D.set = Object.assign({}, blank.set, D.set); X.D = D;
-  let S = D.game && D.game.v === 1 ? G.upgrade(D.game) : null, V = null, mode = 'title', busy = false, spotAt = null, road = false, late = null; X.S = S;
+  // two games are kept apart, so a timed run never wipes your city: 'roam' and 'timed'. D holds the one being played, D.other the other.
+  const LIVE = ['game', 'hour', 'run', 'texts', 'textRun', 'textDay'], old = g => g && g.v === 1 ? G.upgrade(g) : null;
+  if (!D.slot) { const g = old(D.game); if (g && g.mode === 'modern' && !g.daily) G.endless(g); D.slot = g && !g.roam ? 'timed' : 'roam'; } // a game from before free roam carries on in it
+  const peek = X.peek = slot => { const g = D.slot === slot ? D.game : D.other && D.other.game; return g && g.v === 1 && !g.over ? g : null; };
+  function load(slot) { if (D.slot !== slot) { const now = {}, next = D.other || {}; for (const k of LIVE) { now[k] = D[k]; D[k] = next[k] !== undefined ? next[k] : JSON.parse(JSON.stringify(blank[k])); } D.other = now; D.slot = slot; } S = X.S = old(D.game); }
+  let S = old(D.game), V = null, mode = 'title', busy = false, spotAt = null, road = false, late = null; X.S = S;
   function save() { D.game = S && !S.over ? S : null; if (S && S.known) D.known = [...new Set([...D.known, ...S.known])]; if (mode === 'play') D.hour = W.hour; try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) { /* storage blocked */ } }
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); A.hush(document.hidden); });
 
   /* ---------- playing by the rules in engine.js ---------- */
   function act(a, snd) { const e = S.energy; if (!G.act(S, a)) return false; if (S.energy < e) W.hour = Math.min(W.late || 26, W.hour + 1.5); if (S.over) finish(); else if (snd) A.play(snd); if (S.sk) W.agi = S.sk.agi.lv; rankUp(); save(); hud(); return true; }
-  const worth = X.worth = () => { const c = (o, p) => Object.keys(o).reduce((a, g) => a + o[g] * (p[g] || 0), 0); return Math.round(G.net(S) + c(S.inv, S.cost) + c(S.stash, S.stashCost) + (S.sk ? (S.lab.batch ? S.lab.batch.n * S.lab.batch.cost : 0) + Object.keys(S.parts).reduce((a, i) => a + S.parts[i] * G.partPrice(S, i), 0) : 0)); };
-  const modeName = X.modeName = x => x.daily ? 'Daily' : x.mode === 'classic' ? "Classic '84" : x.days > 30 ? 'Long haul' : 'Modern', best = () => D.scores.find(x => modeName(x) === modeName(S));
-  const RANK = [1, 25000, 100000, 400000, 1e6, 3e6, 1e7];
+  const worth = X.worth = () => { const c = (o, p) => Object.keys(o).reduce((a, g) => a + o[g] * (p[g] || 0), 0); return Math.round(G.net(S) + c(S.inv, S.cost) + c(S.stash, S.stashCost) + ES.owned(S).reduce((a, id) => a + c(S.own[id].inv, S.own[id].cost), 0) + (S.sk ? (S.lab.batch ? S.lab.batch.n * S.lab.batch.cost : 0) + Object.keys(S.parts).reduce((a, i) => a + S.parts[i] * G.partPrice(S, i), 0) : 0)); };
+  const modeName = X.modeName = x => x.roam ? 'Free roam' : x.daily ? 'Daily' : x.mode === 'classic' ? "Classic '84" : x.days > 30 ? 'Long haul' : 'Modern', best = () => D.scores.find(x => modeName(x) === modeName(S));
+  const RANK = [1, 25000, 100000, 400000, 1e6, 3e6, 1e7, 5e7, 2.5e8, 1e9];
   function rankUp() { const n = G.net(S), r = D.run; if (r.top === undefined) r.top = n; if (n > r.top) { if (n > 0 && G.rank(n) !== G.rank(r.top)) { pop(G.rank(n), 'big'); A.play('rank'); W.coins(30); } r.top = n; } }
   function finish() {
-    const n = S.over.net, old = best(); late = { old: old ? old.n : null }; D.scores.push({ n, mode: S.mode, days: S.days, day: S.day, dead: S.over.dead, daily: S.daily, at: localDay(), id: S.seed, h: S.hist.map(Math.round) }); D.scores.sort((a, b) => b.n - a.n); D.scores = D.scores.slice(0, 50);
+    const n = S.over.net, old = best(); late = { old: old ? old.n : null }; D.scores.push({ n, roam: S.roam ? 1 : 0, mode: S.mode, days: S.days, day: S.day, dead: S.over.dead, daily: S.daily, at: localDay(), id: S.seed, h: S.hist.map(Math.round) }); D.scores.sort((a, b) => b.n - a.n); D.scores = D.scores.slice(0, 50);
     V = null; mode = 'end'; A.play(S.over.dead ? 'bad' : 'end'); A.music('night');
   }
   function start(kind) {
-    const daily = kind === 'daily', o = { pick: true, known: D.known }; if (!daily) D.mode = kind;
-    S = X.S = G.create(daily ? { ...o, mode: 'modern', seed: G.hash(localDay(), 3), daily: localDay() } : { ...o, mode: kind === 'classic' ? 'classic' : 'modern', days: kind === 'long' ? 60 : 30 });
+    const daily = kind === 'daily', o = { pick: true, known: D.known }; load(kind === 'roam' ? 'roam' : 'timed');
+    S = X.S = G.create(daily ? { ...o, mode: 'modern', seed: G.hash(localDay(), 3), daily: localDay() } : { ...o, roam: kind === 'roam', mode: kind === 'classic' ? 'classic' : 'modern', days: kind === 'long' ? 60 : 30 });
     D.run = {}; D.hour = 9; D.tut = 0; news.innerHTML = ''; play(); A.play('ride');
   }
   function play() {
     mode = 'play'; V = null; W.pan = null; W.classic = S.mode === 'classic'; W.agi = S.sk ? S.sk.agi.lv : 0; W.late = D.set.night ? 26 : 16.5; W.hour = Math.min(W.late, D.hour || 9); me.look = Pe.walker(Pe.me(S.who)); rankUp(); W.enter(S.at); fit(); road = false;
     document.body.classList.add('on'); A.music(W.hour > 19 ? 'night' : 'day'); morning(); save(); render();
   }
-  function title() { mode = 'title'; W.room = null; V = null; if (S && S.over) S = X.S = null; save(); document.body.classList.remove('on'); news.innerHTML = ''; W.classic = false; W.enter(3); W.pan = { x: 620, y: 470, t: 0 }; fit(); W.stars = 0; W.hour = 17.7; W.late = 17.7; W.frozen = false; A.music('day'); render(); }
+  function title() { if (S && S.over) S = X.S = null; save(); mode = 'title'; load('roam'); W.room = null; V = null; document.body.classList.remove('on'); news.innerHTML = ''; W.classic = false; W.enter(3); W.pan = { x: 620, y: 470, t: 0 }; fit(); W.stars = 0; W.hour = 17.7; W.late = 17.7; W.frozen = false; A.music('day'); render(); }
 
   /* ---------- the phone ---------- */
   const text = (w, t, mine) => { D.texts.push({ w, t, day: S.day, me: mine ? 1 : 0, new: mine ? 0 : 1 }); D.texts = D.texts.slice(-160); };
@@ -2736,7 +2938,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     for (const t of S.tips) if (t.day === S.day && t.at !== S.at) text(103, 'Today: ' + G.tipText(S, t));
     if (S.sk) { G.CREWS.forEach((c, i) => { if (G.raided(S, i) && !G.raided(S, i, S.day - 1)) text(103, `${c.name} raided overnight. Their goods will cost more for a few days.`); }); if (G.deal(S) && G.rep(S, G.crewAt(S.at)) >= 25) text(101, 'Got something set aside for you. Come by.'); if (S.lab.batch && S.day === S.lab.batch.ready) text(102, 'Your batch is done. Pick it up in Long Beach.'); }
     if (S.day === S.days) text(103, 'Last day. Sell everything, pay what you owe, then cash out at the Metro.');
-    if (unread() > was) setTimeout(() => A.play('phone'), 500); news.innerHTML = ''; for (const [t, c] of Pg.newsLines()) toast(t, c); if (S.day === S.days) toast('Last day! Sell everything, then cash out at the Metro.', 'dn');
+    if (unread() > was) setTimeout(() => A.play('phone'), 500); news.innerHTML = ''; if (S.roam && S.rent) { toast(`Rent came in: ${usd(S.rent)}. It is in the bank.`, 'up'); S.rent = 0; } for (const [t, c] of Pg.newsLines()) toast(t, c); if (S.day === S.days) toast('Last day! Sell everything, then cash out at the Metro.', 'dn');
   }
   function quote(w) { const seen = S.seen[w]; if (!seen) return 'Come by and find out.'; const goods = G.goods(S), p = w === S.at ? S.prices : seen.p, L = Object.keys(p).filter(g => p[g] && !goods[g].mix).map(g => [g, (p[g] - goods[g].lo) / (goods[g].hi - goods[g].lo)]).sort((a, b) => a[1] - b[1]), f = g => `${goods[g].name} at ${usd(p[g])}`; return w === S.at ? `Cheap today: ${f(L[0][0])}${L[1] ? ` and ${f(L[1][0])}` : ''}. If you are selling, ${f(L[L.length - 1][0])} is the one.` : `On day ${seen.day} I had ${Pg.listOf(L.slice(0, 2).concat(L.slice(-1)).map(x => f(x[0])))}. It will be different by now.`; }
 
@@ -2754,19 +2956,20 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   /* ---------- opening places ---------- */
   const OPEN = { k: 1 };
   function open(k, more = {}) {
-    const keep = V; V = X.V = Object.assign({ k, n: 0 }, more); if (k === 'shark') V.side = S.debt ? 'repay' : 'borrow'; if (k === 'bank') V.side = S.cash || !S.bank ? 'in' : 'out'; if (k === 'casino') V.side = V.side || 'red'; if (k === 'stash') V.side = Object.keys(S.inv).length ? 'in' : 'out'; if (k === 'lab') Object.assign(V, { b: Math.max(0, S.lab.lv - 1), mix: [], how: 1 }, more);
+    const keep = V; V = X.V = Object.assign({ k, n: 0 }, more); if (k === 'shark') V.side = S.debt ? 'repay' : 'borrow'; if (k === 'bank') V.side = S.cash || !S.bank ? 'in' : 'out'; if (k === 'casino') V.side = V.side || 'red'; if (k === 'stash') V.side = Object.keys(S.inv).length ? 'in' : 'out'; if (k === 'box') Object.assign(V, { side: Object.keys(S.inv).length ? 'in' : 'out' }, more); if (k === 'lab') Object.assign(V, { b: Math.max(0, S.lab.lv - 1), mix: [], how: 1 }, more);
     if (k === 'metro' && V.to === undefined) V.to = null; if (['shark', 'deal'].includes(k)) V.n = V.side === 'borrow' ? 0 : Pg.limit(); if (k === 'market' && (D.tut === 1 || D.tut === 0)) D.tut = 2; if (!keep) A.play('open'); render(true);
   }
   function close() { if (busy) return; if (V && V.k === 'metro' && V.drive) W.turnBack(); V = X.V = null; A.play('close'); render(); }
   const DOORS = k => k !== 'metro' && (R.KEEPERS[k] || k === 'lab' || k === 'homes');
-  const allowed = k => S.sk || ['metro', 'dealer', 'shark', 'bank', 'stash'].includes(k);
+  const allowed = k => k === 'prop' ? !!S.roam : S.sk || ['metro', 'dealer', 'shark', 'bank', 'stash'].includes(k);
   function use(s) {
     if (busy || V) return; if (W.stars > 0 && s.k !== 'metro') return toast('Lose the police first.', 'dn'); if (W.stars > 0) return toast('Not with the police behind you.', 'dn');
-    if (s.k === 'shut' || !allowed(s.k)) { A.play('no'); return toast(`${s.name} is closed.`); }
+    if (s.k === 'shut' || !allowed(s.k)) { A.play('no'); return toast(s.k === 'prop' ? 'Nobody answers.' : `${s.name} is closed.`); }
+    if (s.k === 'prop') { const o = ES.mine(S, s.id), p = ES.BY[s.id]; if (!o || (o.let && p.k === 'home')) return open('estate', { id: s.id }); fade(() => { W.inside(R.build(p.k === 'home' ? 'pad' : 'unit', { t: p.t, up: o.up, let: o.let, id: p.id, at: S.at, seed: p.price / 100 })); spotAt = s; fit(); A.inside(true); }); return A.play('door'); }
     if (s.door && DOORS(s.k)) { fade(() => { W.inside(R.build(s.k, { at: S.at, home: S.home, lab: S.lab && S.lab.lv })); spotAt = s; fit(); A.inside(true); }); A.play('bell'); setTimeout(() => { if (W.room && spotAt === s && !V && !S.q.length) menu(s.k); }, 520); return; }
     menu(s.k);
   }
-  const menu = k => open(k === 'dealer' ? 'market' : k);
+  const menu = k => k === 'pad' || k === 'unit' ? open('estate', { id: W.room.id }) : open(k === 'dealer' ? 'market' : k);
   function leaveRoom() { if (busy || V) return; fade(() => { W.outside(); fit(); A.inside(false); spotAt = null; }); A.play('door'); }
   function fade(fn) { const f = $('#fade'); f.classList.add('on'); W.frozen = true; busy = true; setTimeout(() => { fn(); busy = false; f.classList.remove('on'); render(); }, 150); }
   function talkTo(o) {
@@ -2778,10 +2981,10 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   function travel(to, drive) {
     if (busy) return; const from = S.at, car = drive && me.car, stay = to === from; V = X.V = null; busy = true; road = !!drive; W.stars = 0; A.play(stay ? 'good' : drive ? 'engine' : 'ride'); if (!act({ t: 'travel', to })) { busy = false; return render(); }
     ride.on = { t: now(), to, car, stay, len: matchMedia('(prefers-reduced-motion: reduce)').matches ? 350 : 1250 }; render(); if (S.over) mode = 'end';
-    setTimeout(() => { W.hour = 9; W.enter(S.at, car ? { car } : null); fit(); }, 60);
+    setTimeout(() => { W.hour = 9; W.enter(S.at, car ? { car } : stay && S.at === to && S.res && ES.BY[S.res].at === to ? { home: S.res } : null); fit(); }, 60);
     setTimeout(() => { ride.on = null; $('#ride').style.display = 'none'; busy = false; A.inside(false); A.music('day'); if (!S.over) { D.tut = D.tut === 3 || D.tut < 3 && S.day > 1 ? 4 : D.tut; morning(); banner(); if (S.q.length || S.fight) A.play(S.fight ? 'siren' : S.q[0].tone === 'bad' ? 'bad' : 'good'); } save(); render(true); }, ride.on.len);
   }
-  function banner() { const b = $('#where'), p = G.PLACES[S.at]; b.innerHTML = `<i style="background:${p.color}">${p.b}</i><span>${p.name}<small>${S.day === S.days ? 'Last day' : `Day ${S.day} of ${S.days}`}</small></span>`; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
+  function banner() { const b = $('#where'), p = G.PLACES[S.at]; b.innerHTML = `<i style="background:${p.color}">${p.b}</i><span>${p.name}<small>${Pg.dayName()}</small></span>`; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
   const ride = { on: null, c: $('#ride') };
   function drawRide() {
     const o = ride.on; if (!o) return; const c = ride.c, w = c.width = Math.ceil(innerWidth / Math.max(2, Math.round(innerWidth / 330))), h = c.height = Math.ceil(w * innerHeight / innerWidth), g = c.getContext('2d'), u = clamp((now() - o.t) / o.len, 0, 1), x = u * 460; c.style.display = 'block';
@@ -2816,11 +3019,11 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   const panel = (p, cls) => { const face = p.who || (V && R.KEEPERS[V.k] && !p.pic ? R.KEEPERS[V.k](S ? S.at : 0) : null), t = p.title || Pg.svName(V.k, S && S.at), side = p.phone ? (p.pic || '') : face ? pic(Pe.face(face), 3) + (face.n && face.n !== t ? `<b class="nm">${face.n}</b>` : '') : p.pic || ''; return `<div class="veil ${p.phone ? 'ph' : ''}"><section class="panel ${p.phone ? 'phone' : ''} ${p.wide ? 'wide' : ''} ${p.big ? 'bigp' : ''} ${cls || ''} ${side && !p.phone ? '' : 'solo'}" role="dialog" aria-modal="true" aria-label="${t}"><header>${p.back ? `<button class="bk" data-a="back" aria-label="Back">‹</button>` : ''}${p.phone && side ? side : ''}<h2>${t}</h2>${cls === 'lock' ? '' : '<button class="x" data-a="close" aria-label="Close">×</button>'}</header><div class="cols">${side && !p.phone ? `<aside>${side}</aside>` : ''}<div class="main">${p.say ? `<p class="say">${p.say}</p>` : ''}${p.body}</div></div>${p.foot ? `<footer>${p.foot}</footer>` : ''}</section></div>`; };
   function talkBox(e) { return `<div class="veil low"><section class="talk" role="dialog" aria-modal="true" aria-label="${e.title}"><div class="tx"><h2>${e.title}</h2>${e.said ? `<p class="said">You: ${e.said}</p>` : ''}<p class="line" id="type">${e.text}</p>${e.sum.length ? `<ul class="sum">${e.sum.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}<div class="opts">${e.opts.map(o => `<button class="opt" data-a="ans" ${o.i !== undefined ? `data-i="${o.i}"` : `data-y="${o.y}"`} ${o.off ? 'disabled' : ''}><b>${o.t}</b>${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('')}</div></div><aside>${e.face ? pic(e.face, 4) : `<span class="art">${pic(e.art, 5)}</span>`}</aside></section></div>`; }
   function fightBox() { const F = S.fight, c = G.COPS[F.lvl], armed = G.gunCount(S), B = Pg.btn; return `<div class="veil"><section class="panel wide solo lock" role="dialog" aria-modal="true" aria-label="${c.name}"><header><h2>${c.name}</h2></header><div class="cols"><div class="main"><canvas id="fight" width="300" height="130"></canvas><div class="log" aria-live="polite">${F.log.map(l => `<p>${l}</p>`).join('')}</div><div class="hpl">${pic(P.heart, 1.5)}${Pg.meter(S.hp / G.maxHp(S) * 100, '#e0404c')}<b>${S.hp}</b>${S.crew ? `<small>${S.crew} ${S.crew > 1 ? 'runners' : 'runner'} with you</small>` : ''}</div>${F.done ? B('Keep moving', 'fight', { h: 'leave' }, { c: 'go big' }) : `<div class="two">${B(`Run<small>${Math.round(G.runOdds(S) * 100)}% chance</small>`, 'fight', { h: 'run' }, { c: 'go' })}${B(armed ? 'Shoot' : S.sk ? 'Punch' : 'No gun', 'fight', { h: 'shoot' }, { c: 'red', off: !armed && !S.sk })}</div>${S.mode === 'modern' && G.carried(S) ? B('Dump everything and walk', 'fight', { h: 'drop' }) : ''}`}</div></div></section></div>`; }
-  const MODES = [['modern', 'Modern', '30 days, 12 goods, 8 neighborhoods. Gangs, stocks, skills and a brand of your own.'], ['classic', "Classic '84", '30 days, 6 goods, 6 stops. The old rules and the old odds.'], ['long', 'Long haul', 'Modern rules over 60 days.']];
-  function titleBox() { const b = D.scores[0], on = S && !S.over, done = D.scores.some(x => x.daily === localDay()), B = Pg.btn; return `<div class="title"><h1 aria-label="Crosstown">${[...'Crosstown'].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1><p class="lede">Thirty days, $2,000 and a loan shark who can count.</p><section class="panel solo tl"><div class="cols"><div class="main">${on ? B(`Continue<small>Day ${S.day} of ${S.days}, ${usd(G.net(S))}</small>`, 'resume', {}, { c: 'go big' }) : ''}<div class="seg">${MODES.map(m => `<button data-a="mode" data-m="${m[0]}" aria-pressed="${D.mode === m[0]}">${m[1]}</button>`).join('')}</div><p class="dim mid">${MODES.find(m => m[0] === D.mode)[2]}</p>${B(on ? 'Start over with these rules' : 'New game', 'new', {}, { c: on ? '' : 'go big' })}${B(`${done ? 'Daily run again' : 'Daily run'}<small>Everyone gets the same city today</small>`, 'daily')}<div class="three">${B('Scores', 'open', { k: 'scores', from: 'title' })}${B('How to', 'open', { k: 'how', from: 'title' })}${B('Settings', 'open', { k: 'settings', from: 'title' })}</div>${b ? `<p class="mid best">${pic(P.cup, 1)} Best run: ${usd(b.n)}</p>` : ''}</div></div></section></div>`; }
+  const MODES = X.MODES = [['modern', 'Modern', '30 days, 12 goods, 8 neighborhoods. Gangs, stocks, skills and a brand of your own.'], ['classic', "Classic '84", '30 days, 6 goods, 6 stops. The old rules and the old odds.'], ['long', 'Long haul', 'Modern rules over 60 days.']];
+  function titleBox() { const b = D.scores[0], on = S && !S.over, B = Pg.btn; return `<div class="title"><h1 aria-label="Crosstown">${[...'Crosstown'].map((l, i) => `<span style="--i:${i}">${l}</span>`).join('')}</h1><p class="lede">$2,000, a loan shark, and a whole city to own.</p><section class="panel solo tl"><div class="cols"><div class="main">${on ? B(`Continue<small>Day ${S.day}, worth ${usd(G.net(S))}</small>`, 'resume', {}, { c: 'go big' }) : ''}${on ? B('New game', 'open', { k: 'fresh', from: 'title' }) : B('New game<small>No last day. Play as long as you like.</small>', 'new', {}, { c: 'go big' })}${B(`Timed runs<small>${peek('timed') ? `One in progress, day ${peek('timed').day}` : '30 or 60 days against the clock'}</small>`, 'open', { k: 'timed', from: 'title' })}<div class="three">${B('Scores', 'open', { k: 'scores', from: 'title' })}${B('How to', 'open', { k: 'how', from: 'title' })}${B('Settings', 'open', { k: 'settings', from: 'title' })}</div>${b ? `<p class="mid best">${pic(P.cup, 1)} Best run: ${usd(b.n)}</p>` : ''}</div></div></section></div>`; }
   function endBox() {
     const n = S.over.net, h = S.hist, hi = Math.max(...h, 1), lo = Math.min(...h, 0), x = i => Math.round(6 + i / Math.max(1, h.length - 1) * 348), y = v => Math.round(112 - (v - lo) / (hi - lo) * 104), mine = D.scores.filter(z => modeName(z) === modeName(S)), place = mine.findIndex(z => z.id === S.seed && z.n === n) + 1, k = Pg.kv, rec = late && (late.old === null || n > late.old);
-    return `<div class="veil"><section class="panel solo wide lock" role="dialog" aria-label="The end"><header><h2>${S.over.dead ? 'The end' : 'Cashed out'}</h2></header><div class="cols"><div class="main endp"><p class="mid">${S.over.how}${S.over.dead ? ` You made it to day ${S.day}.` : ''}</p><h1>${G.rank(n)}</h1><p class="cash">${usd(n)}</p>${rec ? '<p class="mid rec">New best run!</p>' : late && late.old !== null ? `<p class="mid dim">${usd(late.old - n)} short of your best</p>` : ''}<svg class="chart" viewBox="0 0 360 120" role="img" aria-label="Net worth by day"><path d="M4 ${y(0)}H356" stroke="#5a7494" stroke-width="2" stroke-dasharray="4 6"/><path d="M${h.map((v, i) => i ? `H${x(i)}V${y(v)}` : `${x(i)} ${y(v)}`).join('')}" fill="none" stroke="#8ee07a" stroke-width="4"/></svg><div class="kvs">${k('Score, by the 1984 scale', `${G.score(n)} of 100`)}${place ? k('Your ranking for these rules', `${place} of ${mine.length}`) : ''}${k('Trades', S.stats.trades)}${S.stats.stocks ? k('Stock profit', usd(S.stats.stocks)) : ''}${S.stats.best ? k('Best sale', `${usd(S.stats.best)}<small>${S.stats.bestText}</small>`) : ''}${S.stats.wins ? k('Shootouts won', S.stats.wins) : ''}${S.sk ? k('Karma', `${G.karmaName(S)}, ${S.karma > 0 ? '+' : ''}${S.karma}`) : ''}</div>${Pg.btn('Play again', 'again', {}, { c: 'go big' })}<div class="two">${Pg.btn('Copy result', 'copy')}${Pg.btn('Title', 'title')}</div></div></div></section></div>`;
+    return `<div class="veil"><section class="panel solo wide lock" role="dialog" aria-label="The end"><header><h2>${S.over.dead ? 'The end' : S.roam ? 'Retired' : 'Cashed out'}</h2></header><div class="cols"><div class="main endp"><p class="mid">${S.over.how}${S.over.dead ? ` You made it to day ${S.day}.` : S.roam ? ` ${S.day} days in the city${ES.owned(S).length ? `, ${ES.owned(S).length} ${ES.owned(S).length > 1 ? 'properties' : 'property'} to your name` : ''}.` : ''}</p><h1>${G.rank(n)}</h1><p class="cash">${usd(n)}</p>${rec ? '<p class="mid rec">New best run!</p>' : late && late.old !== null ? `<p class="mid dim">${usd(late.old - n)} short of your best</p>` : ''}<svg class="chart" viewBox="0 0 360 120" role="img" aria-label="Net worth by day"><path d="M4 ${y(0)}H356" stroke="#5a7494" stroke-width="2" stroke-dasharray="4 6"/><path d="M${h.map((v, i) => i ? `H${x(i)}V${y(v)}` : `${x(i)} ${y(v)}`).join('')}" fill="none" stroke="#8ee07a" stroke-width="4"/></svg><div class="kvs">${k('Score, by the 1984 scale', `${G.score(n)} of 100`)}${place ? k('Your ranking for these rules', `${place} of ${mine.length}`) : ''}${k('Trades', S.stats.trades)}${S.stats.stocks ? k('Stock profit', usd(S.stats.stocks)) : ''}${S.stats.best ? k('Best sale', `${usd(S.stats.best)}<small>${S.stats.bestText}</small>`) : ''}${S.stats.wins ? k('Shootouts won', S.stats.wins) : ''}${S.sk ? k('Karma', `${G.karmaName(S)}, ${S.karma > 0 ? '+' : ''}${S.karma}`) : ''}</div>${Pg.btn('Play again', 'again', {}, { c: 'go big' })}<div class="two">${Pg.btn('Copy result', 'copy')}${Pg.btn('Title', 'title')}</div></div></div></section></div>`;
   }
   let shown = '', keys = false;
   const sig = b => b && b.dataset ? JSON.stringify(b.dataset) : '';
@@ -2854,8 +3057,8 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   let cashShown = 0, barSig = '';
   function hud() {
     hudEl.style.display = mode === 'play' && S && !ride.on ? '' : 'none'; if (mode !== 'play' || !S) return; const n = G.net(S), next = RANK.find(r => n < r), lo = RANK[RANK.indexOf(next) - 1] || Math.min(0, -S.debt); put('#h-rank', G.rank(n)); $('#h-bar').style.width = (next ? clamp((n - lo) / (next - lo), 0.02, 1) * 100 : 100) + '%'; put('#h-next', next ? `${short(next - n)} to ${G.rank(next)}` : 'Top of the city');
-    const b = best(), r = $('#h-race'); if (b && b.h && S.day > 1 && b.h[S.day - 1] !== undefined) { const d = worth() - b.h[S.day - 1]; r.textContent = `${d >= 0 ? '▲' : '▼'} ${short(Math.abs(d))} ${d >= 0 ? 'ahead of' : 'behind'} your best run`; r.className = d >= 0 ? 'up' : 'dn'; } else r.textContent = '';
-    put('#h-day', S.day === S.days ? 'Last day' : `Day ${S.day} of ${S.days}`); put('#h-bank', short(S.bank)); put('#h-debt b', short(S.debt)); $('#h-debt').classList.toggle('off', !S.debt); const u = unread(); put('#h-new', u || ''); $('#h-new').style.display = u ? '' : 'none';
+    const b = best(), r = $('#h-race'); if (b && b.h && !S.roam && S.day > 1 && b.h[S.day - 1] !== undefined) { const d = worth() - b.h[S.day - 1]; r.textContent = `${d >= 0 ? '▲' : '▼'} ${short(Math.abs(d))} ${d >= 0 ? 'ahead of' : 'behind'} your best run`; r.className = d >= 0 ? 'up' : 'dn'; } else r.textContent = '';
+    put('#h-day', Pg.dayName()); put('#h-bank', short(S.bank)); put('#h-debt b', short(S.debt)); $('#h-debt').classList.toggle('off', !S.debt); const u = unread(); put('#h-new', u || ''); $('#h-new').style.display = u ? '' : 'none';
     const vb = (q, x) => { $(q + '>i').style.height = clamp(x, 0, 1) * 100 + '%'; }; vb('#v-hp', S.hp / G.maxHp(S)); $('#v-hp').title = `Health ${S.hp} of ${G.maxHp(S)}`; for (const q of ['#v-heat', '#v-en']) $(q).style.display = S.sk ? '' : 'none'; if (S.sk) { vb('#v-heat', S.heat / 100); vb('#v-en', S.energy / G.maxEnergy(S)); $('#v-heat').title = `Heat ${Math.round(S.heat)} of 100. Big sales draw police.`; $('#v-en').title = `Energy ${S.energy} of ${G.maxEnergy(S)}`; $('#v-heat').classList.toggle('hot', S.heat > 60); }
     const goods = G.goods(S), ids = Object.keys(S.inv), sg = JSON.stringify([S.inv, S.day, S.at, G.capacity(S), G.used(S), S.sk && S.sk.charm.lv]); if (sg !== barSig) { barSig = sg; const cells = Math.max(6, Math.min(10, ids.length)); $('#bar').innerHTML = Array.from({ length: cells }, (_, i) => { const g = ids[i]; if (!g) return '<span class="slot"></span>'; const p = S.prices[g] ? G.sellPrice(S, g) : 0, d = p ? Math.round((p - S.cost[g]) * S.inv[g]) : 0; return `<button class="slot" data-a="held" data-g="${g}" aria-label="${goods[g].name}">${Pg.goodPic(g, 2)}<b>${S.inv[g]}</b>${p ? `<i class="${d > 0 ? 'g' : d < 0 ? 'r' : ''}"></i>` : ''}<span class="tip">${goods[g].name}<small>${p ? `Sells for ${usd(p)} here, ${d >= 0 ? 'up' : 'down'} ${short(Math.abs(d))}` : 'No buyers here today'}<br>Paid ${usd(S.cost[g])} each</small></span></button>`; }).join('') + `<span class="pk">${pic(P.pocket, 1)}${G.used(S)}/${G.capacity(S)}</span>`; }
     tut();
@@ -2877,10 +3080,10 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   /* ---------- what is in reach ---------- */
   let near = null;
   function reach() {
-    if (mode !== 'play' || V || busy || S.q.length || S.fight || S.over) return null; if (W.room) return { x: W.room.kx, y: W.room.keeper ? W.room.ky - 30 : 40, t: W.room.keeper && W.room.keeper.n ? `Talk to ${W.room.keeper.n}` : 'Open', go: () => menu(W.room.kind), k: 'E' };
+    if (mode !== 'play' || V || busy || S.q.length || S.fight || S.over) return null; if (W.room) return { x: W.room.kx, y: W.room.keeper ? W.room.ky - 30 : 40, t: W.room.keeper && W.room.keeper.n ? `Talk to ${W.room.keeper.n}` : W.room.kind === 'pad' ? 'Your place' : W.room.kind === 'unit' ? 'Your shop' : 'Open', go: () => menu(W.room.kind), k: 'E' };
     if (me.car) return { x: me.x, y: me.y - 34, t: me.car.v < 25 ? 'Get out' : '', go: () => W.useCar(), k: 'F', f: 1 }; const c = W.comer; if (c && c.here && Math.hypot(c.x - me.x, c.y - me.y) < 34) return { x: c.x, y: c.y - 34, t: `Trade with ${Pe.DEALERS[S.at].n}`, go: () => menu('dealer'), k: 'E' };
     let b = null, bd = 1; for (const s of W.place.spots) { const dx = Math.abs(s.x - me.x), dy = me.y - s.y, d = s.door || s.k === 'metro' || s.k === 'shut' ? dx < 15 && dy > -10 && dy < 24 ? .5 + dx / 60 : 9 : Math.hypot(dx, dy) / 30; if (d < bd) { bd = d; b = s; } }
-    if (b && (b.k !== 'crew' || S.sk)) { const T_ = { metro: S.day === S.days ? 'Cash out' : 'Take the Metro', dealer: b.door ? 'Go in' : `Trade with ${Pe.DEALERS[S.at].n}`, crew: `Talk to the ${G.CREWS[G.crewAt(S.at)].name}`, courts: 'Play handball', track: 'Run the hill', alley: 'Look around', burgers: 'Ask about work', shut: 'Closed' }; if (!(b.k === 'shut' || !allowed(b.k))) return { x: b.x, y: b.y - (b.door ? 46 : 40), t: T_[b.k] || 'Go in', go: () => use(b), k: 'E' }; if (b.door || b.k === 'shut') return { x: b.x, y: b.y - 46, t: 'Closed', go: () => use(b), k: '' }; }
+    if (b && (b.k !== 'crew' || S.sk)) { const T_ = { metro: S.day === S.days ? 'Cash out' : 'Take the Metro', dealer: b.door ? 'Go in' : `Trade with ${Pe.DEALERS[S.at].n}`, crew: `Talk to the ${G.CREWS[G.crewAt(S.at)].name}`, courts: 'Play handball', track: 'Run the hill', alley: 'Look around', burgers: 'Ask about work', shut: 'Closed', prop: b.id && S.roam ? !ES.mine(S, b.id) ? `For sale, ${usd(ES.value(S, b.id))}` : S.res === b.id ? 'Go home' : S.own[b.id].let ? ES.BY[b.id].k === 'home' ? 'Rented out' : 'Visit your tenant' : 'Go in' : '' }; if (!(b.k === 'shut' || !allowed(b.k))) return { x: b.x, y: b.y - (b.door ? 46 : 40), t: T_[b.k] || 'Go in', go: () => use(b), k: 'E' }; if (b.door || b.k === 'shut') return { x: b.x, y: b.y - 46, t: 'Closed', go: () => use(b), k: '' }; }
     let p = null, pd = 20; for (const o of W.peds) { const d = Math.hypot(o.x - me.x, o.y - me.y); if (d < pd && !o.cop && !o.down && !(o.scare > 0)) { pd = d; p = o; } } const car = W.nearCar();
     if (p && !(car && pd > 14)) return { x: p.x, y: p.y - 36, t: 'Talk', go: () => talkTo(p), k: 'E' }; if (car) return { x: car.x, y: car.y - 28, t: car.who === 'none' ? 'Get in' : 'Take this car', go: () => W.useCar(), k: 'F', f: 1 }; return null;
   }
@@ -2892,7 +3095,10 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   const doUse = () => { if (near && near.go) near.go(); }, doCar = () => { if (mode === 'play' && !V && !busy && !W.room) { if (W.useCar()) W.shake = 0; } };
 
   /* ---------- what the world tells us ---------- */
+  // the signs in front of properties: what they say depends on whose they are
+  const signs = {}, signOf = (t, c) => signs[t] || (signs[t] = Th.board(t, c)); let plant_, lamp_;
   Object.assign(W.hooks, {
+    extra: q => { if (mode !== 'play' || !S || !S.roam) return null; const o = ES.mine(S, q.sign || q.plus); if (q.plus) return !o || o.up < q.n ? null : q.lamp ? lamp_ || (lamp_ = Th.lantern()) : plant_ || (plant_ = Th.planter(3)); return !o ? signOf('For sale', '#c8453c') : S.res === q.sign ? signOf('Home', '#2f7a50') : o.let ? signOf('Rented', '#3f6fb0') : signOf('Yours', '#2f7a50'); },
     sound: k => { if (mode === 'play') A.play(k); }, door: s => { if (!busy && !V) use(s); }, exit: leaveRoom, came: () => { A.play('good'); toast(`${Pe.DEALERS[S.at].n} is here.`); }, lost: () => { toast('You lost the police.', 'up'); A.music(W.hour > 19 ? 'night' : 'day'); },
     leave: () => { if (S.day >= S.days) { W.turnBack(); return toast('It is the last day. Cash out at the Metro.', 'dn'); } if (W.stars > 0) { W.stars = 0; toast('You left the police behind.', 'up'); } open('metro', { drive: true, to: null }); },
     crime: n => { S.heat = clamp(S.heat + n * 4, 0, 100); A.music('chase'); hud(); }, hurt: n => { if (S.sk) S.karma = clamp(S.karma - n, -100, 100); },
@@ -2905,7 +3111,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
   }
   const ON = {
     close, phone() { open('phone'); }, citymap() { open('map'); }, pause() { open('pause'); }, open(d) { open(d.k, { from: d.from }); },
-    back() { const p = Pg.PAGES[V.k](), b = p.back; if (b === 'turn') return close(); if (b === 'title') { V = X.V = null; A.play('close'); return render(); } V = Object.assign({ k: b, n: 0 }); X.V = V; A.play('close'); render(true); },
+    back() { const p = Pg.PAGES[V.k](), b = p.back; if (b === 'turn') return close(); if (b === 'title') { V = X.V = null; A.play('close'); return render(); } V = Object.assign({ k: b, n: 0, id: V.id, from: V.k === 'sellit' ? V.from : undefined }); X.V = V; A.play('close'); render(true); },
     trade(d) { const far = !S.prices[d.g] && !S.inv[d.g]; open('trade', { g: d.g, side: S.inv[d.g] ? 'sell' : 'buy', far }); V.n = Pg.limit(); render(); }, held(d) { if (busy || V) return; const c = W.comer && W.comer.here || near && /Trade/.test(near.t) || W.room && W.room.kind === 'dealer'; if (c) { open('market'); ON.trade(d); } else { A.play('no'); toast('Find a dealer to sell this. Text one from your phone and they come to you.'); } },
     quick(d) { const n = d.w === 'sell' ? G.maxSell(S, d.g) : G.maxBuy(S, d.g); if (d.w === 'sell' ? sell(d.g, n) : buy(d.g, n)) render(); }, sellall() { const w = Pg.winners(); w.forEach((g, i) => setTimeout(() => { if (S && !S.over) { sell(g, G.maxSell(S, g)); if (i === w.length - 1) render(); } }, i * 130)); },
     side(d) { const bet = V.n; V.side = d.s; V.n = V.k === 'casino' ? bet : 0; if (!['bank', 'casino'].includes(V.k) && d.s !== 'sbuy' && d.s !== 'borrow') V.n = Pg.limit(); A.play('tap'); render(); }, pick(d) { V.g = d.g; V.n = Pg.limit(); A.play('tap'); render(); },
@@ -2914,6 +3120,15 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     work(d) { if (act({ t: 'work', at: d.at }, 'sell')) { V.note = `Shift done. ${usd(S.last.pay)} earned.`; W.coins(8); render(); } },
     crewdo(d) { const a = { t: d.t }; if (d.i !== undefined) a.i = +d.i; if (d.n) a.n = +d.n; if (act(a, { part: 'buy', tribute: 'good', lab: 'good', collect: 'good' }[d.t] || 'tap')) { V.note = S.last.note; if (d.t === 'lab') V.b = S.lab.lv - 1; render(d.t !== 'part'); } }, toss(d) { if (act({ t: 'toss', i: +d.i }, 'tap')) render(); },
     labset(d) { V[d.f] = +d.i; V.note = ''; A.play('tap'); render(); }, labadd(d) { V.mix.push(+d.i); V.note = ''; A.play('coin'); render(); }, labundo() { V.mix.pop(); render(); }, cook() { if (act({ t: 'cook', b: V.b, mix: V.mix, how: V.how }, 'good')) { V.note = S.last.note; V.mix = []; render(true); } },
+    estate(d) { open('estate', { id: d.id, from: d.from }); }, box(d) { open('box', { id: d.id }); }, sellit(d) { open('sellit', { id: d.id, from: V.from }); },
+    prop(d) { // everything you can do with a property
+      const id = d.id, p = ES.BY[id], o = ES.mine(S, id), was = o && ES.value(S, id), paid = o && o.paid, from = V.from; if (!act({ t: d.t, id }, { pbuy: 'sell', pfix: 'good', psell: 'sell' }[d.t] || 'tap')) return A.play('no');
+      if (d.t === 'pbuy') { pop(p.k === 'home' ? 'New home!' : 'New building!', 'big'); A.play('rank'); W.coins(30); V.note = p.k === 'shop' ? `It is yours. A tenant pays ${usd(ES.rent(S, id))} every day.` : S.res === id ? `Welcome home. You now have ${G.maxEnergy(S)} energy a day.` : `It is yours. A tenant pays ${usd(ES.rent(S, id))} every day.`; }
+      if (d.t === 'pfix') { pop(`Worth ${short(ES.value(S, id) - was)} more`, 'win'); V.note = p.k === 'home' && !o.let ? 'It looks better already.' : `Rent is now ${usd(ES.rent(S, id))} a day.`; } if (d.t === 'plive') V.note = `You live here now, with ${G.maxEnergy(S)} energy a day.`; if (d.t === 'plet') V.note = o.let ? `A tenant moves in and pays ${usd(ES.rent(S, id))} a day.` : 'The tenant moves out.';
+      if (d.t === 'psell') { const g = ES.sellPrice(S, id) && Math.floor(was * (1 - ES.FEE)) - paid; pop(`${g < 0 ? '-' : '+'}${usd(Math.abs(g))}`, g < 0 ? 'lose' : 'win'); W.coins(20); V = X.V = null; if (W.room) { W.outside(); fit(); A.inside(false); spotAt = null; } else if (from) return open('property'); }
+      if (W.room && W.room.id === id && V) { const k = me.x, y = me.y; if (p.k === 'home' && o && o.let) { W.outside(); fit(); A.inside(false); spotAt = null; } else { const back = me.back; W.room = R.build(W.room.kind, { t: p.t, up: S.own[id].up, let: S.own[id].let, id, at: S.at, seed: p.price / 100 }); me.back = back; me.x = k; me.y = y; } }
+      render(true);
+    }, sleep() { if (W.room) { W.room = null; A.inside(false); spotAt = null; fit(); } travel(S.at); },
     stock(d) { open('stock', { i: +d.i, side: S.port[d.i] ? 'ssell' : 'sbuy' }); }, deed(d) { if (!act({ t: d.t }, 'tap')) return; const l = S.last; V.note = d.t === 'rob' ? (l.win ? `You get ${usd(l.n)}. They don't chase you.` : 'They fight back. You lose 15 health.') : d.t === 'donate' ? `${usd(l.n)} buys a lot of soup.` : 'Forty bowls served. Someone calls you sweetheart.'; A.play(d.t === 'rob' ? (l.win ? 'coin' : 'hit') : 'good'); render(); },
     wrestle() { if (act({ t: 'wrestle' })) { V.note = S.last.win ? `You win ${usd(S.last.n)}.` : `Your arm hits the table. ${usd(S.last.n)} gone.`; A.play(S.last.win ? 'good' : 'bad'); render(); } },
     confirm() {
@@ -2921,6 +3136,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
       if (k === 'stock') { const b = V.side === 'sbuy', gain = b ? 0 : Math.round((G.stockPrice(S, V.i) - S.portCost[V.i]) * n); if (act({ t: V.side, i: V.i, n }, b ? 'buy' : 'sell')) { V.note = `${b ? 'Bought' : 'Sold'} ${n.toLocaleString('en-US')} ${n > 1 ? 'shares' : 'share'}.`; if (!b) pop(`${gain < 0 ? '-' : '+'}${usd(Math.abs(gain))}`, gain < 0 ? 'lose' : 'win'); V.n = 0; render(); } return; }
       if (k === 'deal') { if (act({ t: 'deal', n }, 'buy')) { V = X.V = { k: 'crew', n: 0, note: S.last.note }; render(true); } return; }
       if (k === 'casino') { if (act({ t: 'bet', on: V.side, n })) { const l = S.last; V.hit = l.hit; V.note = ''; V.pending = `${l.hit[0].toUpperCase() + l.hit.slice(1)}. ${l.win ? `You win ${usd(l.n)}.` : `You lose ${usd(l.n)}.`}`; V.n = Math.min(n, Pg.limit()); wheelTo = Pg.landing(l.hit); wheelT = now(); A.play('spin'); render(); } return; }
+      if (k === 'box') { if (act({ t: V.side === 'in' ? 'pput' : 'ptake', id: V.id, g: V.g, n }, 'buy')) { V.n = 0; if (!(V.side === 'in' ? S.inv : S.own[V.id].inv)[V.g]) V.g = null; render(); } return; }
       const a = k === 'bank' ? { t: V.side === 'in' ? 'deposit' : 'withdraw', n } : k === 'shark' ? { t: V.side, n } : { t: V.side === 'in' ? 'stash' : 'unstash', g: V.g, n }; if (act(a, 'buy')) { if (k === 'shark' && !S.debt) { pop('Debt paid off', 'big'); A.play('rank'); } if (k === 'stash') { V.n = 0; if (!(V.side === 'in' ? S.inv : S.stash)[V.g]) V.g = null; } else V.n = 0; render(); }
     },
     do(d) { const a = { t: d.t }; if (d.i !== undefined) a.i = +d.i; if (act(a, 'buy')) { V.note = { home: 'Welcome home.', bag: 'Lighter already.', gun: 'Be careful with that.', hire: 'One more pair of hands.' }[d.t] || ''; render(); } },
@@ -2933,7 +3149,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     },
     mark(d) { V = X.V = null; if (W.room) W.outside(), fit(), A.inside(false), spotAt = null; const x = +d.x, y = +d.y + 10; W.way = { x, y }; if (!me.car) W.go(x, y); A.play('tap'); render(); },
     zoom(d) { zoom(+d.d); }, full() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); setTimeout(render, 300); }, toggle(d) { D.set[d.s] = !D.set[d.s]; if (d.s === 'hints' && D.set.hints) { D.done = 0; D.tut = Math.min(D.tut, 5); } if (d.s === 'night') { W.late = D.set.night ? 26 : 16.5; W.hour = Math.min(W.hour, W.late); } A.play('tap'); save(); render(); }, hush() { D.done = 1; save(); hud(); },
-    title() { title(); }, drop() { S = X.S = null; title(); }, resume() { play(); }, mode(d) { D.mode = d.m; A.play('tap'); save(); render(); }, new() { start(D.mode); }, daily() { start('daily'); }, again() { start(S.daily ? 'daily' : S.mode === 'classic' ? 'classic' : S.days > 30 ? 'long' : 'modern'); },
+    title() { title(); }, drop() { S = X.S = null; title(); }, resume() { load('roam'); if (S) play(); }, timed() { load('timed'); if (S) play(); }, run(d) { start(d.m); }, new() { start('roam'); }, daily() { start('daily'); }, again() { start(S.roam ? 'roam' : S.daily ? 'daily' : S.mode === 'classic' ? 'classic' : S.days > 30 ? 'long' : 'modern'); },
     copy(d, b) { const t = `Crosstown${S.daily ? ' daily ' + S.daily : ''}: ${usd(S.over.net)}, ${G.rank(S.over.net)}, score ${G.score(S.over.net)}/100`, ok = v => { b.textContent = v ? 'Copied' : "Couldn't copy"; }; navigator.clipboard ? navigator.clipboard.writeText(t).then(() => ok(1), () => ok(0)) : ok(0); }
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { if (busy) return; ON[b.dataset.a](b.dataset, b); } else if (e.target.classList.contains('veil') && !$('.lock', ui) && !$('.talk', ui) && mode === 'play') close(); else if ($('#type')) $('#type').dataset.all = 1; });
@@ -2951,6 +3167,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     if (e.ctrlKey || e.metaKey || e.altKey) return; keys = true; A.wake(); const c = e.code, typing = document.activeElement && document.activeElement.id === 'amount';
     if (ui.innerHTML) {
       const lock = $('.lock, .talk', ui); if (c === 'Escape' || (c === 'Backspace' && !typing)) { e.preventDefault(); if (V && !lock) return c === 'Backspace' && $('.bk', ui) || $('.bk', ui) && V.from === 'title' ? ON.back() : mode === 'title' ? ON.back() : close(); return; }
+
       if (V && !typing) { if (c === 'KeyQ' && V.k === 'market') { const g = document.activeElement.closest && document.activeElement.closest('.good'), b = g && $('[data-a=quick]', g) || $('.good [data-a=quick]:not(:disabled)', ui); if (b && !b.disabled) b.click(); return; } if (c === 'KeyX' && V.k === 'market') { const b = $('[data-a=sellall]', ui); if (b && !b.disabled) b.click(); return; } if (V.k === 'metro' && /^Digit[1-8]$/.test(c)) { const i = +c[5] - 1; if (G.placeIds(S).includes(i)) ON.stop({ i }); return; } if ((c === 'KeyT' || c === 'KeyM') && $('.phone', ui)) return close(); }
       const L = focusable(), i = L.indexOf(document.activeElement), dir = c === 'ArrowDown' || c === 'KeyS' && !typing ? 1 : c === 'ArrowUp' || c === 'KeyW' && !typing ? -1 : 0, sd = c === 'ArrowRight' || c === 'KeyD' && !typing ? 1 : c === 'ArrowLeft' || c === 'KeyA' && !typing ? -1 : 0;
       if (dir || (sd && document.activeElement.type !== 'range')) { if (typing && sd) return; e.preventDefault(); if (e.repeat && !dir) return; const cur = L[i], r = cur && cur.getBoundingClientRect(); let n = null; if (r) { let bd = 1e9; const cx = r.left + r.width / 2, cy = r.top + r.height / 2; for (const b of L) { if (b === cur) continue; const q = b.getBoundingClientRect(), dx = clamp(cx, q.left, q.right) - cx, dy = q.top + q.height / 2 - cy, a = dir ? dy * dir : (q.left + q.width / 2 - cx) * sd, o = dir ? Math.abs(dx) : Math.abs(dy); if (a > 4) { const s = a + o * 3; if (s < bd) { bd = s; n = b; } } } } if (!r) n = L[0]; if (n) { n.focus(); n.scrollIntoView({ block: 'nearest' }); A.play('move'); } return; }
@@ -2990,7 +3207,7 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
     if (mode === 'play' && !ride.on) { labels(); drawFight(); drawWheel(); if ((slow += dt) > .25) { slow = 0; clock(); if (D.tut === 5) tut(); if (!W.stars && !W.frozen) A.music(W.hour > 19 ? 'night' : 'day'); } if (cashShown !== S.cash) { const d = S.cash - cashShown; cashShown = Math.abs(d) < 3 ? S.cash : cashShown + Math.trunc(d * Math.min(1, dt * 9)) + Math.sign(d); put('#h-cash', Math.max(0, cashShown).toLocaleString('en-US')); } } else $('#prompt').style.display = 'none';
   }
   let slow2 = 0;
-  root.Play = { get S() { return S; }, get V() { return V; }, get D() { return D; }, get mode() { return mode; }, get busy() { return busy; }, W, use, open, close, render, travel, start, ON };
+  root.Play = { get S() { return S; }, get V() { return V; }, get D() { return D; }, get mode() { return mode; }, get busy() { return busy; }, peek, W, use, open, close, render, travel, start, ON };
   A.set({ fx: D.set.fx, music: D.set.music }); hudBuild(); fit(); title(); $('#load').remove(); requestAnimationFrame(frame);
 })(window);
 </script>

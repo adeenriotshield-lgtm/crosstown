@@ -88,6 +88,36 @@
     });
     const oc = outline(c, K); return { c: oc, lit: mk(w + 2, H + 2, g => g.drawImage(L0, 1, 1)), x: w / 2 | 0, y: H, w: w - 8, h: 34, tall: 1 };
   }
+  const tiles = (g, x, y, w, h, r, slope = .28) => { const cut = q => Math.max(0, Math.round((h * .8 - q) * slope)); for (let q = 0; q < h; q++) box(g, x + cut(q), y + q, w - cut(q) * 2, 1, r); for (let q = 2; q < h - 2; q += 5) for (let i = (q % 2) * 3 - 2; i < w; i += 6) { const e = cut(q); if (i > e && i < w - e - 5) { box(g, x + i, y + q, 5, 1, sh(r, .9)); box(g, x + i, y + q + 3, 5, 1, sh(r, -1)); box(g, x + i + 5, y + q, 1, 4, sh(r, -1.2)); } } box(g, x + cut(0), y, w - cut(0) * 2, 2, sh(r, 1.2)); box(g, x, y + h - 3, w, 3, sh(r, -1.6)); };
+  const rail = (g, x, y, w, c = '#f6f0e2') => { box(g, x, y, w, 2, c); box(g, x, y + 9, w, 2, sh(c, -.8)); for (let i = 0; i < w; i += 4) box(g, x + i, y + 2, 2, 7, c); box(g, x, y + 11, w, 2, 'rgba(40,16,60,.3)'); };
+  /** The bigger homes: two floors, and with size a tower, a balcony, wings and columns. t: 2 family house, 3 villa, 4 mansion */
+  function manor(o) {
+    const f = rng(o.seed || 1), t = o.t, w = o.w, wall = o.wall, r = o.roof, trim = '#f6f0e2', rf = t > 3 ? 44 : 36, H = rf + 66 + (t > 2 ? 10 : 0), L0 = mk(w, H), mid = w >> 1;
+    const c = mk(w, H, g => {
+      const L = L0.getContext('2d'), top = H - 66, win = (x, y, ww = 14, h = 16, e = 0) => window_(g, L, x | 0, y | 0, ww, h, trim, f, e);
+      wallTex(g, 5, top - 4, w - 10, 70, wall, o.style || 'stucco', f); g.fillStyle = 'rgba(40,16,70,.2)'; g.fillRect(w - 10, top, 5, 66); g.fillRect(5, top, w - 10, 5); box(g, 5, top + 31, w - 10, 3, trim); box(g, 5, top + 34, w - 10, 1, sh(wall, -1.4));
+      tiles(g, 0, top - rf, w, rf, r); box(g, w - 30, top - rf - 2, 10, 14, '#b88a70'); box(g, w - 31, top - rf, 12, 3, '#d8b098'); if (t > 3) { box(g, 20, top - rf - 2, 10, 14, '#b88a70'); box(g, 19, top - rf, 12, 3, '#d8b098'); }
+      const n = t === 2 ? 3 : t === 3 ? 5 : 8; for (let i = 0; i < n; i++) { const x = 5 + (w - 10) * (i + .5) / n - 7; if (Math.abs(x + 7 - mid) > (t > 2 ? 24 : 8) || t === 2) win(x, top + 9); if (Math.abs(x + 7 - mid) > 18) win(x, H - 27, 14, 16, 'box'); }
+      if (t > 2) { // the middle comes forward
+        const m = t > 3 ? 74 : 56, x = mid - m / 2; wallTex(g, x, top - 6, m, 72, sh(wall, .5), o.style || 'stucco', f); box(g, x, top - 6, 1, 72, sh(wall, 1.4)); box(g, x + m - 3, top - 6, 3, 72, sh(wall, -.8));
+        for (let i = 0; i < 22; i++) box(g, mid - (m / 2 + 4) * (i + 1) / 22, top - 28 + i, (m + 8) * (i + 1) / 22, 1, i > 19 ? trim : i % 5 === 4 ? sh(r, -1) : r); for (let i = 0; i < 22; i++) { box(g, mid - (m / 2 + 4) * (i + 1) / 22, top - 28 + i, 3, 1, trim); box(g, mid + (m / 2 + 4) * (i + 1) / 22 - 3, top - 28 + i, 3, 1, trim); }
+        if (t > 3) { oval(g, mid - 1, top - 14, 5, 5, trim); oval(g, mid - 1, top - 14, 3, 3, '#ffd85a'); } for (const q of [-1, 0, 1]) { const X0 = mid - 6 + q * (m / 3.2); arch(g, L, X0 | 0, top + 2, 12, 24); }
+        rail(g, x - 2, top + 20, m + 4); if (t > 3) for (let i = 0; i < 4; i++) { const X0 = x + 2 + i * (m - 10) / 3; box(g, X0, top + 34, 6, 32, trim); box(g, X0 + 4, top + 34, 2, 32, sh(trim, -.8)); box(g, X0 - 1, top + 33, 8, 3, sh(trim, .8)); box(g, X0 - 1, H - 3, 8, 3, sh(trim, -.4)); }
+      } else rail(g, mid - 18, top + 24, 36);
+      door(g, L, mid - 9, H - 32, o.door || '#7a4a30'); box(g, mid - 16, H - 2, 32, 2, '#d8cbb4'); for (const q of [-17, 15]) { box(g, mid + q, H - 27, 3, 5, '#ffd85a'); box(L, mid + q - 1, H - 28, 5, 7, '#fff2b0'); }
+      g.fillStyle = K; for (const x of [4, w - 5]) g.fillRect(x, top, 1, 66);
+    });
+    return { c: outline(c, K), lit: mk(w + 2, H + 2, g => g.drawImage(L0, 1, 1)), x: w / 2 | 0, y: H, w: w - 8, h: 44, tall: 1, glow: t > 2 ? '#ffd890' : 0 };
+  }
+  /** What a property looks like (p is a line of the list in property.js). w: the room there is for it. */
+  function estate(p, w) {
+    const s = [...p.id].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7), q = (a, i) => a[(s >>> i) % a.length], roof = q(['#c8583c', '#4f7a8a', '#b06a48', '#7a5a7a', '#3f7a6a'], 3), wall = q(['#f0dcb8', '#e8b8a0', '#b8d4c8', '#f0e4d0', '#e8cc88', '#c8c8e0'], 5), dr = q(['#3f7a8a', '#a8503c', '#d8a03c', '#4f7a4a'], 7); let t;
+    if (p.tall) t = p.k === 'home' ? building({ w: Math.min(w, p.t > 3 ? 120 : 126), n: p.tall, wall: p.t > 3 ? '#7ab0c0' : '#b8604a', style: p.t > 3 ? 'glass' : 'brick', seed: s % 999, tank: p.t < 4, plain: 1, roof: p.t > 3 ? '#5f9a56' : '#8a7a86', door: '#c8a03c', trim: '#f6e8c8' }) : building({ w: 150, n: p.tall, wall: '#5f88a8', style: 'glass', seed: s % 999, shop: { k: 'office', name: p.name, c: p.c }, trim: '#f6e8c8' });
+    else if (p.k === 'home') { if (p.t === 1) { t = house({ w: Math.min(w, 100), wall, roof, seed: s % 999, flip: s & 8, door: dr, style: s & 4 ? 'siding' : 'stucco' }); t.dx = (Math.min(w, 100) * (s & 8 ? .3 : .62) | 0) - (Math.min(w, 100) >> 1); } else t = manor({ t: p.t, w: p.t === 2 ? Math.min(w, 108) : p.t === 3 ? 156 : 212, wall: p.t > 3 ? '#f4ead8' : wall, roof, seed: s % 999, door: dr }); }
+    else if (p.type === 'Warehouse') t = building({ w: 200, n: 1, wall: '#8aa0a8', style: 'metal', seed: s % 999, shop: { k: 'stash', name: 'Pier 9', c: p.c }, rd: 40 });
+    else t = building({ w: Math.min(w, 128), n: p.t, wall: q(['#c87a5a', '#e0c8a0', '#a85a48', '#8fb0a8'], 4), style: q(['brick', 'deco', 'stucco'], 6), seed: s % 999, shop: { k: 'shop', name: p.name, c: p.c } });
+    return t;
+  }
   const lm = (w, h, fn, bw, bh, more) => { const L = mk(w, h), c = mk(w, h, g => fn(g, L.getContext('2d'), rng(w))); return { c: outline(c, K), lit: mk(w + 2, h + 2, g => g.drawImage(L, 1, 1)), x: w / 2 | 0, y: h, w: bw, h: bh, tall: 1, ...more }; };
   const arch = (g, L, x, y, w, h, c = '#2c4860') => { oval(g, x + w / 2 - .5, y + w / 2, w / 2 - .5, w / 2, c); box(g, x, y + w / 2, w, h - w / 2, c); if (L) { oval(L, x + w / 2 - .5, y + w / 2, w / 2 - .5, w / 2, '#ffdf90'); box(L, x, y + w / 2, w, h - w / 2, '#ffdf90'); } };
   const LAND = {
@@ -122,5 +152,5 @@
       const c = '#e04a3c'; box(g, 4, 36, 96, 51, '#fff2d8'); box(g, 4, 62, 96, 25, c); for (let x = 4; x < 100; x += 8) for (let y = 74; y < 87; y += 4) if ((x / 8 + y / 4 | 0) % 2) box(g, x, y, 8, 4, '#f4efe6'); box(g, 10, 44, 84, 18, '#4a2a3a'); box(L, 10, 44, 84, 18, '#ffdf90'); box(g, 6, 61, 92, 3, '#d8d0c8'); awning(g, 0, 32, 104, c); for (const q of [g, L]) { oval(q, 52, 16, 26, 12, '#e8a850'); box(q, 26, 16, 53, 4, '#6aa84a'); box(q, 28, 19, 49, 5, '#7a4028'); box(q, 27, 23, 51, 2, '#ffd85a'); box(q, 28, 25, 49, 7, '#d8963c'); for (const [x, y] of [[40, 8], [50, 6], [60, 9], [46, 11], [66, 12]]) box(q, x, y, 2, 2, '#fff2c8'); } g.drawImage(root.People.walker({ skin: '#e3b088', hair: '#5b3420', top: '#f4efe6', style: 'paper', apron: '#e04a3c' }).down[0], 0, 0, 20, 18, 42, 44, 20, 18); label(g, 'BURGERS', 52, 66, '#fff2b0', 1); }, 100, 34, { glow: '#ffb070' }),
     trailhead: () => T.O(90, 66, g => { const c = '#9a6a42'; for (const x of [4, 78]) { box(g, x, 6, 8, 59, c); box(g, x + 6, 6, 2, 59, sh(c, -1.4)); box(g, x - 3, 56, 14, 9, '#a8a0a0'); } box(g, 0, 8, 90, 18, sh(c, .3)); box(g, 0, 8, 90, 2, sh(c, 1.4)); box(g, 0, 23, 90, 3, sh(c, -1.4)); label(g, 'HIKING TRAIL', 45, 14, '#fff2d0'); }, 0, 0)
   };
-  root.Buildings = { building, house, LAND, GH, FH };
+  root.Buildings = { building, house, estate, LAND, GH, FH };
 })(window);

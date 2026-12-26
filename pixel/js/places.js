@@ -1,7 +1,7 @@
 /* The eight neighborhoods: what the ground is, what stands where, and where people and cars can go. Tiles are 16 pixels. */
 (function (root) {
   'use strict';
-  const { mk, rng, rgb, sh, mix, box, dot, oval, line, h2, noise, label } = root.Paint, T = root.Things, B = root.Buildings;
+  const { mk, rng, rgb, sh, mix, box, dot, oval, line, h2, noise, label } = root.Paint, T = root.Things, B = root.Buildings, ES = root.Estate;
   const TS = 16, W = 92, GRASS = 0, WALK = 1, ROAD = 2, SAND = 3, DIRT = 4, PLAZA = 5, WOOD = 6, WATER = 7, YARD = 8, COURT = 9;
   const V = [18, 70], RW = 4, MAIN = 24, MH = 5, BACK = 46; // road positions in tiles
   const ROW = 336; // where the shop fronts stand
@@ -83,7 +83,7 @@
   const kept = new Map();
   function build(at) {
     if (kept.has(at)) return kept.get(at);
-    const coast = COAST[at], H = coast ? 78 : 64, kind = new Uint8Array(W * H), look = LOOK[at], f = rng(100 + at * 17), objs = [], spots = [], flat = [], lights = [], parked = [], hangs = [];
+    const coast = COAST[at], H = coast ? 78 : 64, kind = new Uint8Array(W * H), look = LOOK[at], f = rng(100 + at * 17), objs = [], spots = [], flat = [], lights = [], parked = [], hangs = [], mine = ES.LIST.filter(p => p.at === at), dyn = [];
     const fill = (x, y, w, h, k) => { for (let j = Math.max(0, y); j < Math.min(H, y + h); j++) for (let i = Math.max(0, x); i < Math.min(W, x + w); i++) kind[j * W + i] = k; };
     const C4 = 4, SW = W * 4, solid = new Uint8Array(SW * H * 4);
     const block = (x, y, w, h) => { for (let j = Math.floor(y / 4); j < Math.ceil((y + h) / 4); j++) for (let i = Math.floor(x / 4); i < Math.ceil((x + w) / 4); i++) if (i >= 0 && j >= 0 && i < SW && j < H * 4) solid[j * SW + i] = 1; };
@@ -93,6 +93,11 @@
     // clear of anything already standing there
     const open = (x, y, r = 14) => { for (let j = y - r; j <= y + 4; j += 4) for (let i = x - r; i <= x + r; i += 4) { if (i < 4 || j < 4 || i > W * 16 - 4 || j > H * 16 - 4 || solid[(j >> 2) * SW + (i >> 2)] || kind[(j >> 4) * W + (i >> 4)] === ROAD || kind[(j >> 4) * W + (i >> 4)] === WATER) return false; } return spots.every(s => Math.hypot(s.x - x, s.y - y) > 34); };
     const scatter = (x0, y0, x1, y1, n, fn, r) => { for (let i = 0, k = 0; i < n * 8 && k < n; i++) { const x = f.int(x0, x1), y = f.int(y0, y1); if (kind[(y >> 4) * W + (x >> 4)] === GRASS && open(x, y, r)) { fn(x, y); k++; } } };
+
+    // a property: the way in, the sign in front of it (drawn by the world, since it changes), and what fixing it up adds
+    const own = (p, x, y, w) => { spot('prop', x, y + 6, p.name, { door: 1, id: p.id }); dyn.push({ sign: p.id, x: x + 31, y: y + 12 }); for (const [n, d] of [[1, -1], [2, 1]]) dyn.push({ plus: p.id, n, x: x + d * (d > 0 ? 54 : 36), y: y + 3 }); dyn.push({ plus: p.id, n: 3, x: x - 17, y: y + 8, lamp: 1 }, { plus: p.id, n: 3, x: x + 17, y: y + 8, lamp: 1 }); };
+    // a corner lot with one big place on it, and a garden round homes
+    const lot = (x0, x1, y, fn) => { const p = mine.find(p => p.lot && p.y === y && p.x > x0 && p.x < x1); if (!p) return fn && fn(); const x = (x0 + x1) >> 1, t = B.estate(p, 200); put(t, x, y); own(p, x + (t.dx || 0), y, t.w); const e = t.w / 2 + 6; if (p.k === 'home' && !p.tall) for (const s of [-1, 1]) { const room = (x1 - x0) / 2 - e, k = Math.floor(room / 16) * 16; if (k >= 16) put(T.hedge(k), x + s * (e + k / 2), y); if (room > 30) { plant(x + s * (e + room / 2), y - 40); put(T.flowers(3 + s), x + s * (e + 12), y - 14); } } else for (const s of [-1, 1]) put(T.planter(s + 4), x + s * (e + 14), y); };
 
     // pavements, then roads on top
     const vEnd = coast ? BACK + RW : H;
@@ -112,7 +117,7 @@
         if (k === 'cityhall') { const L = B.LAND.cityhall(), X = x + dir * 86; put(L, X, ROW); spot('office', X, ROW + 6, 'City office', { door: 1 }); x += dir * 176; continue; }
         const X = x + dir * w / 2, n = k === 'dealer' ? Math.min(2, look.floors[1]) : f.int(look.floors[0], look.floors[1]), port = k === 'lab';
         put(B.building({ w: w - 2, n: at === 7 && k !== 'homes' ? 1 : k === 'homes' ? 2 : n, wall: port ? '#7a8f98' : look.walls[spots.length % look.walls.length], style: port ? 'metal' : look.styles[(spots.length + 1) % look.styles.length], seed: at * 31 + spots.length * 7, tank: at === 3 || at === 0 ? spots.length % 2 : 0, board: !k && at !== 3 ? [name, c] : 0, shop: { k: k || 'shop', name, c } }), X, ROW);
-        if (k) spot(k, X, ROW + 6, name, { door: 1 }); else spot('shut', X, ROW + 6, name);
+        const p = !k && mine.find(p => p.shut === name); if (k) spot(k, X, ROW + 6, name, { door: 1 }); else if (p) own(p, X, ROW, w); else spot('shut', X, ROW + 6, name);
         x += dir * w;
       }
       return x;
@@ -127,13 +132,15 @@
     let most = 9; const one = w => ({ w, n: Math.min(most, f.int(look.floors[0], look.floors[1]) + (at === 3 ? 1 : 0)), wall: f.pick(look.walls), style: f.pick(look.styles), seed: f.int(1, 9999), shut: f.chance(.35), tank: f.chance(.3), roof: f.pick(['#8a7a86', '#9a8078', '#7a8088']), door: f.pick(['#a8503c', '#3f7a8a', '#4f7a4a', '#7a5bb0']) });
     const homes = (x0, x1, y) => { for (let x = x0; x + 96 <= x1; x += 118) { const w = f.pick([92, 104]); put(B.house({ w, wall: f.pick(look.walls), roof: f.pick(['#c8583c', '#b06a48', '#8a6a7a', '#c87a4a']), seed: f.int(1, 999), flip: f.chance(.5), door: f.pick(['#3f7a8a', '#a8503c', '#d8a03c', '#4f7a4a']) }), x + 54, y); const px = x + 54; put(T.bush(f.int(1, 6)), px - w / 2 + 6, y + 6); put(T.mailbox(), px + w / 2 + 6, y + 10); } };
     if (at === 1) { put(B.LAND.theatre(), 1344, ROW); fillRow(4, 252, ROW); put(B.LAND.hill(), 736, 236, { back: 1 }); }
-    else if (at === 2) { for (const [a, b] of [[8, 248], [1220, 1464]]) { scatter(a, 40, b, ROW - 12, 11, plant, 16); scatter(a, 60, b, ROW - 8, 9, (x, y) => put(T.bush(f.int(1, 6)), x, y), 10); } }
-    else { fillRow(4, 252, ROW); fillRow(1220, 1468, ROW); }
+    else if (at === 2) { lot(1220, 1468, ROW); for (const [a, b] of [[8, 248], [1220, 1464]]) { scatter(a, 40, b, ROW - 12, 11, plant, 16); scatter(a, 60, b, ROW - 8, 9, (x, y) => put(T.bush(f.int(1, 6)), x, y), 10); } }
+    else for (const [a, b] of [[4, 252], [1220, 1468]]) lot(a, b, ROW, () => fillRow(a, b, ROW));
     // the far side of the block, behind the shops
     if (at !== 2) for (const [a, b] of [[4, 252], [388, 1084], [1220, 1468]]) { if (at === 1 && a === 388) { scatter(a, 60, b, 190, 0, plant); continue; } if (at === 3) { most = 1; fillRow(a, b, 128); most = 9; } else if (at === 7) { for (let x = a + 46; x + 40 < b; x += 90) if (f.chance(.7) && Math.abs(x - 520) > 70) put(T.container(f.pick(['#d95d4a', '#3f7fb0', '#e8a03c', '#4f9a6a', '#7a5bb0'])), x, 100); } else homes(a + 4, b, 122); scatter(a + 14, 40, b - 14, ROW - 100, (b - a) / 60 | 0, plant, 16); }
     else scatter(720, 40, 1080, 220, 16, plant, 15);
     most = 3;
-    if (at === 0 || at === 6) { homes(6, 252, 690); homes(1220, 1468, 690); } else if (at === 2) for (const [a, b] of [[8, 248], [1220, 1464]]) scatter(a, 520, b, 690, 9, plant, 16); else { fillRow(4, 252, 700); fillRow(1220, 1468, 700); }
+    for (const [a, b] of [[4, 252], [1220, 1468]]) if (at === 0 || at === 6) lot(a, b, 690, () => homes(a + 2, b, 690)); else if (at === 2) { lot(a, b, 690); scatter(a + 4, 520, b - 4, 690, 9, plant, 16); } else lot(a, b, 700, () => fillRow(a, b, 700));
+    // the other properties take the place of a building in their row
+    const took = new Set(); for (const p of mine) if (!p.lot && !p.shut) { let o = null; for (const q of objs) if (q.t.tall && q.y === p.y && !took.has(q) && (!o || Math.abs(q.x - p.x) < Math.abs(o.x - p.x))) o = q; const t = B.estate(p, o.t.c.width - 2); took.add(o); o.t = t; own(p, o.x + (t.dx || 0), p.y, t.w); }
     // the block across from the Metro: every neighborhood keeps its best thing here. Pixels 384 to 1088 across, 496 to 704 down.
     const path = (x, y, w, h, k = PLAZA) => fill(x, y, w, h, k);
     if (at === 0) { path(24, 31, 44, 13); fill(25, 32, 12, 11, GRASS); fill(56, 32, 11, 11, GRASS); put(T.kiosk(), 736, 612); fill(39, 34, 0, 0, 0); fill(26, 33, 10, 9, COURT); put(T.hoopwall(), 496, 556); spot('courts', 496, 590, 'Handball courts'); flat.push(['court', 418, 560, 156, 108]); put(T.statue(), 940, 640); for (const x of [650, 820]) { put(T.bench(), x, 566); put(T.planter(x), x, 640); } put(T.taco(), 850, 690); }
@@ -160,7 +167,7 @@
     for (let i = 0; i < W * H; i++) if (kind[i] === WATER) block(i % W * 16, (i / W | 0) * 16, 16, 16);
 
     // the kerb: lamps, trees, bins
-    const kerb = (x0, x1, y, o) => { let k = 0; for (let x = x0; x < x1; x += 46, k++) { if (!spots.every(s => Math.abs(s.x - x) > 20 || Math.abs(s.y - y) > 60) || Math.abs(x - 736) < 60) continue; const m = k % 6; if (m === 0 || m === 3) put(T.lamp(), x, y); else if (m === 1 || m === 4) { if (o) plant(x, y, .9); } else { const t = f.pick([T.bin, T.hydrant, T.newsbox, T.mailbox, T.bin]); if (f.chance(.75)) put(t(), x, y); } } };
+    const kerb = (x0, x1, y, o) => { let k = 0; for (let x = x0; x < x1; x += 46, k++) { if (!spots.every(s => Math.abs(s.x - x) > 20 || Math.abs(s.y - y) > 60) || Math.abs(x - 736) < 60 || dyn.some(q => q.sign && Math.abs(q.x - x) < 30 && y > q.y && y - q.y < 60)) continue; const m = k % 6; if (m === 0 || m === 3) put(T.lamp(), x, y); else if (m === 1 || m === 4) { if (o) plant(x, y, .9); } else { const t = f.pick([T.bin, T.hydrant, T.newsbox, T.mailbox, T.bin]); if (f.chance(.75)) put(t(), x, y); } } };
     for (const [a, b] of [[14, 246], [398, 1078], [1228, 1462]]) { kerb(a, b, 383, 0); kerb(a + 22, b, 509 - 14, 1); kerb(a + 10, b, 735 - 0, 0); if (!coast) kerb(a, b, 831, 1); else kerb(a, b, 830, 0); }
     for (const v of V) for (const [x, s] of [[v * 16 - 5, 1], [(v + RW) * 16 + 5, 0]]) for (const [a, b] of [[30, 300], [520, 690], ...(coast ? [] : [[850, 990]])]) for (let y = a + s * 24, k = 0; y < b; y += 58, k++) if (k % 2) plant(x, y, .9); else put(T.lamp(), x, y);
     for (const v of V) for (const r of [[MAIN, MH], [BACK, RW]]) { put(T.signal(), v * 16 - 7, r[0] * 16 - 2); put(T.signal(), (v + RW) * 16 + 7, (r[0] + r[1]) * 16 + 12); }
@@ -186,7 +193,7 @@
     // soft shadows on the ground, leaning right
     g.fillStyle = 'rgba(48,24,80,.26)';
     for (const o of objs) { const t = o.t; if (o.back || (o.ghost && at === 7)) continue; if (t.tall && t.w > 60) { g.fillRect(o.x - t.w / 2, o.y, t.w + 6, 5); g.fillRect(o.x + t.w / 2, o.y - Math.min(t.h, 90), 7, Math.min(t.h, 90)); } else { const w = Math.max(6, Math.min(26, t.c.width * .36)), h = Math.max(2, Math.min(8, w * .36)); for (let y = -h; y <= h; y++) { const q = Math.floor(w * Math.sqrt(Math.max(0, 1 - y * y / (h * h)))); g.fillRect(o.x + 3 - q, o.y - 1 + Math.round(y), q * 2 + 1, 1); } } }
-    objs.sort((a, b) => a.y - b.y);
+    objs.push(...dyn); objs.sort((a, b) => a.y - b.y);
     const wy = (coast === 'beach' ? 67 : 63) * TS, sea = coast ? water(kind, H, wy, coast === 'port') : null;
 
     // where people walk: corners joined along the pavements

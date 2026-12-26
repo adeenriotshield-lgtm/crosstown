@@ -25,6 +25,9 @@
     { name: '.38 Special', price: 3500, dmg: 9 }
   ];
   const GUN_SPACE = 4;
+  /* Free roam (s.roam) has no last day: dying costs you a hospital bill, the bank pays less, and the shark stops counting.
+     EXT lets another file add rules to it without the timed games noticing: home(s), net(s), night(s) and act(s, a). */
+  const EXT = {}, FOREVER = 1e9, ROAM = { rate: 0.01, most: 10000, debt: 250000, bill: 0.25, billMost: 250000, hist: 90 };
 
   /* ---------- character (Modern and Long haul only) ---------- */
   const SKILLS = {
@@ -66,7 +69,8 @@
   const lv = (s, k) => s.sk ? s.sk[k].lv : 0;
   const need = l => Math.floor(l / 2) + 1; // sessions to reach the next level
   const maxHp = s => 100 + lv(s, 'tough') * 10;
-  const maxEnergy = s => HOMES[s.home || 0].energy;
+  const homeOf = s => { const h = HOMES[s.home || 0], x = EXT.home && EXT.home(s); return x ? { energy: Math.max(h.energy, x.energy), heal: Math.max(h.heal, x.heal) } : h; };
+  const maxEnergy = s => homeOf(s).energy;
   const debtRate = s => 0.1 - lv(s, 'smarts') * 0.004;
   const sellPrice = (s, g) => Math.round((s.prices[g] || 0) * (1 + (s.fresh && s.fresh[g] ? 0 : lv(s, 'charm') * 0.015)));
   const trainPrice = (s, at, k) => TRAIN[at][k] * (lv(s, k) + 1);
@@ -117,7 +121,7 @@
     'The lady next to you says, "I would never carry that much in one trip."'
   ];
   const RANKS = [
-    [10000000, 'King of Los Angeles'], [3000000, Pack.kingpin], [1000000, 'Millionaire'], [400000, 'Heavy hitter'],
+    [1e9, 'Owns the skyline'], [2.5e8, 'Legend'], [5e7, 'Mogul'], [10000000, 'King of Los Angeles'], [3000000, Pack.kingpin], [1000000, 'Millionaire'], [400000, 'Heavy hitter'],
     [100000, 'Connected'], [25000, 'Hustler'], [1, 'Small time'], [-Infinity, 'Broke']
   ];
 
@@ -152,7 +156,23 @@
   }
   const fee = v => Math.ceil(v * 0.01); // the broker takes 1% each way
   function maxShares(s, i) { const p = stockPrice(s, i); let n = Math.floor(s.cash / (p * 1.01)); while (n > 0 && n * p + fee(n * p) > s.cash) n--; return n; }
-  const quote = (s, i, day = s.day) => walk(s.seed, i)[day + 9];
+  // Free roam goes on past those 71 days. From there prices wander round a slowly rising middle, so nothing runs off to infinity.
+  const longer = new Map();
+  function later(seed, i, day) {
+    const key = seed + ':' + i, K = STOCKS[i]; let o = longer.get(key);
+    if (!o) { if (longer.size > 40) longer.clear(); o = { f: stream(hash(seed, i, 913)), p: walk(seed, i)[70].p, dir: 0, left: 0, out: [] }; longer.set(key, o); }
+    while (o.out.length < day - 61) {
+      const d = 62 + o.out.length, f = o.f, turn = f(), len = f(), g = (f() + f() + f() - 1.5) * 2, e = f(), size = f(), city = stream(hash(seed, d, 902)), c = city(), cs = city();
+      if (o.left-- <= 0) { o.dir = turn < 0.4 ? 1 : turn < 0.8 ? -1 : 0; o.left = 2 + Math.floor(len * 6); }
+      let r = o.dir * (K.trend || K.vol * 0.35) + K.vol * g, news = 0;
+      if (i && e < 0.07) { news = e < 0.035 ? 1 : -1; r = news * (0.08 + K.vol * (1 + size)); }
+      if (c < 0.04) { const w = c < 0.02 ? 1 : -1; r = w * (0.04 + 0.08 * cs) * (0.5 + 8 * K.vol); news = w * 2; }
+      r -= 0.02 * Math.log(o.p / (K.p * 1.8 * (1 + 0.002 * (d - 61))));
+      o.p = Math.max(2, o.p * Math.exp(r)); o.out.push({ p: Math.round(o.p), news });
+    }
+    return o.out[day - 62];
+  }
+  const quote = (s, i, day = s.day) => day > 61 ? later(s.seed, i, day) : walk(s.seed, i)[day + 9];
   const stockPrice = (s, i) => quote(s, i).p;
   const stockMove = (s, i) => stockPrice(s, i) / quote(s, i, s.day - 1).p - 1;
   const stockValue = s => Object.keys(s.port || {}).reduce((a, i) => a + s.port[i] * stockPrice(s, i), 0);
@@ -332,7 +352,7 @@
   const capacity = s => s.coat + s.crew * 10 + lv(s, 'str') * 3 + bagRoom(s);
   const used = s => carried(s) + (s.mode === 'classic' ? 0 : gunCount(s) * GUN_SPACE) + sum(s.parts || {}); // classic guns shrink the coat itself
   const free = s => Math.max(0, capacity(s) - used(s));
-  const net = s => s.cash + s.bank - s.debt + stockValue(s);
+  const net = s => s.cash + s.bank - s.debt + stockValue(s) + (EXT.net ? EXT.net(s) : 0);
   const atCost = (o, c) => Object.keys(o).reduce((a, g) => a + o[g] * (c[g] || 0), 0);
   const worth = s => Math.round(net(s) + atCost(s.inv, s.cost) + atCost(s.stash, s.stashCost) + (s.lab && s.lab.batch ? s.lab.batch.n * s.lab.batch.cost : 0) + Object.keys(s.parts || {}).reduce((a, i) => a + s.parts[i] * PARTS[i], 0)); // goods valued at what they cost
   const rank = n => RANKS.find(r => n >= r[0])[1];
@@ -385,7 +405,7 @@
   }
 
   /* ---------- setup ---------- */
-  function create({ mode = 'modern', days = 30, seed = (Math.random() * 4294967296) >>> 0, daily = null, pick = false, known = [] } = {}) {
+  function create({ mode = 'modern', days = 30, seed = (Math.random() * 4294967296) >>> 0, daily = null, pick = false, known = [], roam = false } = {}) {
     const s = {
       v: 1, mode, days, seed, daily, r: hash(seed, 5), day: 1, at: 0,
       cash: 2000, bank: 0, debt: mode === 'classic' ? 5000 : 5500,
@@ -394,12 +414,15 @@
       cop: 0, warned: false, borrowed: false, over: null,
       stats: { profit: 0, best: 0, bestText: '', trades: 0, wins: 0 }
     };
+    if (roam) endless(s);
     upgrade(s); if (s.sk) s.known = known.slice();
     if (pick && s.sk) s.q.push({ k: 'pick', title: 'Who were you before this?' });
     arrive(s);
     s.hist.push(worth(s));
     return s;
   }
+  /** Turns a Modern game into one without a last day. */
+  function endless(s) { if (s.mode !== 'modern' || s.daily) return s; s.roam = true; s.days = FOREVER; return s; }
   function arrive(s) {
     const m = market(s, s.day, s.at);
     s.prices = { ...m.p }; s.news = m.news; s.borrowed = false; if (s.sk) { s.fresh = {}; priceMixes(s); }
@@ -432,22 +455,29 @@
       say(s, 'Somebody pulls you out', 'You wake up on a kitchen table in a stranger\'s apartment. "You helped my brother once," she says. You lose 60 karma, but you are alive.', 'good', 'halo');
       return;
     }
+    if (s.roam) { // nobody stays dead in free roam, but it is not cheap
+      const bill = Math.min(ROAM.billMost, Math.floor(s.cash * ROAM.bill)), had = used(s) > 0;
+      s.cash -= bill; s.inv = {}; s.cost = {}; s.parts = {}; s.guns = {}; s.hp = maxHp(s); s.fight = null; s.q = []; heat(s, -50);
+      if (s.at !== 3) { s.at = 3; arrive(s); }
+      return say(s, 'You wake up in the hospital', `${how} A doctor Downtown put you back together${bill ? ` for $${bill.toLocaleString('en-US')}` : ''}.${had ? ' Everything in your pockets is gone.' : ''}`, 'bad', 'doctor');
+    }
     s.hp = Math.max(0, s.hp); s.over = { how, dead: true, net: net(s) }; s.fight = null; s.q = []; s.hist.push(net(s)); }
 
   /* ---------- travelling ---------- */
   function travel(s, to) {
     s.day++;
-    s.debt = Math.floor(s.debt * (1 + debtRate(s)) + 1e-6);
-    s.bank = Math.floor(s.bank * (s.mode === 'classic' ? 1.06 : 1.05));
+    const owe = Math.floor(s.debt * (1 + debtRate(s)) + 1e-6); s.debt = s.roam ? Math.max(s.debt, Math.min(ROAM.debt, owe)) : owe;
+    s.bank = s.roam ? s.bank + Math.min(ROAM.most, Math.floor(s.bank * ROAM.rate)) : Math.floor(s.bank * (s.mode === 'classic' ? 1.06 : 1.05));
+    if (s.roam) { s.raids = s.raids.filter(r => r.day > s.day - 9); for (const k in s.sales) if (+k.split('.')[1] < Math.floor((s.day - 1) / 4)) delete s.sales[k]; if (EXT.night) EXT.night(s); }
     const laylow = to === s.at;
     s.at = to;
     if (s.mode === 'modern') {
       heat(s, laylow ? -35 : -6);
-      s.hp = Math.min(maxHp(s), s.hp + (laylow ? 15 : 0) + HOMES[s.home].heal);
+      s.hp = Math.min(maxHp(s), s.hp + (laylow ? 15 : 0) + homeOf(s).heal);
       s.energy = maxEnergy(s);
     }
     const m = arrive(s);
-    s.hist.push(worth(s));
+    s.hist.push(worth(s)); if (s.roam) s.hist = s.hist.slice(-ROAM.hist);
     if (s.mode === 'classic') classicEvent(s, m.d); else modernEvent(s, laylow);
   }
 
@@ -767,8 +797,8 @@
         if (a.to === s.at && s.mode === 'classic') return false;
         travel(s, a.to); return true;
       case 'finish':
-        if (s.day < s.days) return false;
-        s.over = { how: 'Time is up.', dead: false, net: net(s) }; s.hist.push(net(s)); return true;
+        if (s.day < s.days && !s.roam) return false;
+        s.over = { how: s.roam ? 'You retired.' : 'Time is up.', dead: false, net: net(s) }; s.hist.push(net(s)); return true;
       case 'deposit': if (!sv.includes('bank') || !whole(n) || n > s.cash) return false; s.cash -= n; s.bank += n; return true;
       case 'withdraw': if (!sv.includes('bank') || !whole(n) || n > s.bank) return false; s.bank -= n; s.cash += n; return true;
       case 'repay': if (!sv.includes('shark') || !whole(n) || n > Math.min(s.cash, s.debt)) return false; s.cash -= n; s.debt -= n; if (!s.debt) s.warned = false; return true;
@@ -794,7 +824,7 @@
         s.cash -= p; s.tips.push(t); say(s, 'The bartender leans in', tipText(s, t), 'good', 'train'); return true;
       }
       case 'doctor': { const p = doctorPrice(s); if (!sv.includes('doctor') || s.hp >= maxHp(s) || s.cash < p) return false; s.cash -= p; s.hp = maxHp(s); return true; }
-      default: return s.sk ? daily(s, a, sv) : false;
+      default: return s.sk ? !!(EXT.act && EXT.act(s, a)) || daily(s, a, sv) : false;
     }
     return false;
   }
@@ -866,6 +896,6 @@
   const maxBuy = (s, g) => s.prices[g] && !(s.mixes && s.mixes[g]) ? Math.min(free(s), Math.floor(s.cash / s.prices[g])) : 0;
   const maxBorrow = s => s.borrowed ? 0 : s.mode === 'classic' ? 5000 : Math.max(0, Math.min(5000, 25000 - s.debt));
 
-  root.Game = { low, PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, BAGS, bagRoom, runOdds, STOCKS, walk, quote, stockPrice, stockMove, stockValue, stockNews, readOdds, read, fee, maxShares, CREWS, crewAt, crewGoods, rep, repName, raided, ERRANDS, errandOdds, tribute, snitchOdds, traceOdds, SNITCH_WAIT, DEAL_WAIT, deal, SHOP, BASES, VALUE, REACT, LABS, METHODS, PICKY, PACK, partName, partPrice, mixing, lovedAt, failOdds, grade, packsFor, demand, refusal, maxSell, donation, robOdds, gunPrice };
+  root.Game = { EXT, ROAM, endless, low, PLACES, GUNS, COPS, GUN_SPACE, create, act, market, goods, placeIds, services, capacity, carried, used, free, gunCount, net, rank, score, maxBuy, maxBorrow, tipText, tipPrice, crewPrice, doctorPrice, hash, SKILLS, MAX_SKILL, TRAIN, START, JOBS, HOMES, BET, need, maxHp, maxEnergy, debtRate, sellPrice, trainPrice, job, wrestleStake, wrestleOdds, upgrade, karmaName, node, odds, canChoose, BAGS, bagRoom, runOdds, STOCKS, walk, quote, stockPrice, stockMove, stockValue, stockNews, readOdds, read, fee, maxShares, CREWS, crewAt, crewGoods, rep, repName, raided, ERRANDS, errandOdds, tribute, snitchOdds, traceOdds, SNITCH_WAIT, DEAL_WAIT, deal, SHOP, BASES, VALUE, REACT, LABS, METHODS, PICKY, PACK, partName, partPrice, mixing, lovedAt, failOdds, grade, packsFor, demand, refusal, maxSell, donation, robOdds, gunPrice };
   if (typeof module !== 'undefined') module.exports = root.Game;
 })(typeof window !== 'undefined' ? window : globalThis);

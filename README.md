@@ -26,9 +26,11 @@ Pick one from the home page: https://adeenriotshield-lgtm.github.io/crosstown/
 
 `pixel/` is the same game as a walk-around pixel-art city, for PC and phone. It uses the same rules files as the street edition. It lives on the `pixel` branch and is not on the live site.
 
+The main game there is free roam: no last day, and dying costs a hospital bill. 34 homes and shops across the city can be bought, lived in, rented out, fixed up and sold (`pixel/js/property.js`). The 30 and 60-day games are under Timed runs, with their own save.
+
 - Play: open `pixel/play.html` in a browser. It is one file with nothing to install.
 - Change: edit `pixel/js/`, `pixel/style.css` or `pixel/index.html`, then `node tools/pixel.js` to rebuild `play.html`.
-- Test: `node tests/pixel.test.js [screenshot folder] [map|walk|modern|classic|street]` (needs Playwright).
+- Test: `node tests/pixel.test.js [screenshot folder] [map|walk|homes|roam|modern|classic|street]` (needs Playwright), and `node tests/property.test.js` for the free roam and property rules.
 - Pictures and music are made by code when the game loads. Fonts and licences: `pixel/CREDITS.md`.
 
 ## Put the native app on your iPhone
