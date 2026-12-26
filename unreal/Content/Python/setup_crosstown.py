@@ -186,8 +186,8 @@ def person(name, d):
         g.out(g.code('return Tex.rgb * lerp(0.38, 1.12, saturate(Free.y));', 3, Tex=tex, Free=free), P.MP_BASE_COLOR)
         g.out(g.code('return Tex.rgb * 0.45 * saturate(Free.y);', 3, Tex=tex, Free=free), P.MP_SUBSURFACE_COLOR)
         g.out(g.code(COMB, 3, Tex=tex, Next=g.sample(t + '_BC', g.code('return UV + float2(0.0016, 0);', 2, UV=uv))), P.MP_NORMAL)
-        g.out(number(.4), P.MP_ROUGHNESS)
-        g.out(g.code('return 0.5 * saturate(Free.y);', 1, Free=free), P.MP_SPECULAR)
+        g.out(number(.5), P.MP_ROUGHNESS)
+        g.out(g.code('return 0.2 * saturate(Free.y);', 1, Free=free), P.MP_SPECULAR)
         g.out(sway, P.MP_WORLD_POSITION_OFFSET)
     elif kind == 'skin':   # light passes a little way into skin, and eyes are smooth and wet
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_PREINTEGRATED_SKIN)
@@ -195,7 +195,7 @@ def person(name, d):
         g.out(g.code(EYE + ' return Tex.rgb * float3(0.24, 0.07, 0.045) * (1 - eye);', 3, Tex=tex, UV=uv), P.MP_SUBSURFACE_COLOR)
         g.out(number(.35), P.MP_OPACITY)
         g.out(g.code(EYE + ' float g = dot(Tex.rgb, float3(0.3, 0.59, 0.11)); return lerp(lerp(0.6, 0.43, saturate(Worn)) + 0.12 * saturate(0.12 - g) / 0.12, 0.04, eye);', 1, Tex=tex, UV=uv, Worn=g.worn(uv, 14)), P.MP_ROUGHNESS)
-        g.out(g.code(EYE + ' return lerp(0.42, 0.6, eye);', 1, UV=uv), P.MP_SPECULAR)
+        g.out(g.code(EYE + ' float g = dot(Tex.rgb, float3(0.3, 0.59, 0.11)); return lerp(0.42 * lerp(0.3, 1, saturate(g / 0.045)), 0.6, eye);', 1, Tex=tex, UV=uv), P.MP_SPECULAR)   # short hair painted on the scalp must not shine like skin
         if bump:
             g.out(g.code(PORES, 3, Nor=bump, UV=uv, Far=far), P.MP_NORMAL)
     else:

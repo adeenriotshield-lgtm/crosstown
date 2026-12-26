@@ -20,6 +20,7 @@ ACtNpc::ACtNpc()
 	GetMesh()->SetRelativeLocationAndRotation(FCtPeople::Feet, FRotator(0, -90, 0));
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore); // walking past somebody must not push the camera in
 	UCharacterMovementComponent* M = GetCharacterMovement();
 	M->bOrientRotationToMovement = true; M->RotationRate = FRotator(0, 360, 0); M->MaxWalkSpeed = 140; M->bUseRVOAvoidance = true; M->AvoidanceConsiderationRadius = 160;
 }
@@ -46,7 +47,7 @@ void ACtNpc::Hurt(float Damage, const FVector& Push)
 	if (ACtGameMode* Mode = GetWorld()->GetAuthGameMode<ACtGameMode>()) Mode->Rules.Judge(bCop ? -6 : -5);
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll"));
+	GetMesh()->SetCollisionProfileName(TEXT("Ragdoll")); GetMesh()->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	GetMesh()->SetSimulatePhysics(true);
 	GetMesh()->AddImpulse(Push, NAME_None, true);
 }
