@@ -45,7 +45,10 @@ void FCtPeople::Dress(ACharacter* Who, const FString& Name)
 	TArray<int32> Fit; const bool bAny = Name.IsEmpty();
 	for (int32 I = 0; I < F.Bodies.Num(); I++) if (bAny ? F.Bodies[I].Name != TEXT("Player") && !F.Bodies[I].Name.StartsWith(TEXT("Officer")) : F.Bodies[I].Name.StartsWith(*Name)) Fit.Add(I);
 	if (Fit.IsEmpty()) return;
-	const FBody& B = F.Bodies[Fit[FMath::RandRange(0, Fit.Num() - 1)]];
+	static TArray<int32> Seen;   // nobody who looks like one of the last few people
+	if (bAny) { TArray<int32> Fresh; for (const int32 I : Fit) if (!Seen.Contains(I)) Fresh.Add(I); if (Fresh.Num()) Fit = Fresh; }
+	const int32 Pick = Fit[FMath::RandRange(0, Fit.Num() - 1)]; if (bAny) { Seen.Add(Pick); if (Seen.Num() > 6) Seen.RemoveAt(0); }
+	const FBody& B = F.Bodies[Pick];
 	M->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, *B.Mesh)); M->SetRelativeScale3D(FVector(B.Size));
 	if (UClass* A = F.Anim.IsEmpty() ? nullptr : LoadClass<UAnimInstance>(nullptr, *F.Anim)) M->SetAnimInstanceClass(A);
 	// strangers wear the same clothes dyed other colours, the ones people really buy, and no two are quite the same height
@@ -54,6 +57,11 @@ void FCtPeople::Dress(ACharacter* Who, const FString& Name)
 	FLinearColor Top(1, 1, 1, 0), Leg(1, 1, 1, 0);
 	if (bAny && FMath::FRand() < 0.8f) { Top = Tops[FMath::RandRange(0, UE_ARRAY_COUNT(Tops) - 1)] * FMath::FRandRange(0.8f, 1.2f); Top.A = 1; }
 	if (bAny && FMath::FRand() < 0.6f) { Leg = Legs[FMath::RandRange(0, UE_ARRAY_COUNT(Legs) - 1)] * FMath::FRandRange(0.8f, 1.2f); Leg.A = 1; }
+	// jackets and suits come in sober colours, and a suit's trousers match
+	static const FLinearColor Coats[] = { {0.018f, 0.018f, 0.02f}, {0.05f, 0.05f, 0.054f}, {0.016f, 0.024f, 0.055f}, {0.045f, 0.05f, 0.028f}, {0.065f, 0.014f, 0.018f}, {0.2f, 0.13f, 0.075f}, {0.07f, 0.038f, 0.022f}, {0.13f, 0.13f, 0.135f} };
+	const bool bSuit = B.Name.StartsWith(TEXT("Office")), bCoat = bSuit || B.Name.StartsWith(TEXT("Suit")) || B.Name.StartsWith(TEXT("Jacket")) || B.Name.StartsWith(TEXT("Denim")) || B.Name.StartsWith(TEXT("Fro"));
+	if (bAny && bCoat && Top.A > 0) { Top = Coats[FMath::RandRange(0, UE_ARRAY_COUNT(Coats) - 1)] * FMath::FRandRange(0.85f, 1.15f); Top.A = 1; }
+	if (bAny && bSuit) Leg = Top;
 	if (bAny) M->SetRelativeScale3D(FVector(B.Size * FMath::FRandRange(0.96f, 1.03f)));
 	for (int32 I = 0; I < M->GetNumMaterials(); I++) if (UMaterialInstanceDynamic* D = M->CreateDynamicMaterialInstance(I)) { D->SetVectorParameterValue(TEXT("Paint"), Top); D->SetVectorParameterValue(TEXT("Trousers"), Leg); }
 }

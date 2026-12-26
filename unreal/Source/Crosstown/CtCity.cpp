@@ -219,10 +219,9 @@ bool ACtCity::ShopWindow(const FVector& P, int32 Nth, FVector& Stand, FVector& G
 			const double D = FVector::Dist2D(T.GetLocation(), P); if (D < 30000 && FMath::Abs(T.GetLocation().Z - P.Z) < 400) Found.Add(TPair<double, FTransform>(D, T));
 		}
 	Found.Sort([](const TPair<double, FTransform>& A, const TPair<double, FTransform>& B) { return A.Key < B.Key; });
-	if (!Found.IsValidIndex(Nth)) return false;
-	const FTransform& T = Found[Nth].Value; Glass = T.TransformPosition(FVector(160, 0, 200));
-	for (const double Side : { -1.0, 1.0 })   // the street side is the one with no roof over it
+	for (int32 K = Nth; K < Found.Num(); K++) for (const double Side : { -1.0, 1.0 })   // the street side is the one with no roof over it
 	{
+		const FTransform& T = Found[K].Value; Glass = T.TransformPosition(FVector(160, 0, 200));
 		Stand = Glass + T.GetRotation().GetRightVector() * Side * 330; FHitResult H;
 		if (GetWorld()->LineTraceSingleByChannel(H, Stand + FVector(0, 0, 25000), Stand - FVector(0, 0, 500), ECC_Visibility, FCollisionQueryParams(SCENE_QUERY_STAT(CtRoof), true, nullptr)) && H.ImpactPoint.Z < Glass.Z) return true;
 	}
