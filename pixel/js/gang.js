@@ -10,7 +10,7 @@
   };
   const ST = ['tough', 'shooter', 'sneaky'], KIND = { tough: 'hands', shooter: 'guns', sneaky: 'tricks' }, BASE = { tough: 'punch', shooter: 'pistol', sneaky: 'sand' }, COLORS = ['#c8453c', '#e8a03c', '#4f9a46', '#7a4ab0', '#e0609a', '#2a2636'], MARKS = 6, TOP = 10, ROOM = [3, 3, 5, 8];
   const SPOTS = { pub: 1, gym: 5, street: -1 }, usd = n => '$' + Math.round(n).toLocaleString('en-US'), rnd = (...a) => G.hash(...a) / 4294967296, has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-  const gang = s => s.gang || null, all = s => s.gang ? s.gang.m : [], get = (s, id) => all(s).find(m => m.id === id) || null, held = s => [0, 1, 2].filter(c => WR.mine(s, c)), up = (s, c, k) => { const h = (WR.war(s).hold || [])[c]; return h && h.up && h.up[k] || 0; }, room = s => ROOM[held(s).length] + held(s).reduce((a, c) => a + up(s, c, 'bed'), 0);
+  const gang = s => s.gang || null, all = s => s.gang ? s.gang.m : [], get = (s, id) => all(s).find(m => m.id === id) || null, held = s => [0, 1, 2].filter(c => WR.mine(s, c)), up = (s, c, k) => { const h = (WR.war(s).hold || [])[c]; return h && h.up && h.up[k] || 0; }, room = s => (s.king && s.king.on ? 2 : 0) + ROOM[held(s).length] + held(s).reduce((a, c) => a + up(s, c, 'bed'), 0);
   const roll = s => { const g = s.gang; g.r = (g.r + 1) % 1e6; return rnd(s.seed, s.day, g.r, 9191); }, pay = (s, n) => { if (s.cash + s.bank < n) return false; const c = Math.min(s.cash, n); s.cash -= c; s.bank -= n - c; return true; };
 
   /* ---------- one member ---------- */
@@ -43,7 +43,7 @@
   function turncoat(s, b, f) { if (!s.gang || f.boss || all(s).length >= room(s) || roll(s) > .16) return; b.turn = make(s, G.hash(s.seed, s.day, s.gang.r, 8118), { st: f.st, lv: Math.min(5, 1 + b.c + (roll(s) * 2 | 0)) }); }
 
   /* ---------- hideouts and the people who want them back ---------- */
-  const next = s => s.day + 8 + (rnd(s.seed, s.day, 3303) * 3 | 0), hold = (s, c) => (WR.war(s).hold || [])[c] || null, guards = (s, c) => all(s).filter(m => m.post === c && fit(s, m)), warn = s => WR.mine(s, 0) ? 2 : 1;
+  const next = s => s.day + (s.king && s.king.on ? 6 : 8) + (rnd(s.seed, s.day, 3303) * 3 | 0), hold = (s, c) => (WR.war(s).hold || [])[c] || null, guards = (s, c) => all(s).filter(m => m.post === c && fit(s, m)), warn = s => WR.mine(s, 0) ? 2 : 1;
   const strong = m => (.55 * max(m) / 95 + .55 * Math.max(...moves(m).map(id => power(m, id))) / 26) * (1 + .12 * m.arm) * (m.tr === 'watch' ? 1.5 : 1);
   /** How likely the guards are to hold it without you */
   const odds = (s, c, L = guards(s, c)) => { if (!L.length) return 0; const a = L.reduce((n, m) => n + strong(m), 0), b = 1.7 * WR.size(s, c) * (1 - .13 * up(s, c, 'door')); return Math.max(.05, Math.min(.95, 1 / (1 + Math.pow(b / a, 1.7)))); };
@@ -61,7 +61,7 @@
   const CORNERS = { 2: { x: 1, pay: 900 }, 6: { x: 1.1, pay: 1100 }, 5: { x: 1.5, pay: 1700 }, 4: { x: 1.7, pay: 2200 }, 3: { x: 2.2, pay: 3500 } }, POST = 10; // a post of 10 or more is a corner
   const corner = (s, at) => s.gang && s.gang.turf && s.gang.turf[at] || null, corners = s => Object.keys(CORNERS).map(Number).filter(at => corner(s, at)), worker = (s, at) => all(s).find(m => m.post === POST + at && fit(s, m)) || null;
   const earn = (s, at) => { const m = worker(s, at); return Math.round(CORNERS[at].pay * (m ? 1.5 + .1 * m.lv : 1) / 10) * 10; }, income = s => corners(s).reduce((a, at) => a + earn(s, at), 0), cornerOdds = (s, at, m = worker(s, at)) => m ? Math.max(.05, Math.min(.95, 1 / (1 + Math.pow(.6 * CORNERS[at].x / strong(m), 1.7)))) : 0;
-  const again = (s, at) => s.day + 10 + (rnd(s.seed, s.day, at, 3404) * 5 | 0);
+  const again = (s, at) => s.day + (s.king && s.king.on ? 7 : 10) + (rnd(s.seed, s.day, at, 3404) * 5 | 0);
   function took(s, at) { const g = s.gang; g.turf = g.turf || {}; g.turf[at] = { d: s.day, next: again(s, at) }; }
   const free_ = (s, at) => { delete s.gang.turf[at]; for (const m of all(s)) if (m.post === POST + at) m.post = -1; };
 

@@ -5,11 +5,16 @@
   const BOSS = [
     { skin: '#74462e', hair: '#1c1416', top: '#1f3a7a', pants: '#1c1a2c', style: 'fedora', hat: '#16204a', trim: '#7ab0ff', coat: '#22386e', inner: '#e8e0d4', chain: 1 },
     { skin: '#e3b088', hair: '#c83a78', top: '#8a1f5e', pants: '#3a1a34', style: 'long', shades: 1, chain: 1, skirt: '#a8327e' },
-    { skin: '#d49a70', hair: '#d8d0c8', top: '#0f6b6d', pants: '#26323c', style: 'beard', stripe: '#e8e0d4', chain: 1 }
+    { skin: '#d49a70', hair: '#d8d0c8', top: '#0f6b6d', pants: '#26323c', style: 'beard', stripe: '#e8e0d4', chain: 1 },
+    // the Old Man, and those who come for the crown after him
+    { skin: '#e3b088', hair: '#f0ecf4', top: '#f4efe6', pants: '#e8dfd0', style: 'fedora', hat: '#f8f2e6', trim: '#c8a03c', coat: '#f4ecdc', inner: '#8a1f2e', chain: 1 },
+    { skin: '#f0c8a4', hair: '#3ff0c0', top: '#2a1a4a', pants: '#1c1433', style: 'fro', shades: 1, stripe: '#ff4fa8', chain: 1 }, { skin: '#eac3a0', hair: '#e8e4ec', top: '#5a2a7a', pants: '#3a1a54', style: 'bun', skirt: '#7a3aa0', chain: 1, lips: '#c8283c' },
+    { skin: '#96603f', hair: '#2a1c20', top: '#e8a03c', pants: '#5a5a64', style: 'cap', hat: '#ffd85a', stripe: '#fff2b0' }, { skin: '#74462e', hair: '#1c1416', top: '#2f8f8a', pants: '#1f4a54', style: 'scarf', hat: '#7ae0d0', chain: 1 },
+    { skin: '#d49a70', hair: '#e8f050', top: '#26262e', pants: '#26262e', style: 'long', shades: 1, stripe: '#e8f050' }, { skin: '#5f3a28', hair: '#1c1416', top: '#2f5ad0', pants: '#1f2f7a', style: 'fedora', hat: '#2f5ad0', trim: '#fff2d0', coat: '#2f5ad0', inner: '#fff2d0' }
   ];
   /** The look of somebody in a gang. f: {n, st, boss} */
   function look(c, f) {
-    if (f.boss) return BOSS[c]; const col = G.CREWS[c].color, s = [...f.n].reduce((a, q) => a * 31 + q.charCodeAt(0) >>> 0, 7), skin = Pe.SKIN[1 + s % 6], hair = ['#2a1c20', '#5b3420', '#8a4f28', '#1c1416'][s >> 3 & 3];
+    if (f.who !== undefined) return BOSS[f.who]; if (f.boss) return BOSS[c]; const col = G.CREWS[c].color, s = [...f.n].reduce((a, q) => a * 31 + q.charCodeAt(0) >>> 0, 7), skin = Pe.SKIN[1 + s % 6], hair = ['#2a1c20', '#5b3420', '#8a4f28', '#1c1416'][s >> 3 & 3];
     return f.st0 === 'tough' ? { skin, hair, top: col, pants: '#2a2636', style: s & 1 ? 'bald' : 'beard', chain: 1 } : f.st0 === 'shooter' ? { skin, hair, top: '#2a2636', pants: '#3a3450', style: 'cap', hat: col, shades: 1 } : { skin, hair, top: '#3a3450', pants: '#2a2636', style: 'beanie', hat: col, stripe: col };
   }
   /** Small signs: a bird, a paw and an anchor */
@@ -38,11 +43,15 @@
     for (let x = 4; x < w - 4; x += 6) { box(g, x, t.top !== undefined ? t.top : 0, 1, 3, '#b8c0c8'); } return t;
   }
 
+  /** LA at night from very high up */
+  function skyline(g, X, Y, w, h) { box(g, X, Y, w, h, '#1f1a44'); box(g, X, Y + h * .45, w, h * .55, '#3a2a62'); box(g, X, Y + h * .75, w, h * .25, '#6a3a72'); for (let i = 0; i < w * h / 200; i++) dot_(g, X + h2(i, 1, 21) * w | 0, Y + h2(i, 2, 21) * h * .5 | 0, '#fff2d0'); for (let i = 0, x = 0; x < w; i++) { const b = h * (.18 + h2(i, 3, 21) * .5) | 0, q = 9 + h2(i, 4, 21) * 12 | 0, W_ = Math.min(q, w - x); box(g, X + x, Y + h - b, W_, b, i % 2 ? '#191435' : '#241c48'); for (let y = 3; y < b - 2; y += 4) for (let u = 2; u < W_ - 2; u += 3) if (h2(i * 7 + u, y, 5) > .55) box(g, X + x + u, Y + h - b + y, 1, 2, h2(u, y, i) > .8 ? '#8ae0ff' : '#ffd070'); x += q; } }
+  const dot_ = (g, x, y, c) => box(g, x, y, 1, 1, c);
   const bgs = {};
   function back(w, h, type, c) {
     const k = type + c; if (bgs[k]) return bgs[k]; const col = G.CREWS[c].color;
     return bgs[k] = mk(w, h, g => {
-      if (type === 'fort') { const wall = sh(col, -2.6); box(g, 0, 0, w, 66, wall); for (let x = 0; x < w; x += 20) for (let y = 0; y < 66; y += 10) { box(g, x + (y / 10 % 2) * 10, y, 1, 10, sh(wall, -.8)); box(g, x, y, 20, 1, sh(wall, -.8)); } for (const x of [30, 140, 250]) { box(g, x, 0, 24, 40, col); box(g, x + 19, 0, 5, 40, sh(col, -1.2)); for (let i = 0; i < 6; i++) { box(g, x + i, 40 + i, 12 - i * 2, 1, col); box(g, x + 12 + i, 40 + i, 12 - i * 2, 1, col); } mark(g, c, x + 6, 12, '#fff2d0'); } box(g, 0, 62, w, 4, sh(wall, -1.5)); for (let y = 66; y < h; y++) box(g, 0, y, w, 1, (y - 66) % 16 === 0 ? '#5a4a5a' : y & 1 ? '#7d6a74' : '#79666f'); }
+      if (type === 'king') { skyline(g, 0, 0, w, 64); for (const x of [0, 74, 150, 226, 296]) { box(g, x, 0, 4, 64, '#c8a03c'); box(g, x, 0, 1, 64, '#ffe9a0'); } box(g, 0, 60, w, 6, '#c8a03c'); box(g, 0, 60, w, 1, '#ffe9a0'); for (let y = 66; y < h; y += 16) for (let x = 0; x < w; x += 16) box(g, x, y, 16, 16, (x + y - 66) / 16 & 1 ? '#5a4a6a' : '#6c5a7c'); }
+      else if (type === 'fort') { const wall = sh(col, -2.6); box(g, 0, 0, w, 66, wall); for (let x = 0; x < w; x += 20) for (let y = 0; y < 66; y += 10) { box(g, x + (y / 10 % 2) * 10, y, 1, 10, sh(wall, -.8)); box(g, x, y, 20, 1, sh(wall, -.8)); } for (const x of [30, 140, 250]) { box(g, x, 0, 24, 40, col); box(g, x + 19, 0, 5, 40, sh(col, -1.2)); for (let i = 0; i < 6; i++) { box(g, x + i, 40 + i, 12 - i * 2, 1, col); box(g, x + 12 + i, 40 + i, 12 - i * 2, 1, col); } mark(g, c, x + 6, 12, '#fff2d0'); } box(g, 0, 62, w, 4, sh(wall, -1.5)); for (let y = 66; y < h; y++) box(g, 0, y, w, 1, (y - 66) % 16 === 0 ? '#5a4a5a' : y & 1 ? '#7d6a74' : '#79666f'); }
       else { box(g, 0, 0, w, 66, '#f09a78'); box(g, 0, 0, w, 22, '#8a5a9a'); box(g, 0, 22, w, 18, '#c8708a'); for (let i = 0; i < 10; i++) { const b = 18 + h2(i, 3, 9) * 34; box(g, i * 32, 62 - b, 30, b, i % 2 ? '#5a4478' : '#4c3a6a'); for (let y = 5; y < b - 4; y += 8) for (let x = 4; x < 26; x += 8) if (h2(i * 9 + x, y, 2) > .5) box(g, i * 32 + x, 62 - b + y, 4, 5, '#ffe08a'); } box(g, 0, 62, w, 4, '#a89ab4'); box(g, 0, 66, w, h, '#8a7a94'); for (let x = 0; x < w; x += 24) box(g, x, 66, 1, h, '#7a6a86'); for (let y = 78; y < h; y += 20) box(g, 0, y, w, 1, '#7a6a86'); }
       oval(g, 222, 97, 46, 8, 'rgba(40,16,60,.35)'); oval(g, 70, 132, 62, 12, 'rgba(40,16,60,.35)');
     });
@@ -85,9 +94,23 @@
     if (o.held) return void o.people.forEach((p, i) => put({ c: Pe.walker(p).down[0], x: 10, y: 30, w: 14, h: 6 }, HANG[i][0], HANG[i][1]));
     o.team.forEach((f, i) => { const a = Pe.walker(look(c, f)); if (i < o.i) return void put({ c: Pe.flat(look(c, f)), x: 16, y: 14, w: 0, h: 0 }, SPOTS[i][0], SPOTS[i][1]); put({ c: a.down[0], x: 10, y: 30, w: 14, h: 6 }, SPOTS[i][0], SPOTS[i][1]); }); void RW;
   }
+  /* ---------- the tower: its door, the top floor, and the picture at the end ---------- */
+  function tower(t) { const g = t.c.getContext('2d'), w = t.c.width, H = t.c.height, m = w >> 1; box(g, m - 24, H - 46, 48, 9, '#33213a'); box(g, m - 23, H - 45, 46, 7, '#8a1f2e'); box(g, m - 23, H - 45, 46, 1, '#c8505c'); box(g, m - 13, H - 37, 26, 36, '#33213a'); box(g, m - 11, H - 35, 22, 34, '#c8a03c'); box(g, m - 9, H - 33, 8, 32, '#ffe9a0'); box(g, m + 1, H - 33, 8, 32, '#ffe9a0'); box(g, m - 9, H - 16, 18, 2, '#c8a03c'); bits(g, 1, m - 6, H - 58, '#ffd85a'); for (const x of [m - 21, m + 17]) { box(g, x, H - 8, 5, 7, '#8a4a2c'); oval(g, x + 2, H - 12, 4, 5, '#3f7a3e'); } return t; }
+  const KSPOT = n => n > 2 ? [[52, 126], [124, 116], [52, 98], [88, 76]] : [[124, 112], [88, 76]];
+  function penthouse(put, g, o, L) {
+    const col = o.held ? o.color : '#8a1f2e'; skyline(g, 8, 6, 160, 38); for (const x of [6, 46, 86, 126, 166]) { box(g, x, 5, 4, 41, '#c8a03c'); box(g, x, 5, 1, 41, '#ffe9a0'); } box(g, 6, 43, 164, 3, '#c8a03c'); L.push([88, 60, 70, '#ffd890']); box(g, 72, 54, 32, 98, '#c8a03c'); box(g, 74, 54, 28, 98, col); for (let y = 58; y < 150; y += 8) box(g, 78, y, 20, 1, sh(col, 1));
+    put(Th.O(48, 48, q => { for (const x of [2, 40]) { box(q, x, 6, 6, 40, '#c8a03c'); box(q, x, 6, 2, 40, '#ffe9a0'); oval(q, x + 2.5, 5, 4, 4, '#ffd85a'); } box(q, 7, 8, 34, 26, '#ffd85a'); box(q, 10, 11, 28, 22, col); box(q, 10, 11, 28, 2, sh(col, 1.4)); bits(q, o.held && o.mark >= 0 ? o.mark : 1, 18, 17, '#ffe9a0'); box(q, 4, 30, 8, 16, '#c8a03c'); box(q, 36, 30, 8, 16, '#c8a03c'); box(q, 12, 34, 24, 7, sh(col, -.8)); box(q, 12, 41, 24, 5, '#c8a03c'); box(q, 18, 0, 12, 8, '#ffd85a'); box(q, 18, 6, 12, 2, '#c98d2c'); }, 48, 8), 88, 64);
+    for (const x of [18, 158]) { put(Th.O(16, 34, q => { box(q, 2, 20, 12, 13, '#e8e0d4'); box(q, 10, 20, 4, 13, '#b8b0a8'); oval(q, 8, 11, 7, 10, '#3f7a3e'); oval(q, 6, 9, 4, 6, '#62a050'); }, 12, 6), x, 78); put(Th.O(16, 34, q => { box(q, 3, 18, 10, 15, '#e8e0d4'); box(q, 10, 18, 3, 15, '#b8b0a8'); oval(q, 7.5, 9, 6, 8, '#c8a03c'); oval(q, 6, 7, 3, 4, '#ffe9a0'); }, 12, 6), x, 148); }
+    if (o.held) return void o.people.forEach((p, i) => put({ c: Pe.walker(p).down[0], x: 10, y: 30, w: 14, h: 6 }, HANG[i][0], HANG[i][1]));
+    const S_ = KSPOT(o.team.length); o.team.forEach((f, i) => { if (i < o.i) put({ c: Pe.flat(look(f.c, f.f)), x: 16, y: 14, w: 0, h: 0 }, S_[i][0], S_[i][1]); else put({ c: Pe.walker(look(f.c, f.f)).down[0], x: 10, y: 30, w: 14, h: 6 }, S_[i][0], S_[i][1]); });
+  }
+  /** You on the roof, with your people and the whole city behind you */
+  const scene = (my, people, col, m) => mk(240, 120, g => { skyline(g, 0, 0, 240, 92); oval(g, 200, 18, 9, 9, '#fff2d0'); oval(g, 197, 16, 7, 7, '#fffaf0'); box(g, 0, 88, 240, 32, '#4a3c5c'); box(g, 0, 88, 240, 3, '#c8a03c'); box(g, 0, 91, 240, 1, '#33213a'); for (const x of [24, 206]) { box(g, x, 30, 3, 66, '#b8b0c0'); box(g, x + 3, 32, 32 * (x < 99 ? 1 : 0) || 1, 22, col); if (x > 99) box(g, x - 32, 32, 32, 22, col); bits(g, m, x < 99 ? x + 12 : x - 22, 38, '#fff2d0'); } people.slice(0, 6).forEach((p, i) => { const x = i % 2 ? 142 + (i >> 1) * 20 : 78 - (i >> 1) * 20; g.drawImage(Pe.walker(p).down[0], x, 76 + (i >> 1) * 2); }); big(g, my.down[0], 100, 50, 2); });
+  /** A pennant on a street lamp, and a symbol painted on the pavement */
+  const ban_ = {}, ban = (col, m) => ban_[col + m] || (ban_[col + m] = Th.O(42, 62, g => { box(g, 21, 17, 15, 2, '#4a5560'); box(g, 23, 19, 12, 17, col); box(g, 23, 19, 12, 1, sh(col, 1.4)); box(g, 32, 19, 3, 17, sh(col, -1)); for (let i = 0; i < 3; i++) { box(g, 23 + i, 36 + i, 6 - i * 2, 1, col); box(g, 29 + i, 36 + i, 6 - i * 2, 1, col); } box(g, 26, 24, 6, 6, '#fff2d0'); box(g, 28, 26, 2, 2, col); }, 0, 0)), tag_ = {}, tag = (col, m) => tag_[col + m] || (tag_[col + m] = { x: 15, y: 0, w: 0, h: 0, c: mk(30, 24, g => { const q = mk(12, 12, z => { bits(z, m, 0, 1, col); }); g.imageSmoothingEnabled = false; g.globalAlpha = .75; g.drawImage(q, 3, 0, 24, 24); }) });
   /** What your armor looks like: in a list, and on you */
   const WEAR = [null, { coat: '#7a4426', inner: '#e8d49a', top: '#7a4426' }, { coat: '#6a7484', inner: '#a8b4c4', top: '#6a7484' }, { coat: '#26304e', inner: '#4a5a86', top: '#26304e', pants: '#1f2438' }, { coat: '#2a2d36', inner: '#e8b53c', top: '#2a2d36', pants: '#23252e', style: 'police', hat: '#23252e' }, { coat: '#e0a82e', inner: '#fff0b0', top: '#e0a82e', pants: '#5a3a20', chain: 1 }], plates_ = [];
   const plate = i => plates_[i] || (plates_[i] = Th.O(16, 16, g => { const w = WEAR[i], c = w.coat; box(g, 1, 1, 5, 5, c); box(g, 10, 1, 5, 5, sh(c, -1)); box(g, 3, 3, 10, 12, c); box(g, 10, 3, 3, 12, sh(c, -1)); box(g, 6, 1, 4, 3, '#33213a'); box(g, 3, 4, 2, 9, sh(c, 1.2)); box(g, 6, 6, 4, 6, w.inner); box(g, 3, 13, 10, 1, sh(c, -1.8)); }).c);
-  const wear = (who, i) => i ? { ...who, ...WEAR[i] } : who;
-  root.Arena = { bits, pole, hung, flag, member, over, HANG, plate, wear, look, mark, dress, draw, room, SPOTS };
+  const wear = (who, i, crown) => { const o = i ? { ...who, ...WEAR[i] } : who; return crown ? { ...o, crown: 1, style: o.style === 'fedora' || o.style === 'police' ? 'short' : o.style } : o; };
+  root.Arena = { tower, penthouse, KSPOT, scene, ban, tag, bits, pole, hung, flag, member, over, HANG, plate, wear, look, mark, dress, draw, room, SPOTS };
 })(window);

@@ -89,7 +89,7 @@
     const cur = () => b.who && Q ? Q.get(s, b.who) : null, hp = () => { const q = cur(); return q ? q.hp : s.hp; }, cap = () => { const q = cur(); return q ? Q.max(q) : G.maxHp(s); }, set = n => { const q = cur(); if (q) q.hp = n; else s.hp = n; };
     const step = (o, text) => { const x = { me: hp(), w: b.who || 0, mx: cap(), foe: Math.max(0, f.hp), i: b.i, st: f.st, ...o, text }; steps.push(x); b.log.push(text); b.log = b.log.slice(-4); }, end = r => { b.done = r; s.last = { steps }; return true; };
     if (id === 'kit') { if (!w.kits || hp() >= cap()) return false; w.kits--; set(Math.min(cap(), hp() + KIT.heal)); step({ who: 'me', kind: 'heal' }, `${cur() ? `You patch ${cur().n} up` : 'You patch yourself up'}. ${w.kits} ${w.kits === 1 ? 'medkit' : 'medkits'} left.`); }
-    else if (id === 'run') { if (b.type === 'fort') { step({ who: 'me', kind: 'run' }, 'You back out the way you came. They hold the door for you, laughing.'); return end('ran'); } if (roll(s) < .5 + .04 * lv(s, 'agi')) { step({ who: 'me', kind: 'run' }, 'You lose them in the alleys.'); return end('ran'); } step({ who: 'me', kind: 'miss' }, 'They cut you off.'); }
+    else if (id === 'run') { if (b.type === 'king') { root.King && root.King.king(s).step && (s.king.step = 0); step({ who: 'me', kind: 'run' }, 'You take the elevator down. It plays a sad little song.'); return end('ran'); } if (b.type === 'fort') { step({ who: 'me', kind: 'run' }, 'You back out the way you came. They hold the door for you, laughing.'); return end('ran'); } if (roll(s) < .5 + .04 * lv(s, 'agi')) { step({ who: 'me', kind: 'run' }, 'You lose them in the alleys.'); return end('ran'); } step({ who: 'me', kind: 'miss' }, 'They cut you off.'); }
     else if (id.startsWith('swap:')) { const to = id.slice(5) === '0' ? 0 : id.slice(5), q = to && Q && b.squad.includes(to) ? Q.get(s, to) : null; if (to === (b.who || 0) || to && !(q && Q.fit(s, q))) return false; b.who = to; if (Q) s.gang.lead = to; b.me = {}; step({ who: 'me', kind: 'swap' }, to ? `${q.n} steps in front!` : 'You take over.'); if (!b.turns) { s.last = { steps }; return true; } } // before the first blow it is free
     else { const q = cur(); if (!(q ? Q.moves(q) : wearing(s)).includes(id)) return false; m = q ? Q.move(id) : move(s, id); const k = (b.who || '') + id; if (m.uses && (b.uses[k] || 0) >= m.uses) return false; if (m.uses) b.uses[k] = (b.uses[k] || 0) + 1; }
     const hit = () => {
@@ -101,17 +101,18 @@
     };
     const back = () => {
       if (b.foe.stun) { b.foe.stun = 0; return step({ who: 'foe', kind: 'miss' }, `${f.n} is dazed and loses a turn.`); }
-      const L = f.boss ? [...FOE[f.st], FORTS[b.c].special] : FOE[f.st], q = L[roll(s) * L.length | 0]; if (roll(s) > q.acc * (b.foe.blind ? .65 : 1)) return step({ who: 'foe', kind: 'miss', gun: q.gun, name: q.name }, `${f.n} tries ${q.name.toLowerCase()} and misses.`);
+      const L = f.boss ? [...FOE[f.st], f.sp || FORTS[b.c].special] : FOE[f.st], q = L[roll(s) * L.length | 0]; if (roll(s) > q.acc * (b.foe.blind ? .65 : 1)) return step({ who: 'foe', kind: 'miss', gun: q.gun, name: q.name }, `${f.n} tries ${q.name.toLowerCase()} and misses.`);
       const z = cur(), arm = z ? z.arm : w.arm; if (z && z.tr === 'lucky' && roll(s) < .18) return step({ who: 'foe', kind: 'miss', gun: q.gun, name: q.name }, `${f.n} tries ${q.name.toLowerCase()}. ${z.n} ducks just in time!`);
       const n = Math.max(1, Math.round(f.pow * q.x * (.85 + roll(s) * .3) * (arm ? 1 - ARMOR[arm].cut : 1))); set(Math.max(0, hp() - n)); if (q.blind) b.me.blind = 3; step({ who: 'foe', kind: 'hit', gun: q.gun, n, name: q.name }, `${f.n}: ${q.name.toLowerCase()}. ${z ? z.n + ' loses' : 'You lose'} ${n}.${q.blind ? ` ${z ? 'Their' : 'Your'} eyes sting.` : ''}`);
     };
     const down = () => {
-      if (f.then && f.hp > 0 && f.hp <= f.max / 2) { f.st = f.then; delete f.then; step({ who: 'foe', kind: 'turn' }, `${f.n} changes tactics. ${STYLE[f.st].name} now!`); }
+      if (f.then && f.hp > 0 && f.hp <= f.max / (f.third ? 4 : 2)) { f.st = f.then; delete f.then; if (f.then2) { f.then = f.then2; f.third = 1; delete f.then2; } step({ who: 'foe', kind: 'turn' }, `${f.n} changes tactics. ${STYLE[f.st].name} now!`); }
       if (f.hp > 0) return false; f.hp = 0; step({ who: 'foe', kind: 'down' }, `${f.n} is down!`); b.foe = {}; if (Q) { for (const t of Q.share(s, b, f.boss ? 6 : 2)) { b.more.push([t, 'up']); step({ who: 'me', kind: 'up' }, t); } }
       if (b.i < b.foes.length - 1) { b.i++; f = b.foes[b.i]; step({ who: 'foe', kind: 'next' }, `${f.n} steps up.`); b.fresh = 1; return true; } return won(), true;
     };
     const won = () => {
       heat(s, b.loud ? 5 : 2); s.stats.brawls = (s.stats.brawls || 0) + 1; if (Q) { if (Q.after(s, b)) b.more.push(['Your medic patched everyone up.', 'up']); Q.turncoat(s, b, f); }
+      if (b.type === 'king') return root.King.won(s, b, step, end);
       if (b.type === 'siege') { const n = Math.round(prize(s, b.c) * .12 / 100) * 100; s.cash += n; b.cash = n; Q0.kept(s, b.c); respect(s, b.c, 5); step({ who: 'me', kind: 'win' }, `They run. ${FORTS[b.c].name} is still yours, and they dropped ${usd(n)}.`); return end('won'); }
       if (b.type === 'corner') { const n = Math.round(b.foes[1].max * 25 / 100) * 100; s.cash += n; b.cash = n; Q0.took(s, b.at); respect(s, b.c, -12); step({ who: 'me', kind: 'win' }, `They run. The corner in ${G.PLACES[b.at].name} is yours, and so is their ${usd(n)}.`); return end('won'); }
       if (b.type === 'goons') { const n = Math.round((400 + s.day * 25) * b.foes.length / 10) * 10; s.cash += n; b.cash = n; respect(s, b.c, 5); w.calm = s.day + 2; step({ who: 'me', kind: 'win' }, `You take ${usd(n)} off them. The ${C.name} respect that. A little.`); return end('won'); }
@@ -119,7 +120,7 @@
       const n = prize(s, b.c); s.cash += n; b.cash = n; b.boss = 1; w.run[b.c] = null; w.won[b.c]++; w.hold = w.hold || [null, null, null]; w.hold[b.c] = { d: s.day, next: s.day + 9 + (roll(s) * 3 | 0) }; s.rep[b.c] = Math.max(15, s.rep[b.c]); heat(s, 10); if (s.goons && s.goons.c === b.c) delete s.goons; if (!w.gear[F.drop]) { w.gear[F.drop] = 1; b.drop = F.drop; wear(s, F.drop); }
       step({ who: 'me', kind: 'win' }, `${F.boss}: "${F.bye}"`); end('won');
     };
-    const lost = () => { const n = Math.min(100000, Math.floor(s.cash * (b.type === 'fort' ? .1 : .15))); s.cash -= n; b.cash = -n; s.hp = 20; if (b.type === 'fort') w.run[b.c] = null; else if (b.type === 'siege') Q0.lose(s, b.c); else { w.calm = s.day + 3; respect(s, b.c, 3); } step({ who: 'me', kind: 'lost', me: 0 }, `${b.type === 'siege' ? `They take ${FORTS[b.c].name} back. ` : ''}You wake up in the gutter${n ? `, ${usd(n)} lighter` : ''}.`); end('lost'); };
+    const lost = () => { const n = Math.min(100000, Math.floor(s.cash * (b.type === 'fort' || b.type === 'king' ? .1 : .15))); s.cash -= n; b.cash = -n; s.hp = 20; const kg = b.type === 'king' ? root.King.lost(s, b) : ''; if (kg || b.type === 'king') { /* the tower */ } else if (b.type === 'fort') w.run[b.c] = null; else if (b.type === 'siege') Q0.lose(s, b.c); else { w.calm = s.day + 3; respect(s, b.c, 3); } step({ who: 'me', kind: 'lost', me: 0 }, `${b.type === 'siege' ? `They take ${FORTS[b.c].name} back. ` : kg}You wake up in the gutter${n ? `, ${usd(n)} lighter` : ''}.`); end('lost'); };
     // somebody behind you jumps in
     const help = () => { if (!m || !Q || f.hp < 1) return false; const L = b.squad.filter(x => x !== b.who).map(x => Q.get(s, x)).filter(q => q && Q.fit(s, q)); for (const q of L) if (roll(s) < .3) { const id = Q.moves(q)[0], g = Q.move(id), n = Math.max(1, Math.round(Q.power(q, id) * effect(g.k, f.st) * .6 * (.88 + roll(s) * .24))); f.hp -= n; step({ who: 'me', kind: 'hit', move: id, n, e: 1, as: q.id }, `${q.n} jumps in and hits for ${n}!`); if (down()) return true; } return false; };
     // down to nothing: one of yours goes to the hospital and you step in, but without you it is over
@@ -139,6 +140,6 @@
     const w = war(s);
     if (s.day <= w.calm) return; const L = [0, 1, 2].filter(c => goonOdds(s, c) > 0).sort((a, b) => s.rep[a] - s.rep[b]); for (const c of L) if (G.hash(s.seed, s.day, c, 5151) / 4294967296 < goonOdds(s, c)) { s.goons = { c, n: s.rep[c] <= -85 ? 3 : s.rep[c] <= -60 ? 2 : 1 }; break; }
   };
-  root.War = { MOVES, KIND, STYLE, FORTS, KIT, ARMOR, size, siege, clash, beaten, locked, war, have, move, wearing, power, effect, mine, run, prize, team, tribute, goonOdds };
+  root.War = { MOVES, KIND, STYLE, FORTS, KIT, ARMOR, size, foe, start, siege, clash, beaten, locked, war, have, move, wearing, power, effect, mine, run, prize, team, tribute, goonOdds };
   if (node) module.exports = root.War;
 })(typeof window !== 'undefined' ? window : globalThis);

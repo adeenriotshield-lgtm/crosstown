@@ -115,3 +115,5 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
 @media (max-width: 640px) { .sq .ic { display: none; } }
 @media (max-width: 640px) { .pop.big { font-size: 3rem; } }
 .cpic { display: grid; place-items: center; padding: .7rem 0; background: #a89a90; border: .19rem solid var(--k); box-shadow: inset 0 -.7rem #8a7e7a; } #h-job:not(:empty) { background: #fff6dc; border: .19rem solid var(--k); padding: .15rem .5rem; margin-top: .3rem; font-size: 1.2rem; width: max-content; max-width: 60vw; } #h-job.dn { color: #b8283c; }
+#h-crown { position: absolute; left: 50%; top: -.5rem; transform: translateX(-50%); z-index: 2; } #h-crown:empty { display: none; } .stop.pin { display: grid; place-items: center; } .roof { background: #33213a; padding: .2rem; } .roof img { display: block; width: 100%; image-rendering: pixelated; }
+.city.own { width: 100%; flex: none; align-self: stretch; }
