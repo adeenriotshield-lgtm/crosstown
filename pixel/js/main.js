@@ -34,6 +34,7 @@
   function start(kind) {
     const daily = kind === 'daily', o = { pick: true, known: D.known }; load(kind === 'roam' ? 'roam' : 'timed');
     S = X.S = G.create(daily ? { ...o, mode: 'modern', seed: G.hash(localDay(), 3), daily: localDay() } : { ...o, roam: kind === 'roam', mode: kind === 'classic' ? 'classic' : 'modern', days: kind === 'long' ? 60 : 30 });
+    if (D.look) S.look = { ...D.look, arm: 1 };
     D.run = {}; D.hour = 9; D.tut = 0; news.innerHTML = ''; play(); A.play('ride');
   }
   function play() {
@@ -82,7 +83,8 @@
   const DOORS = k => k !== 'metro' && (R.KEEPERS[k] || k === 'lab' || k === 'homes');
   const back0 = () => { V = X.V = null; A.play('close'); render(true); };
   const redoGarage = () => { const b = me.back, x = me.x, y = me.y; W.room = garageRoom(); me.back = b; me.x = x; me.y = y; if (!W.free(x, y, 9, 6)) { me.x = 88; me.y = 142; } };
-  const mine_look = () => AR.wear(Pe.me(S.who), WR.war(S).arm, KG.on(S));
+  const mine_look = X.mine = () => AR.wear(Pe.me(S.who, S.look), S.look && !S.look.arm ? 0 : WR.war(S).arm, KG.on(S));
+  const relook = l => { S.look = l; D.look = l && { ...l }; suit(); save(); render(); };
   /** The top floor: your people when it is yours, or whoever is in your way */
   const kingRoom = () => { const M = KG.mode(S), P_ = GA.all(S).filter(m => GA.fit(S, m)).slice(0, 8); return KG.on(S) && !M ? R.build('king', { held: 1, color: GA.COLORS[S.gang.color], mark: S.gang.mark, who: P_.map(m => m.id), people: P_.map(m => AR.member(m, GA.COLORS[S.gang.color])) }) : R.build('king', { team: M ? KG.team(S) : [], i: KG.king(S).step }); };
   const reking = () => { if (W.room && W.room.kind === 'king') { const b = me.back, x = me.x, y = me.y; W.room = kingRoom(); me.back = b; me.x = x; me.y = y; if (!W.free(x, y, 9, 6)) { me.x = 88; me.y = 142; } } };
@@ -227,8 +229,8 @@
     if (busy && ride.on) h = ''; else if (S && S.over && mode !== 'title') { h = endBox(); id = 'end'; }
     else if (mode === 'play' && S.fight) { h = fightBox(); id = 'fight'; }
     else if (mode === 'play' && S.brawl) { h = brawlBox(); id = 'brawl' + S.brawl.i + (S.brawl.step || 0) + (S.brawl.done && !bt ? 'x' : ''); }
-    else if (mode === 'play' && S.q.length) { const e = Pg.event(S.q[0], road); id = 'q' + S.q.length + S.q[0].node + S.day; h = e.pick ? panel(e, 'lock') : talkBox(e); }
-    else if (V) { X.V = V; const p = Pg.PAGES[V.k](); h = panel(p); id = V.k + (V.w || '') + (V.i || '') + (V.g || ''); if (p.end) id += D.texts.length; }
+    else if (mode === 'play' && S.q.length && !(V && V.k === 'look')) { const e = Pg.event(S.q[0], road); id = 'q' + S.q.length + S.q[0].node + S.day; h = e.pick ? panel(e, 'lock') : talkBox(e); }
+    else if (V) { X.V = V; const p = Pg.PAGES[V.k](); h = panel(p); id = V.k + (V.w || '') + (V.i || '') + (V.g || '') + (V.k === 'look' ? V.side : ''); if (p.end) id += D.texts.length; }
     else if (mode === 'title') { h = titleBox(); id = 'title'; }
     ui.innerHTML = h; if (S && S.brawl) drawArena(); const same = id === shown; shown = id; W.frozen = !!h && mode !== 'title' || busy; document.body.classList.toggle('menu', !!h); hud();
     if (h) {
@@ -341,6 +343,9 @@
     cchop(d) { const c = W.hotCar(); if (!c || !act({ t: 'cchop', kind: c.kind, keep: +d.keep, c: c.c }, 'sell')) return A.play('no'); W.cars = W.cars.filter(x => x !== c); W.hot = null; pop(+d.keep ? 'New plates!' : `+${usd(c.kind === 'van' ? 3500 : 1500)}`, +d.keep ? 'big' : 'win'); W.coins(16); putCar(true); V.note = +d.keep ? 'It is yours now. It is waiting outside.' : 'Pleasure doing business.'; render(); },
     csell(d) { if (!V.sure) { V.sure = 1; A.play('tap'); return render(); } if (!act({ t: 'csell', id: d.id }, 'sell')) { V.note = 'Empty the trunk first.'; V.sure = 0; A.play('no'); return render(); } putCar(); if (W.room && W.room.kind === 'garage') redoGarage(); V = X.V = { k: 'garage', n: 0 }; render(); },
     cjob() { if (!me.car || !me.car.own) return; const L = W.place.spots.filter(s => s.door && s.k !== 'metro' && s.y < 760).map(s => [Math.hypot(s.x - me.x, s.y - me.y), s]).sort((a, b) => b[0] - a[0]), [d_, s] = L[Math.random() * Math.min(4, L.length) | 0]; if (!act({ t: 'cjob' }, 'engine')) return A.play('no'); job = { x: s.x, y: s.y + 10, name: s.name, left: 9 + d_ / 55, day: S.day, at: S.at }; W.way = { x: job.x, y: job.y }; V = X.V = null; render(); toast(`Bring the package to ${s.name}.`, 'up'); }, ntab(d) { V.tab = d.s; A.play('tap'); render(true); },
+    look() { V = X.V = { k: 'look', n: 0, side: 'body' }; A.play('open'); render(true); },
+    lset(d) { const l = { ...(S.look || Pe.basic(S.who)) }, num = d.s === 'chain' || d.s === 'arm'; l[d.s] = num ? +d.v : d.v; if (['kind', 'top', 'two', 'legs', 'pants'].includes(d.s)) l.arm = 0; A.play('tap'); relook(l); },
+    lrand() { relook({ ...Pe.surprise(S.look || Pe.basic(S.who)), arm: 0 }); A.play('buy'); }, lreset() { relook(null); A.play('close'); },
     gset(d) { if (d.s === 'name') { const i = GNAMES.indexOf(V.name); V.name = GNAMES[(i + 1) % GNAMES.length]; } else V[d.s] = +d.i; A.play('tap'); render(); },
     gfound() { const e = !!V.edit, n = GA.clean(V.name); if (!n) { V.note = 'It needs a name.'; A.play('no'); return render(); } if (!act({ t: e ? 'gedit' : 'gnew', name: n, color: V.color, mark: V.mark, first: V.first }, 'rank')) return A.play('no'); if (W.room && W.room.kind === 'fort') refort(W.room.c); pals(); if (e) return open('gang'); pop(`${S.gang.name}!`, 'big'); W.coins(30); post(`${S.gang.name}: a new gang is in town.`, 'g', 'up'); open('gang'); },
     gbye(d) { if (!V.sure) { V.sure = 1; A.play('tap'); return render(); } if (act({ t: 'gfire', id: d.id }, 'bad')) { pals(); if (W.room && W.room.held) refort(W.room.c); open('gang'); } },

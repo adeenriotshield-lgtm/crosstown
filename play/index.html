@@ -127,6 +127,9 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
 .cpic { display: grid; place-items: center; padding: .7rem 0; background: #a89a90; border: .19rem solid var(--k); box-shadow: inset 0 -.7rem #8a7e7a; } #h-job:not(:empty) { background: #fff6dc; border: .19rem solid var(--k); padding: .15rem .5rem; margin-top: .3rem; font-size: 1.2rem; width: max-content; max-width: 60vw; } #h-job.dn { color: #b8283c; }
 #h-crown { position: absolute; left: 50%; top: -.5rem; transform: translateX(-50%); z-index: 2; } #h-crown:empty { display: none; } .stop.pin { display: grid; place-items: center; } .roof { background: #33213a; padding: .2rem; } .roof img { display: block; width: 100%; image-rendering: pixelated; }
 .city.own { width: 100%; flex: none; align-self: stretch; }
+.cols8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: .4rem; } .lk { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; } .lk button { display: grid; place-items: center; align-content: end; padding: .35rem 0 .25rem; background: #ecd6a0; border: .19rem solid var(--k); line-height: 1; min-width: 0; } .lk button[aria-pressed=true] { box-shadow: 0 0 0 .22rem #ffd85a, 0 0 0 .38rem var(--k); } .lk span { font-size: 1.15rem; margin-top: .25rem; }
+.me3 { display: grid; gap: .5rem; justify-items: center; background: #9ad0dc; border: .19rem solid var(--k); padding: .5rem; } .me3 > div { display: flex; gap: .3rem; }
+@media (max-width: 760px) { .me3 { display: flex; align-items: center; gap: .8rem; padding: .3rem .8rem; } }
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -2013,18 +2016,23 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
   const STEP = [0, 1, 0, 2];
 
   function pal(o) {
-    const s = o.skin, h = o.hair, t = o.top, p = o.pants || '#3b4a6b', k = o.line || '#3a2233';
+    const s = o.skin, h = o.cut === 'buzz' ? root.Paint.mix(o.skin, o.hair, .62) : o.hair, t = o.top, p = o.pants || '#3b4a6b', k = o.line || '#3a2233';
     return { k, K: k, s, S: sh(s, -1.3), c: sh(s === '#5f3a28' ? s : root.Paint.mix(s, '#e0604f', .28), 0), h, H: sh(h, -1.4), i: sh(h, 1.3), t, T: sh(t, -1.3), l: sh(t, 1.2), p, P: sh(p, -1.3), b: o.shoes || '#4b3226', e: '#2a1626', m: sh(s, -2.4), x: o.belt || sh(p, -.8) };
   }
   // Hats, hair and coats go on after the plain figure. y is where the head starts.
   function dress(g, o, dir, f, q) {
-    const b = f % 2 ? 1 : 0, X = OX, Y = OY + b, st = o.style, D = dir === 'down', U = dir === 'up', S = dir === 'side', k = q.k, R = (x, y, w, h, c) => box(g, X + x, Y + y, w, h, c);
-    if (st === 'bald') { R(4, 1, 8, 1, q.s); R(3, 2, S ? 9 : 10, 5, q.s); R(4, 2, 3, 1, sh(o.skin, 1.2)); R(3, 6, 1, 4, q.H); if (!S) R(12, 6, 1, 4, q.H); if (U) R(3, 7, 10, 3, q.h); if (S) R(3, 6, 3, 4, q.h); }
-    if (st === 'long') { if (D) { R(2, 7, 2, 9, q.h); R(12, 7, 2, 9, q.H); R(1, 8, 1, 7, k); R(14, 8, 1, 7, k); R(2, 16, 2, 1, k); R(12, 16, 2, 1, k); R(2, 9, 1, 5, q.i); } if (U) { R(2, 6, 12, 10, q.h); R(11, 6, 3, 10, q.H); R(1, 7, 1, 9, k); R(14, 7, 1, 9, k); R(2, 16, 12, 1, k); R(4, 8, 2, 6, q.i); } if (S) { R(2, 6, 4, 10, q.h); R(2, 12, 4, 4, q.H); R(1, 7, 1, 9, k); R(2, 16, 4, 1, k); R(3, 7, 1, 6, q.i); } }
-    if (st === 'bun') { const x = S ? 3 : 8; oval(g, X + x, Y - 1, 3, 2.4, k); oval(g, X + x, Y - 1, 2, 1.6, q.h); dot(g, X + x - 1, Y - 2, q.i); }
-    if (st === 'fro') { for (const [x, y, r] of [[8, 3, 7.4]]) { oval(g, X + x - .5, Y + y - 1, r, 5.2, k); oval(g, X + x - .5, Y + y - 1, r - 1, 4.3, q.h); oval(g, X + x - 2, Y + y - 2, r - 4, 2, q.i); } if (D) { R(4, 5, 8, 2, q.s); R(4, 5, 1, 1, q.h); R(11, 5, 1, 1, q.h); } if (S) { R(8, 5, 5, 2, q.s); } }
-    if (st === 'beard') { if (D) { R(3, 9, 10, 1, q.h); R(4, 10, 8, 2, q.h); R(5, 12, 6, 1, q.H); R(7, 10, 2, 1, q.m); } if (S) { R(6, 9, 7, 1, q.h); R(6, 10, 6, 2, q.h); R(7, 12, 4, 1, q.H); } }
+    const b = f % 2 ? 1 : 0, X = OX, Y = OY + b, st = o.style, cu = o.cut || st, bd = o.beard || (st === 'beard' ? 'full' : ''), on = !!o.cut && st !== 'short', D = dir === 'down', U = dir === 'up', S = dir === 'side', k = q.k, R = (x, y, w, h, c) => box(g, X + x, Y + y, w, h, c);
+    if (cu === 'bald') { R(4, 1, 8, 1, q.s); R(3, 2, S ? 9 : 10, 5, q.s); R(4, 2, 3, 1, sh(o.skin, 1.2)); R(3, 6, 1, 4, q.H); if (!S) R(12, 6, 1, 4, q.H); if (U) R(3, 7, 10, 3, q.h); if (S) R(3, 6, 3, 4, q.h); }
+    if (cu === 'long') { if (D) { R(2, 7, 2, 9, q.h); R(12, 7, 2, 9, q.H); R(1, 8, 1, 7, k); R(14, 8, 1, 7, k); R(2, 16, 2, 1, k); R(12, 16, 2, 1, k); R(2, 9, 1, 5, q.i); } if (U) { R(2, 6, 12, 10, q.h); R(11, 6, 3, 10, q.H); R(1, 7, 1, 9, k); R(14, 7, 1, 9, k); R(2, 16, 12, 1, k); R(4, 8, 2, 6, q.i); } if (S) { R(2, 6, 4, 10, q.h); R(2, 12, 4, 4, q.H); R(1, 7, 1, 9, k); R(2, 16, 4, 1, k); R(3, 7, 1, 6, q.i); } }
+    if (cu === 'bun' && !on) { const x = S ? 3 : 8; oval(g, X + x, Y - 1, 3, 2.4, k); oval(g, X + x, Y - 1, 2, 1.6, q.h); dot(g, X + x - 1, Y - 2, q.i); }
+    if (cu === 'fro' && !on) { for (const [x, y, r] of [[8, 3, 7.4]]) { oval(g, X + x - .5, Y + y - 1, r, 5.2, k); oval(g, X + x - .5, Y + y - 1, r - 1, 4.3, q.h); oval(g, X + x - 2, Y + y - 2, r - 4, 2, q.i); } if (D) { R(4, 5, 8, 2, q.s); R(4, 5, 1, 1, q.h); R(11, 5, 1, 1, q.h); } if (S) { R(8, 5, 5, 2, q.s); } }
+    if (bd === 'full') { if (D) { R(3, 9, 10, 1, q.h); R(4, 10, 8, 2, q.h); R(5, 12, 6, 1, q.H); R(7, 10, 2, 1, q.m); } if (S) { R(6, 9, 7, 1, q.h); R(6, 10, 6, 2, q.h); R(7, 12, 4, 1, q.H); } }
     if (st === 'scarf') { const c = o.hat || '#d6457a'; R(3, 1, 10, 4, c); R(4, 0, 8, 1, c); R(3, 4, 10, 1, sh(c, -1.4)); R(4, 1, 4, 1, sh(c, 1.4)); if (U || S) R(2, 5, S ? 4 : 12, 7, c); if (D) { R(2, 5, 1, 7, c); R(13, 5, 1, 7, sh(c, -1.4)); } }
+    if (cu === 'mohawk') { R(4, 1, 8, 1, q.s); R(3, 2, S ? 9 : 10, 5, q.s); if (U) R(3, 6, 10, 4, q.s); if (S) R(3, 6, 4, 4, q.s); R(4, 2, 1, 1, sh(o.skin, 1.2)); if (!on) { if (S) { R(3, -3, 9, 1, k); R(2, -2, 1, 7, k); R(12, -2, 1, 4, k); R(3, -2, 9, 4, q.h); R(3, 2, 2, 5, q.h); R(4, -2, 5, 1, q.i); } else { R(6, -4, 4, 1, k); R(5, -3, 1, 4, k); R(10, -3, 1, 4, k); R(6, -3, 4, U ? 12 : 8, q.h); R(9, -3, 1, U ? 12 : 8, q.H); R(6, -3, 1, 5, q.i); } } }
+    if (cu === 'fro' && on) { if (!S) { R(1, 5, 2, 5, q.h); R(13, 5, 2, 5, q.H); R(0, 5, 1, 5, k); R(15, 5, 1, 5, k); R(1, 10, 2, 1, k); R(13, 10, 2, 1, k); } else { R(1, 5, 4, 6, q.h); R(0, 5, 1, 6, k); R(1, 11, 4, 1, k); } }
+    if (cu === 'pony') { if (U) { R(6, 5, 4, 10, q.h); R(9, 5, 1, 10, q.H); R(5, 6, 1, 9, k); R(10, 6, 1, 9, k); R(6, 15, 4, 1, k); R(6, 5, 4, 1, '#e0404c'); } if (S) { R(0, 4, 3, 9, q.h); R(0, 9, 3, 4, q.H); R(-1, 5, 1, 8, k); R(0, 13, 3, 1, k); R(2, 4, 1, 2, '#e0404c'); } if (D) { R(12, 9, 2, 6, q.h); R(13, 9, 1, 6, q.H); R(14, 9, 1, 6, k); R(12, 15, 2, 1, k); R(12, 9, 2, 1, '#e0404c'); } }
+    if (bd === 'mustache') { if (D) { R(6, 9, 4, 1, q.h); R(5, 10, 1, 1, q.h); R(10, 10, 1, 1, q.H); } if (S) R(9, 9, 4, 1, q.h); }
+    if (bd === 'goatee') { if (D) { R(6, 10, 4, 2, q.h); R(7, 10, 2, 1, q.m); } if (S) R(8, 10, 4, 2, q.h); }
     const cap = st === 'cap' || st === 'hat' || st === 'beanie' || st === 'police' || st === 'paper' || st === 'fedora' || st === 'band' ? o.hat || o.top : 0;
     if (st === 'cap') { R(3, 0, 10, 4, cap); R(4, -1, 8, 1, k); R(2, 1, 1, 4, k); R(13, 1, 1, 4, k); R(4, 0, 4, 1, sh(cap, 1.4)); R(3, 3, 10, 1, sh(cap, -1.2)); if (D) { R(3, 4, 10, 2, sh(cap, -1.8)); R(3, 6, 10, 1, k); } if (S) { R(9, 4, 7, 1, sh(cap, -1.8)); R(9, 5, 7, 1, k); } }
     if (st === 'police') { R(2, 0, 12, 3, cap); R(3, -1, 10, 1, k); R(1, 0, 1, 3, k); R(14, 0, 1, 3, k); R(3, 0, 6, 1, sh(cap, 1.2)); R(3, 3, 10, 2, '#1c1626'); if (D) { R(7, 1, 2, 2, '#ffd85a'); R(3, 5, 10, 1, '#0f0b16'); } if (S) { R(9, 5, 6, 1, '#0f0b16'); R(11, 1, 1, 2, '#ffd85a'); } }
@@ -2037,6 +2045,17 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
     if (o.shades) { if (D) { R(4, 7, 3, 2, '#17101c'); R(9, 7, 3, 2, '#17101c'); R(7, 7, 2, 1, '#17101c'); R(4, 7, 1, 1, '#6a7fa0'); } if (S) { R(6, 7, 5, 1, '#17101c'); R(10, 7, 3, 2, '#17101c'); } }
     // the front of the body
     const y0 = 12;
+    if (o.kind) { // what the player picked to wear
+      const c = o.top, d = sh(c, -1.3), l = sh(c, 1.2), u = o.two, ud = sh(u, -1.2), w = o.kind, bare = w === 'tee' ? 3 : w === 'jersey' ? 1 : 9;
+      if (bare < 9) { if (S) { R(6, y0 + bare, 2, 6 - bare, q.s); R(7, y0 + bare, 1, 6 - bare, q.S); } else { R(3, y0 + bare, 1, 6 - bare, q.s); R(12, y0 + bare, 1, 6 - bare, q.S); } }
+      if (w === 'tee') { if (D) { R(6, y0, 4, 1, u); R(6, y0 + 3, 4, 2, u); } }
+      if (w === 'stripe') { for (const i of [1, 3, 5]) R(5, y0 + i, 6, 1, u); if (!S) for (const i of [1, 3]) { R(3, y0 + i, 1, 1, u); R(12, y0 + i, 1, 1, ud); } }
+      if (w === 'jersey') { if (S) R(5, y0, 1, 6, u); else { R(5, y0, 1, 7, u); R(10, y0, 1, 7, ud); R(7, y0 + 2, 2, 1, u); R(8, y0 + 3, 1, 3, u); } }
+      if (w === 'flannel') { for (const i of [1, 4]) R(S ? 5 : 3, y0 + i, S ? 6 : 10, 1, u); for (const x of S ? [6, 9] : [5, 10]) R(x, y0, 1, 7, ud); if (D) R(7, y0, 2, 3, '#f4efe6'); }
+      if (w === 'hoodie') { if (D) { R(4, y0, 8, 1, l); R(6, y0, 4, 1, ud); R(6, y0 + 1, 1, 3, u); R(9, y0 + 1, 1, 3, u); R(5, y0 + 5, 6, 1, d); } if (U) { R(4, y0 - 1, 8, 4, d); R(5, y0 - 1, 6, 3, l); } if (S) { R(3, y0 - 1, 4, 3, d); R(3, y0 - 1, 3, 2, l); } }
+      if (w === 'jacket') { if (D) { R(6, y0, 4, 7, u); R(9, y0, 1, 7, ud); R(5, y0, 1, 2, l); R(10, y0, 1, 2, l); R(4, y0 + 6, 2, 1, sh(c, -2.4)); R(10, y0 + 6, 2, 1, sh(c, -2.4)); } if (U) R(4, y0 + 6, 8, 1, sh(c, -2.4)); if (S) { R(9, y0 + 1, 2, 5, u); R(5, y0 + 6, 5, 1, sh(c, -2.4)); } }
+      if (w === 'suit') { if (D) { R(6, y0, 4, 3, '#f4efe6'); R(5, y0, 1, 4, l); R(10, y0, 1, 4, d); R(6, y0 + 3, 1, 1, l); R(9, y0 + 3, 1, 1, d); R(7, y0, 2, 5, u); R(8, y0, 1, 5, ud); } if (S) R(9, y0, 2, 2, '#f4efe6'); }
+    }
     if (o.apron && !U) { const c = o.apron; if (D) { R(5, y0 + 2, 6, 8, c); R(6, y0, 1, 2, c); R(9, y0, 1, 2, c); R(9, y0 + 2, 2, 8, sh(c, -1)); } else R(8, y0 + 2, 3, 8, c); }
     if (o.tie && D) { R(6, y0, 4, 1, '#f4efe6'); R(7, y0, 2, 1, '#f4efe6'); R(7, y0 + 1, 2, 4, o.tie); }
     if (o.badge && D) R(9, y0 + 2, 2, 2, '#ffd85a');
@@ -2048,6 +2067,7 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
       if (U) { R(3, 18, 10, 5, c); R(10, 18, 3, 5, d); R(2, 19, 1, 4, k); R(13, 19, 1, 4, k); R(3, 23, 10, 1, k); R(8, 19, 1, 4, d); R(4, 17, 8, 1, sh(c, -2.6)); R(4, 12, 8, 1, l); }
       if (S) { R(4, 18, 8, 5, c); R(9, 18, 3, 5, d); R(3, 19, 1, 4, k); R(12, 19, 1, 4, k); R(3, 22, 1, 2, k); R(4, 23, 8, 1, k); R(5, 17, 6, 1, sh(c, -2.6)); R(10, 12, 2, 2, o.inner || '#d62828'); R(4, 19, 1, 3, l); }
     }
+    if (o.skirt && S && o.legs) { R(4, 19, 8, 4, o.skirt); R(9, 19, 3, 4, sh(o.skirt, -1.2)); R(3, 20, 1, 3, k); R(12, 20, 1, 3, k); }
     if (o.skirt && !S) { R(4, 19, 8, 4, o.skirt); R(9, 19, 3, 4, sh(o.skirt, -1.2)); R(3, 20, 1, 3, k); R(12, 20, 1, 3, k); }
   }
   const made = new Map();
@@ -2057,7 +2077,7 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
     const q = pal(o), out = {};
     for (const dir of ['down', 'up', 'side']) out[dir] = STEP.map((leg, f) => mk(W, H, g => {
       const b = f % 2 ? 1 : 0; // the head and body drop a pixel on each step
-      map(g, LEGS[dir][leg], q, OX, OY + 20);
+      map(g, !o.legs ? LEGS[dir][leg] : LEGS[dir][leg].map((r, y) => y < (o.legs === 'shorts' ? 3 : 1) ? r : r.replace(/p/g, 's').replace(/P/g, 'S')), q, OX, OY + 20);
       map(g, BODY[dir], q, OX, OY + 12 + b); map(g, HEAD[dir], q, OX, OY + b);
       if (f % 2 && dir !== 'side') { const a = f === 1 ? 2 : 13, z = OX + a; box(g, z, OY + 18, 1, 2, 'rgba(0,0,0,0)'); }
       dress(g, o, dir, f, q);
@@ -2074,12 +2094,40 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
     return o;
   }
   const PLAYER = { skin: '#d79b74', hair: '#3b2a1c', top: '#c79a5b', pants: '#3a3550', shoes: '#2c1f2a', coat: '#c79a5b', inner: '#d62828', style: 'fedora', hat: '#5a4358', trim: '#d62828' };
-  function me(who) { // your first life shows
+  function me(who, look) { // your first life shows, until you pick your own clothes
+    if (look) return outfit(look);
     const o = { ...PLAYER };
     if (who === 'Boxer') { o.style = 'band'; o.hat = '#d62828'; }
     if (who === 'Bike courier') { o.style = 'cap'; o.hat = '#2a9d98'; o.inner = '#2a9d98'; }
     if (who === 'College dropout') { o.style = 'short'; o.glasses = 1; o.inner = '#3f7fb0'; }
     return o;
+  }
+  /* ---------- the look a player puts together ---------- */
+  const LOOK = {
+    skin: ['#f6d8bc', '#f0c8a4', '#e3b088', '#d79b74', '#b9784f', '#96603f', '#74462e', '#5f3a28'],
+    eyes: ['#5a3a2a', '#2f6fb0', '#3f8a4a', '#8a8f98', '#c8862c', '#7a4ab0'],
+    cut: [['short', 'Short'], ['buzz', 'Buzz'], ['fro', 'Afro'], ['long', 'Long'], ['pony', 'Ponytail'], ['bun', 'Bun'], ['mohawk', 'Mohawk'], ['bald', 'Bald']],
+    hair: ['#1c1416', '#3b2a1c', '#5b3420', '#8a4f28', '#c98d3c', '#f0d88a', '#b0402c', '#9a949c', '#f0ecf4', '#3f7fe0', '#e0609a', '#3fb07a'],
+    beard: [['', 'None'], ['mustache', 'Mustache'], ['goatee', 'Goatee'], ['full', 'Full']],
+    kind: [['coat', 'Long coat'], ['tee', 'T-shirt'], ['stripe', 'Striped'], ['jersey', 'Jersey'], ['flannel', 'Flannel'], ['hoodie', 'Hoodie'], ['jacket', 'Jacket'], ['suit', 'Suit']],
+    legs: [['', 'Pants'], ['shorts', 'Shorts'], ['skirt', 'Skirt']],
+    hat: [['', 'None'], ['fedora', 'Fedora'], ['cap', 'Cap'], ['beanie', 'Beanie'], ['band', 'Headband'], ['scarf', 'Headscarf']],
+    eyewear: [['', 'None'], ['glasses', 'Glasses'], ['shades', 'Shades']],
+    dye: ['#c79a5b', '#f4efe6', '#8a8f98', '#2a2636', '#d62828', '#8a2f38', '#e8783c', '#f0c040', '#4f9a46', '#2a9d98', '#3f7fb0', '#2f3f7a', '#7a4ab0', '#e0609a', '#7a4a2c', '#3a3550']
+  };
+  /** The outfit your first life comes with, as something you can change */
+  function basic(who) {
+    const o = me(who), hat = ['fedora', 'cap', 'band'].includes(o.style) ? o.style : '';
+    return { skin: o.skin, eyes: LOOK.eyes[0], cut: 'short', hair: o.hair, beard: '', kind: 'coat', top: o.top, two: o.inner, legs: '', pants: o.pants, shoes: o.shoes, hat, hatc: o.hat, eyewear: o.glasses ? 'glasses' : '', chain: 0, arm: 1 };
+  }
+  function outfit(l) {
+    const o = { skin: l.skin, eyes: l.eyes, hair: l.hair, cut: l.hat === 'scarf' && l.cut !== 'long' ? 'short' : l.cut, beard: l.beard, style: l.hat || 'short', hat: l.hatc, trim: l.two, top: l.top, two: l.two, pants: l.pants, shoes: l.shoes, legs: l.legs };
+    if (l.kind === 'coat') { o.coat = l.top; o.inner = l.two; } else o.kind = l.kind; if (l.legs === 'skirt') o.skirt = l.pants; if (l.eyewear) o[l.eyewear] = 1; if (l.chain) o.chain = 1; return o;
+  }
+  function surprise(l) {
+    const p = a => { const v = a[Math.random() * a.length | 0]; return Array.isArray(v) ? v[0] : v; }, n = { ...l };
+    for (const k of ['skin', 'eyes', 'cut', 'hair', 'kind', 'legs']) n[k] = p(LOOK[k]); for (const k of ['top', 'two', 'pants', 'shoes', 'hatc']) n[k] = p(LOOK.dye); while (n.two === n.top) n.two = p(LOOK.dye);
+    n.beard = Math.random() < .3 ? p(LOOK.beard) : ''; n.hat = Math.random() < .5 ? p(LOOK.hat) : ''; n.eyewear = Math.random() < .35 ? p(LOOK.eyewear) : ''; n.chain = Math.random() < .25 ? 1 : 0; return n;
   }
   const COP = { skin: '#d49a70', hair: '#2a1c20', top: '#3a5a96', pants: '#26355c', shoes: '#17121c', style: 'police', hat: '#2b4377', badge: 1, belt: '#17121c' };
   const DEALERS = [
@@ -2097,18 +2145,26 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
   const faces = new Map();
   function face(o) {
     const key = 'F' + JSON.stringify(o); if (faces.has(key)) return faces.get(key);
-    const s = o.skin, s1 = sh(s, -1), s2 = sh(s, -2), sl = sh(s, 1), h = o.hair, h1 = sh(h, -1.4), hl = sh(h, 1.3), t = o.coat || o.top, t1 = sh(t, -1.3), tl = sh(t, 1.1), k = '#3a2233', st = o.style;
+    const s = o.skin, s1 = sh(s, -1), s2 = sh(s, -2), sl = sh(s, 1), h = o.hair, h1 = sh(h, -1.4), hl = sh(h, 1.3), t = o.coat || o.top, t1 = sh(t, -1.3), tl = sh(t, 1.1), k = '#3a2233', st = o.style, cu = o.cut || st, bd = o.beard || (st === 'beard' ? 'full' : ''), on = !!o.cut && st !== 'short', w = o.kind, two = o.two || '#fff', bz = root.Paint.mix(s, h, .62);
     const c = outline(mk(48, 48, g => {
       const R = (x, y, w, h_, c_) => box(g, x, y, w, h_, c_);
-      if (st === 'long') { oval(g, 24, 22, 16, 18, h1); R(8, 22, 32, 20, h1); R(9, 22, 6, 18, h); R(33, 22, 6, 18, h1); R(10, 20, 2, 16, hl); }
+      if (cu === 'long') { oval(g, 24, 22, 16, 18, h1); R(8, 22, 32, 20, h1); R(9, 22, 6, 18, h); R(33, 22, 6, 18, h1); R(10, 20, 2, 16, hl); }
       if (st === 'scarf') { const u = o.hat || '#d6457a'; oval(g, 24, 22, 16, 19, sh(u, -1.4)); R(8, 24, 32, 16, sh(u, -1.4)); R(8, 24, 5, 14, u); }
-      if (st === 'bun') { oval(g, 24, 4, 7, 4.5, h1); oval(g, 23, 3.5, 5.5, 3.2, h); R(20, 2, 3, 1, hl); }
+      if (cu === 'bun' && !on) { oval(g, 24, 4, 7, 4.5, h1); oval(g, 23, 3.5, 5.5, 3.2, h); R(20, 2, 3, 1, hl); }
+      if (cu === 'pony') { R(35, 20, 6, 20, h1); R(35, 20, 4, 19, h); R(36, 22, 1, 14, hl); R(34, 19, 6, 3, '#e0404c'); }
+      if (w === 'hoodie') { oval(g, 24, 38, 16, 8, t1); oval(g, 23, 37, 14.5, 6.5, tl); }
       // shoulders
       oval(g, 24, 47, 20, 10, t1); oval(g, 22, 47, 18, 9.4, t); R(5, 45, 4, 3, tl); for (let i = 0; i < 9; i++) dot(g, 8 + i, 40 - Math.floor(i / 2.2), tl);
       R(19, 33, 10, 8, s1); R(19, 36, 10, 2, s2);
-      if (o.coat) { R(17, 38, 14, 10, o.inner || '#d62828'); for (let i = 0; i < 10; i++) { R(13, 38 + i, 4 + Math.floor(i * .7), 1, tl); R(31 - Math.floor(i * .7), 38 + i, 4 + Math.floor(i * .7), 1, t1); } }
+      if (o.coat || w === 'jacket') { R(17, 38, 14, 10, o.coat ? o.inner || '#d62828' : two); for (let i = 0; i < 10; i++) { R(13, 38 + i, 4 + Math.floor(i * .7), 1, tl); R(31 - Math.floor(i * .7), 38 + i, 4 + Math.floor(i * .7), 1, t1); } }
+      else if (w === 'suit') { for (let i = 0; i < 9; i++) R(17 + i * .6, 39 + i, 14 - i * 1.2, 1, '#f4efe6'); for (let i = 0; i < 9; i++) { R(14 + i * .6, 39 + i, 3, 1, tl); R(31 - i * .6, 39 + i, 3, 1, t1); } R(22, 40, 4, 8, two); R(24, 40, 2, 8, sh(two, -1.2)); }
       else if (o.tie) { for (let i = 0; i < 9; i++) R(18 + i * .5, 39 + i, 12 - i, 1, '#f4efe6'); R(22, 40, 4, 8, o.tie); R(24, 40, 2, 8, sh(o.tie, -1.2)); }
       else { oval(g, 24, 39, 6, 3, s1); }
+      if (w === 'tee') { for (let i = 0; i < 13; i++) R(18 + i, 41 + (i > 2 && i < 10 ? 1 : 0), 1, 1, two); R(20, 45, 8, 3, two); }
+      if (w === 'stripe') for (const y of [43, 46]) { R(y > 44 ? 6 : 9, y, y > 44 ? 34 : 29, 1, two); }
+      if (w === 'jersey') { R(5, 43, 5, 5, s); R(36, 43, 5, 5, s1); R(10, 41, 2, 7, two); R(34, 41, 2, 7, two); R(21, 43, 6, 2, two); R(25, 45, 2, 3, two); }
+      if (w === 'flannel') { for (const y of [43, 46]) R(8, y, 31, 1, two); for (const x of [11, 16, 31, 36]) R(x, 41, 1, 7, sh(two, -1.2)); R(20, 40, 8, 5, '#f4efe6'); oval(g, 24, 39, 5, 2, s1); }
+      if (w === 'hoodie') { R(19, 41, 1, 6, two); R(28, 41, 1, 6, two); }
       if (o.stripe) for (let y = 42; y < 48; y += 3) R(8, y, 32, 1, o.stripe);
       if (o.badge) { R(33, 41, 4, 4, '#ffd85a'); R(35, 42, 2, 3, '#c98d2c'); }
       if (o.chain) for (let i = 0; i < 9; i++) R(16 + i * 2, 38 + (i < 5 ? i : 8 - i), 2, 1, '#ffd85a');
@@ -2119,15 +2175,20 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
       R(15, 26, 4, 2, root.Paint.mix(s, '#e0604f', .3)); R(29, 26, 4, 2, root.Paint.mix(s1, '#e0604f', .3));
       // eyes, nose, mouth
       const ey = 21, eye = x => { R(x, ey, 5, 5, '#fff8ec'); R(x, ey, 5, 1, k); R(x + 1, ey + 1, 3, 4, o.eyes || '#5a3a2a'); R(x + 2, ey + 1, 2, 3, '#21121c'); dot(g, x + 1, ey + 1, '#fff'); R(x, ey + 5, 5, 1, s2); };
-      eye(16); eye(27); const br = st === 'bald' || st === 'bun' ? h1 : sh(h, -1.8); R(15, 18, 6, 1, br); R(27, 18, 6, 1, br); R(16, 17, 4, 1, br); R(28, 17, 4, 1, br);
+      eye(16); eye(27); const br = cu === 'bald' || cu === 'bun' ? h1 : sh(h, -1.8); R(15, 18, 6, 1, br); R(27, 18, 6, 1, br); R(16, 17, 4, 1, br); R(28, 17, 4, 1, br);
       R(24, 23, 1, 4, s1); R(22, 27, 4, 1, s2); dot(g, 22, 26, sl);
-      if (st !== 'beard') { R(20, 30, 8, 1, '#7a3440'); R(19, 29, 1, 1, s2); R(28, 29, 1, 1, s2); R(21, 31, 6, 1, sh(s, -.5)); if (o.lips) { R(21, 30, 6, 2, o.lips); } }
+      if (bd !== 'full') { R(20, 30, 8, 1, '#7a3440'); R(19, 29, 1, 1, s2); R(28, 29, 1, 1, s2); R(21, 31, 6, 1, sh(s, -.5)); if (o.lips) { R(21, 30, 6, 2, o.lips); } }
       // hair
-      if (!['bald', 'scarf'].includes(st)) { oval(g, 24, 11, 12.500, 7.500, h1); oval(g, 23, 10, 11.500, 6.500, h); R(11, 11, 3, 10, h); R(34, 11, 3, 10, h1); for (let i = 0; i < 6; i++) { const l = [3, 5, 2, 4, 5, 3][i]; R(14 + i * 3.4, 14, 3, l, i > 3 ? h1 : h); } R(15, 7, 8, 1, hl); R(13, 9, 5, 1, hl); R(17, 11, 9, 1, hl); }
-      if (st === 'bald') { R(16, 9, 7, 2, sl); R(10, 17, 3, 8, h); R(35, 17, 3, 8, h1); }
-      if (st === 'fro') { oval(g, 24, 9, 17, 10, h1); oval(g, 23, 8, 15.500, 8.500, h); oval(g, 19, 5, 7, 3, hl); oval(g, 19.500, 6, 6, 2.6, h); R(14, 15, 20, 3, s); R(8, 14, 4, 9, h); R(36, 14, 4, 9, h1); }
-      if (st === 'beard') { oval(g, 24, 32, 10.500, 7, h1); oval(g, 23, 31.500, 9.500, 6.2, h); R(14, 24, 2, 8, h); R(32, 24, 2, 8, h1); oval(g, 23.500, 25.500, 6.500, 3.500, s); R(22, 27, 4, 1, s2); R(18, 28, 12, 2, h1); R(21, 31, 6, 2, '#7a3440'); R(21, 31, 6, 1, '#f6ead8'); eye(16); eye(27); R(24, 23, 1, 3, s1); }
-      if (st === 'long') { R(11, 12, 3, 20, h); R(34, 12, 3, 20, h1); R(12, 14, 1, 14, hl); }
+      if (bd === 'mustache') { R(18, 28, 12, 2, h1); R(18, 28, 6, 1, h); R(16, 29, 3, 2, h1); R(29, 29, 3, 2, h1); }
+      if (bd === 'goatee') { R(20, 32, 8, 4, h1); R(20, 32, 6, 3, h); R(18, 29, 2, 5, h); R(28, 29, 2, 5, h1); R(18, 28, 12, 1, h1); }
+      if (cu === 'buzz') { oval(g, 24, 11.5, 11.5, 6, sh(bz, -1)); oval(g, 23, 11, 10.5, 5.2, bz); R(12, 12, 2, 9, bz); R(34, 12, 2, 9, sh(bz, -1)); R(15, 15, 18, 2, s); }
+      if (cu === 'mohawk') { R(16, 9, 5, 2, sl); if (!on) { R(20, 0, 9, 14, h1); R(20, 0, 6, 13, h); R(21, 0, 2, 9, hl); R(22, 13, 5, 3, h); } }
+      if (!['bald', 'scarf', 'buzz', 'mohawk'].includes(cu)) { oval(g, 24, 11, 12.500, 7.500, h1); oval(g, 23, 10, 11.500, 6.500, h); R(11, 11, 3, 10, h); R(34, 11, 3, 10, h1); for (let i = 0; i < 6; i++) { const l = [3, 5, 2, 4, 5, 3][i]; R(14 + i * 3.4, 14, 3, l, i > 3 ? h1 : h); } R(15, 7, 8, 1, hl); R(13, 9, 5, 1, hl); R(17, 11, 9, 1, hl); }
+      if (cu === 'bald') { R(16, 9, 7, 2, sl); R(10, 17, 3, 8, h); R(35, 17, 3, 8, h1); }
+      if (cu === 'fro' && on) { oval(g, 9, 21, 5, 8, h); oval(g, 39, 21, 5, 8, h1); }
+      if (cu === 'fro' && !on) { oval(g, 24, 9, 17, 10, h1); oval(g, 23, 8, 15.500, 8.500, h); oval(g, 19, 5, 7, 3, hl); oval(g, 19.500, 6, 6, 2.6, h); R(14, 15, 20, 3, s); R(8, 14, 4, 9, h); R(36, 14, 4, 9, h1); }
+      if (bd === 'full') { oval(g, 24, 32, 10.500, 7, h1); oval(g, 23, 31.500, 9.500, 6.2, h); R(14, 24, 2, 8, h); R(32, 24, 2, 8, h1); oval(g, 23.500, 25.500, 6.500, 3.500, s); R(22, 27, 4, 1, s2); R(18, 28, 12, 2, h1); R(21, 31, 6, 2, '#7a3440'); R(21, 31, 6, 1, '#f6ead8'); eye(16); eye(27); R(24, 23, 1, 3, s1); }
+      if (cu === 'long') { R(11, 12, 3, 20, h); R(34, 12, 3, 20, h1); R(12, 14, 1, 14, hl); }
       if (st === 'scarf') { const u = o.hat || '#d6457a'; oval(g, 24, 11, 13, 8, sh(u, -1.3)); oval(g, 23, 10, 12, 7, u); R(13, 15, 22, 2, sh(u, -2)); R(15, 6, 8, 1, sh(u, 1.4)); for (let i = 0; i < 5; i++) R(14 + i * 4.500, 12 - (i % 2), 2, 2, '#ffd85a'); R(10, 27, 2, 4, '#ffd85a'); R(36, 27, 2, 4, '#ffd85a'); }
       const u = o.hat || o.top;
       if (st === 'cap') { oval(g, 24, 9, 13, 8, sh(u, -1.3)); oval(g, 23, 8.500, 12, 7.2, u); R(16, 4, 8, 1, sh(u, 1.4)); R(10, 14, 28, 3, sh(u, -2)); R(10, 14, 24, 1, u); }
@@ -2142,7 +2203,7 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
     }), '#3a2233');
     faces.set(key, c); return c;
   }
-  root.People = { walker, flat, someone, face, me, PLAYER, COP, DEALERS, SKIN, HAIR, TOPS, PANTS, W, H };
+  root.People = { walker, flat, someone, face, me, LOOK, basic, surprise, PLAYER, COP, DEALERS, SKIN, HAIR, TOPS, PANTS, W, H };
 })(window);
 </script>
 <script>
@@ -2433,7 +2494,7 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
   /** What your armor looks like: in a list, and on you */
   const WEAR = [null, { coat: '#7a4426', inner: '#e8d49a', top: '#7a4426' }, { coat: '#6a7484', inner: '#a8b4c4', top: '#6a7484' }, { coat: '#26304e', inner: '#4a5a86', top: '#26304e', pants: '#1f2438' }, { coat: '#2a2d36', inner: '#e8b53c', top: '#2a2d36', pants: '#23252e', style: 'police', hat: '#23252e' }, { coat: '#e0a82e', inner: '#fff0b0', top: '#e0a82e', pants: '#5a3a20', chain: 1 }], plates_ = [];
   const plate = i => plates_[i] || (plates_[i] = Th.O(16, 16, g => { const w = WEAR[i], c = w.coat; box(g, 1, 1, 5, 5, c); box(g, 10, 1, 5, 5, sh(c, -1)); box(g, 3, 3, 10, 12, c); box(g, 10, 3, 3, 12, sh(c, -1)); box(g, 6, 1, 4, 3, '#33213a'); box(g, 3, 4, 2, 9, sh(c, 1.2)); box(g, 6, 6, 4, 6, w.inner); box(g, 3, 13, 10, 1, sh(c, -1.8)); }).c);
-  const wear = (who, i, crown) => { const o = i ? { ...who, ...WEAR[i] } : who; return crown ? { ...o, crown: 1, style: o.style === 'fedora' || o.style === 'police' ? 'short' : o.style } : o; };
+  const wear = (who, i, crown) => { const o = i ? { ...who, kind: 0, legs: 0, skirt: 0, ...WEAR[i] } : who; return crown ? { ...o, crown: 1, style: o.style === 'fedora' || o.style === 'police' ? 'short' : o.style } : o; };
   root.Arena = { tower, penthouse, KSPOT, scene, ban, tag, bits, pole, hung, flag, member, over, HANG, plate, wear, look, mark, dress, draw, room, SPOTS };
 })(window);
 </script>
@@ -3321,6 +3382,7 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
 (function (root) {
   'use strict';
   root.Notes = [
+    { v: '0.014', name: 'Your own look', add: ['Make your character yours: skin, eyes, eight haircuts, hair color and beards.', 'Eight tops, from a T-shirt to a suit, with two colors each. Pants, shorts or a skirt, and shoes.', 'Hats, glasses and a gold chain. Or press "Surprise me".', 'Find it when you start a new game, or any time in the "You" app on your phone. It is free.', 'You can hide your armor and still be protected by it.'], fix: [], test: 'Make yourself. Is there a haircut or a piece of clothing you miss?' },
     { v: '0.013', name: 'Top of the city', add: ['A big goal: run all eight neighborhoods at the same time. The new City app shows a map that fills with your color.', 'Streets you run show your flags and your symbol, and people there talk about you.', 'Rewards on the way: 10% back in shops, heat that rises slower, and money from smaller gangs.', 'The Old Man, who ran LA before you, waits at The Summit Downtown. Three old bosses and then him, with no doctor in between.', 'Win and you wear the crown, get the tower, and go on the score list. The game keeps going.', 'Every couple of weeks somebody new wants your crown, and each one is stronger. Stop them within three days, or fight to get it back.'], fix: [], test: 'Open the City app and see how many neighborhoods you can hold at once. Which one is the hardest to keep?' },
     { v: '0.012', name: 'Tips in the news', add: ['Every tip you hear about cheap or expensive goods now goes to the News app. The ones still to come are at the top: green is cheap, red is expensive.'], fix: [], test: 'Buy the bartender a drink in a pub, then open News. Do the tips help you pick where to go next?' },
     { v: '0.011', name: 'Cars and garage', add: ['Own a car. Five to choose from at the car lot Downtown, and a better one has a bigger trunk.', 'Goods in the trunk count as pockets while the car is with you. Drive it to other neighborhoods, or have it brought to you.', 'Steal a car, drive it to the chop shop in Long Beach, and sell it or keep it with new plates.', 'A garage in Boyle Heights, with room for one car and one more for every home you own.', 'Paint your car, and put the symbol of your gang on it.', 'One delivery a day: bring the package before the time runs out.', 'Crashes leave dents. If the police catch you in your car they take it, and you have three days to pay for it.'], fix: [], test: 'Buy a car and use the trunk for a few days. Is it easy to see where your car is and what fits in it?' },
@@ -3554,7 +3616,7 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
       return { title: KG.NAME, who: boss, say: m === 'old' ? KG.OLD.hi : r.hi, big: 1, body: note() + (m === 'ch' ? `<p class="note bad">${KG.again(r)} came for your crown. ${k.ch.end > S.day ? `${days(k.ch.end - S.day + 1)} left to stop them.` : 'Today is the last day to stop them.'}</p>` : '') + `<div class="kvs">${kv('If you win', usd(KG.cash(S)), 'up')}${m === 'ch' ? kv('If you lose', 'They take the crown', 'dn') : kv('And', 'The crown and this tower')}</div>` + (m === 'old' && !k.won ? dim('Four fights in a row and no doctor in between. If you leave, you start over.') : dim('Two fights in a row.')) + T.map(({ f }, i) => row(f.boss ? 'crown' : 'fist', `${f.n} ${stl(f)}`, weak(f), `${f.max} health`, '', {}, { c: i < k.step ? 'faded' : '' })).join('') + kits(S) + (w && m !== 'ch' ? dim(`They are not opening the door today. Come back in ${days(w)}.`) : btn(inside ? `Fight ${T[k.step].f.n}` : 'Go up', 'tower', {}, { c: 'red big' })) + btn('Weapons and armor', 'open', { k: 'gear', from: 'king' }) };
     },
     roof() {
-      const S = X.S, k = KG.king(S), M = GA.all(S).filter(m => GA.fit(S, m)), first = X.V.first, c = AR.scene(Pe.walker(AR.wear(Pe.me(S.who), WR.war(S).arm, KG.on(S))), M.map(m => AR.member(m, GA.COLORS[S.gang.color])), GA.COLORS[S.gang.color], S.gang.mark);
+      const S = X.S, k = KG.king(S), M = GA.all(S).filter(m => GA.fit(S, m)), first = X.V.first, c = AR.scene(Pe.walker(X.mine()), M.map(m => AR.member(m, GA.COLORS[S.gang.color])), GA.COLORS[S.gang.color], S.gang.mark);
       return { title: first ? 'Top of the city' : 'The roof', big: 1, back: first ? '' : 'king', body: `<div class="roof"><img src="${root.Skin.src(c)}" alt="You and your gang on a roof high above Los Angeles at night"></div>` + (first ? `<p class="mid"><b>You came here with $2,000 and a debt. Now the whole city is yours.</b></p>` : '') + `<div class="kvs">${kv('Day', S.day)}${kv('Net worth', usd(G.net(S)))}${kv('Fights won', S.stats.brawls || 0)}${kv(S.gang.name, `${GA.all(S).length} ${GA.all(S).length === 1 ? 'member' : 'members'}`)}${k.beat ? kv('Challengers beaten', k.beat) : ''}</div>` + (first ? dim('It does not end here. Rivals still want their streets back, and now everybody wants the crown.') + btn('Keep the crown', 'close', {}, { c: 'go big' }) : '') };
     },
     /* ---------- cars ---------- */
@@ -3725,7 +3787,19 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
     },
     you() {
       const S = X.S, goods = G.goods(S), n = G.net(S), w = X.worth(), bagL = S.sk ? [['Coat', S.coat - (S.trunk || 0)], ...(S.trunk ? [['Trunk', '+' + S.trunk]] : []), ['Strength', '+' + S.sk.str.lv * 3], ['Bags', '+' + G.bagRoom(S)], ['Runners', '+' + S.crew * 10]] : [['Coat', S.coat], ['Runners', '+' + S.crew * 10]];
-      return { phone: 1, big: 1, back: 'phone', title: S.sk ? S.who || 'You' : 'Your coat', body: `<div class="self">${pic(Pe.face(KG.on(S) ? AR.wear(Pe.me(S.who), 0, 1) : Pe.me(S.who)), 2)}<div>${KG.on(S) ? kv('Crown', `${pic(P.crown, 1)} Top of the city`) : ''}${kv('Net worth', usd(n))}${kv('With goods', usd(w))}${kv('Standing', G.rank(n))}${kv('Trading profit', usd(S.stats.profit))}</div></div>` + h3(`In your pockets, ${G.used(S)} of ${G.capacity(S)}`) + (Object.keys(S.inv).map(g => row(goodPic(g, 2), `${S.inv[g]} ${goods[g].name}`, `Paid ${usd(S.cost[g])} each`, S.prices[g] ? usd(G.sellPrice(S, g)) : 'No buyers')).join('') || dim('Nothing to sell.')) + Object.keys(S.parts || {}).map(i => `<div class="good"><div class="gr">${pic(Th.parts[i], 2)}<span class="rt"><b>${S.parts[i]} ${G.partName(+i)}</b></span></div>${btn('Throw away', 'toss', { i })}</div>`).join('') + (S.mode === 'classic' ? (G.gunCount(S) ? row('gun', 'Guns', '', G.gunCount(S)) : '') : Object.keys(S.guns).map(i => row('gun', G.GUNS[i].name, `Damage ${G.GUNS[i].dmg}`, S.guns[i])).join('')) + Object.keys(S.stash).map(g => row(goodPic(g, 2), `${S.stash[g]} ${goods[g].name}`, 'In storage, Boyle Heights')).join('') + `<div class="kvs">${bagL.map(([a, b]) => kv(a, b)).join('')}</div>` + (S.sk ? dim('More pockets: the luggage shop and pub runners in Hollywood, the gym in Venice, and tailors you meet on the way.') + h3('Karma and skills') + kbar() + Object.keys(G.SKILLS).map(skill).join('') + dim(`Home: ${S.res ? ES.BY[S.res].name : G.HOMES[S.home].name}. Train at the gym (Venice), courts (Boyle Heights), trail (Griffith Park), college (Westwood) and pub (Hollywood).`) : '') };
+      return { phone: 1, big: 1, back: 'phone', title: S.sk ? S.who || 'You' : 'Your coat', body: `<div class="self">${pic(Pe.face(X.mine()), 2)}<div>${KG.on(S) ? kv('Crown', `${pic(P.crown, 1)} Top of the city`) : ''}${kv('Net worth', usd(n))}${kv('With goods', usd(w))}${kv('Standing', G.rank(n))}${kv('Trading profit', usd(S.stats.profit))}</div></div>` + btn('Change your look', 'look') + h3(`In your pockets, ${G.used(S)} of ${G.capacity(S)}`) + (Object.keys(S.inv).map(g => row(goodPic(g, 2), `${S.inv[g]} ${goods[g].name}`, `Paid ${usd(S.cost[g])} each`, S.prices[g] ? usd(G.sellPrice(S, g)) : 'No buyers')).join('') || dim('Nothing to sell.')) + Object.keys(S.parts || {}).map(i => `<div class="good"><div class="gr">${pic(Th.parts[i], 2)}<span class="rt"><b>${S.parts[i]} ${G.partName(+i)}</b></span></div>${btn('Throw away', 'toss', { i })}</div>`).join('') + (S.mode === 'classic' ? (G.gunCount(S) ? row('gun', 'Guns', '', G.gunCount(S)) : '') : Object.keys(S.guns).map(i => row('gun', G.GUNS[i].name, `Damage ${G.GUNS[i].dmg}`, S.guns[i])).join('')) + Object.keys(S.stash).map(g => row(goodPic(g, 2), `${S.stash[g]} ${goods[g].name}`, 'In storage, Boyle Heights')).join('') + `<div class="kvs">${bagL.map(([a, b]) => kv(a, b)).join('')}</div>` + (S.sk ? dim('More pockets: the luggage shop and pub runners in Hollywood, the gym in Venice, and tailors you meet on the way.') + h3('Karma and skills') + kbar() + Object.keys(G.SKILLS).map(skill).join('') + dim(`Home: ${S.res ? ES.BY[S.res].name : G.HOMES[S.home].name}. Train at the gym (Venice), courts (Boyle Heights), trail (Griffith Park), college (Westwood) and pub (Hollywood).`) : '') };
+    },
+    /* ---------- how you look ---------- */
+    look() {
+      const { S, V } = X, l = S.look || Pe.basic(S.who), L = Pe.LOOK, w = Pe.walker(X.mine()), arm = S.war && S.war.arm, tab = V.side || 'body';
+      const cols = (t, s, a) => h3(t) + `<div class="cols8">${(a.includes(l[s]) ? a : [l[s], ...a]).map((c, i) => `<button class="cc" style="background:${c}" data-a="lset" data-s="${s}" data-v="${c}" aria-pressed="${l[s] === c}" aria-label="${t} ${i + 1}"></button>`).join('')}</div>`;
+      const pick = (t, s, a) => h3(t) + `<div class="lk">${a.map(([v, n]) => `<button data-a="lset" data-s="${s}" data-v="${v}" aria-pressed="${l[s] === v}">${pic(s === 'legs' || s === 'kind' ? Pe.walker(Pe.me('', { ...l, [s]: v })).down[0] : Pe.face(Pe.me('', { ...l, [s]: v, ...(s === 'cut' ? { hat: '' } : {}) })), s === 'legs' || s === 'kind' ? 2 : 1)}<span>${n}</span></button>`).join('')}</div>`;
+      const two = { coat: 'Scarf', tee: 'Print', stripe: 'Stripes', jersey: 'Number', flannel: 'Checks', hoodie: 'Strings', jacket: 'Shirt under it', suit: 'Tie' }[l.kind];
+      return { title: 'Your look', big: 1, back: S.q.length ? 'close' : 'you', pic: `<div class="me3">${pic(Pe.face(X.mine()), 2)}<div>${pic(w.down[0], 2)}${pic(w.right[0], 2)}${pic(w.up[0], 2)}</div></div>`, body: seg([['body', 'Body'], ['wear', 'Clothes'], ['more', 'Extras']]) +
+        (tab === 'body' ? cols('Skin', 'skin', L.skin) + pick('Hair', 'cut', L.cut) + cols('Hair color', 'hair', L.hair) + pick('Beard', 'beard', L.beard) + cols('Eyes', 'eyes', L.eyes)
+          : tab === 'wear' ? pick('Top', 'kind', L.kind) + cols('Color', 'top', L.dye) + cols(two, 'two', L.dye) + pick('Legs', 'legs', L.legs) + cols('Color', 'pants', L.dye) + cols('Shoes', 'shoes', L.dye)
+            : pick('Hat', 'hat', L.hat) + (l.hat ? cols('Hat color', 'hatc', L.dye) : '') + pick('Glasses', 'eyewear', L.eyewear) + h3('More') + row('', 'Gold chain', '', l.chain ? 'On' : 'Off', 'lset', { s: 'chain', v: l.chain ? 0 : 1 })) +
+        (arm ? row('', 'Show my armor', 'It protects you either way', l.arm ? 'On' : 'Off', 'lset', { s: 'arm', v: l.arm ? 0 : 1 }) : '') + (S.look ? btn('Back to the first outfit', 'lreset') : ''), foot: `<div class="two">${btn('Surprise me', 'lrand')}${btn('Done', 'back', {}, { c: 'go' })}</div>` };
     },
     settings() {
       const s = X.D.set, r = (k, t, v, max = 10) => `<label class="set"><span>${t}</span><input type="range" min="0" max="${max}" value="${v}" data-set="${k}"></label>`;
@@ -3752,7 +3826,7 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
   for (const k of ['pub', 'gym', 'doctor']) { const page = PAGES[k]; PAGES[k] = () => { const p = page(), S = X.S; if (S.roam && S.gang) p.body = k === 'doctor' ? p.body + ward() : h3('Looking for a gang') + offerBox(k) + p.body; return p; }; }
   const ROAD = { 'Mugged on the Metro': 'Robbed at a red light', 'Overheard on the train': 'Heard at the lights', 'Found on the train': 'Found on the back seat' };
   function event(e, road) {
-    if (e.k === 'pick') return { pick: 1, title: e.title, body: `<p class="mid">Pick a head start. You can train every skill later.</p><div class="who">${G.START.map((c, i) => `<button data-a="ans" data-i="${i}">${pic(Pe.walker(Pe.me(c.name)).down[0], 4)}<b>${c.name}</b><small>${c.text}</small></button>`).join('')}</div>` };
+    if (e.k === 'pick') return { pick: 1, title: e.title, body: `<p class="mid">Pick a head start. You can train every skill later.</p><div class="who">${G.START.map((c, i) => `<button data-a="ans" data-i="${i}">${pic(Pe.walker(Pe.me(c.name, X.S.look)).down[0], 4)}<b>${c.name}</b><small>${c.text}</small></button>`).join('')}</div>` + btn('Change your look', 'look') };
     if (e.k === 'story') {
       const S = X.S, t = T.STORIES[e.id], p = T.WHO[t.who], d = G.node(e), fill = x => x.replace(/\$n/g, usd(e.n));
       return { talk: 1, title: p.n, face: Pe.face(p), said: e.said ? fill(e.said) : '', text: fill(d.x), sum: e.sum, opts: d.c ? d.c.map((c, i) => { const ok = G.canChoose(S, c, e.n), nd = Object.keys(c.need || {}).map(k => `Needs ${k === 'karma' ? 'karma' : G.SKILLS[k].name} ${c.need[k]}`)[0]; return { t: fill(c.t), i, off: !ok, sub: nd || (c.roll ? `${Math.round(G.odds(S, c.roll) * 100)}% chance${c.roll.k ? `, ${G.SKILLS[c.roll.k].name}` : ''}` : '') || (ok ? '' : "You can't afford it") }; }) : [{ t: 'Keep moving', y: '' }] };
@@ -3799,6 +3873,7 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
   function start(kind) {
     const daily = kind === 'daily', o = { pick: true, known: D.known }; load(kind === 'roam' ? 'roam' : 'timed');
     S = X.S = G.create(daily ? { ...o, mode: 'modern', seed: G.hash(localDay(), 3), daily: localDay() } : { ...o, roam: kind === 'roam', mode: kind === 'classic' ? 'classic' : 'modern', days: kind === 'long' ? 60 : 30 });
+    if (D.look) S.look = { ...D.look, arm: 1 };
     D.run = {}; D.hour = 9; D.tut = 0; news.innerHTML = ''; play(); A.play('ride');
   }
   function play() {
@@ -3847,7 +3922,8 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
   const DOORS = k => k !== 'metro' && (R.KEEPERS[k] || k === 'lab' || k === 'homes');
   const back0 = () => { V = X.V = null; A.play('close'); render(true); };
   const redoGarage = () => { const b = me.back, x = me.x, y = me.y; W.room = garageRoom(); me.back = b; me.x = x; me.y = y; if (!W.free(x, y, 9, 6)) { me.x = 88; me.y = 142; } };
-  const mine_look = () => AR.wear(Pe.me(S.who), WR.war(S).arm, KG.on(S));
+  const mine_look = X.mine = () => AR.wear(Pe.me(S.who, S.look), S.look && !S.look.arm ? 0 : WR.war(S).arm, KG.on(S));
+  const relook = l => { S.look = l; D.look = l && { ...l }; suit(); save(); render(); };
   /** The top floor: your people when it is yours, or whoever is in your way */
   const kingRoom = () => { const M = KG.mode(S), P_ = GA.all(S).filter(m => GA.fit(S, m)).slice(0, 8); return KG.on(S) && !M ? R.build('king', { held: 1, color: GA.COLORS[S.gang.color], mark: S.gang.mark, who: P_.map(m => m.id), people: P_.map(m => AR.member(m, GA.COLORS[S.gang.color])) }) : R.build('king', { team: M ? KG.team(S) : [], i: KG.king(S).step }); };
   const reking = () => { if (W.room && W.room.kind === 'king') { const b = me.back, x = me.x, y = me.y; W.room = kingRoom(); me.back = b; me.x = x; me.y = y; if (!W.free(x, y, 9, 6)) { me.x = 88; me.y = 142; } } };
@@ -3992,8 +4068,8 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
     if (busy && ride.on) h = ''; else if (S && S.over && mode !== 'title') { h = endBox(); id = 'end'; }
     else if (mode === 'play' && S.fight) { h = fightBox(); id = 'fight'; }
     else if (mode === 'play' && S.brawl) { h = brawlBox(); id = 'brawl' + S.brawl.i + (S.brawl.step || 0) + (S.brawl.done && !bt ? 'x' : ''); }
-    else if (mode === 'play' && S.q.length) { const e = Pg.event(S.q[0], road); id = 'q' + S.q.length + S.q[0].node + S.day; h = e.pick ? panel(e, 'lock') : talkBox(e); }
-    else if (V) { X.V = V; const p = Pg.PAGES[V.k](); h = panel(p); id = V.k + (V.w || '') + (V.i || '') + (V.g || ''); if (p.end) id += D.texts.length; }
+    else if (mode === 'play' && S.q.length && !(V && V.k === 'look')) { const e = Pg.event(S.q[0], road); id = 'q' + S.q.length + S.q[0].node + S.day; h = e.pick ? panel(e, 'lock') : talkBox(e); }
+    else if (V) { X.V = V; const p = Pg.PAGES[V.k](); h = panel(p); id = V.k + (V.w || '') + (V.i || '') + (V.g || '') + (V.k === 'look' ? V.side : ''); if (p.end) id += D.texts.length; }
     else if (mode === 'title') { h = titleBox(); id = 'title'; }
     ui.innerHTML = h; if (S && S.brawl) drawArena(); const same = id === shown; shown = id; W.frozen = !!h && mode !== 'title' || busy; document.body.classList.toggle('menu', !!h); hud();
     if (h) {
@@ -4106,6 +4182,9 @@ input { user-select: text; -webkit-user-select: text; } .gn { display: flex; gap
     cchop(d) { const c = W.hotCar(); if (!c || !act({ t: 'cchop', kind: c.kind, keep: +d.keep, c: c.c }, 'sell')) return A.play('no'); W.cars = W.cars.filter(x => x !== c); W.hot = null; pop(+d.keep ? 'New plates!' : `+${usd(c.kind === 'van' ? 3500 : 1500)}`, +d.keep ? 'big' : 'win'); W.coins(16); putCar(true); V.note = +d.keep ? 'It is yours now. It is waiting outside.' : 'Pleasure doing business.'; render(); },
     csell(d) { if (!V.sure) { V.sure = 1; A.play('tap'); return render(); } if (!act({ t: 'csell', id: d.id }, 'sell')) { V.note = 'Empty the trunk first.'; V.sure = 0; A.play('no'); return render(); } putCar(); if (W.room && W.room.kind === 'garage') redoGarage(); V = X.V = { k: 'garage', n: 0 }; render(); },
     cjob() { if (!me.car || !me.car.own) return; const L = W.place.spots.filter(s => s.door && s.k !== 'metro' && s.y < 760).map(s => [Math.hypot(s.x - me.x, s.y - me.y), s]).sort((a, b) => b[0] - a[0]), [d_, s] = L[Math.random() * Math.min(4, L.length) | 0]; if (!act({ t: 'cjob' }, 'engine')) return A.play('no'); job = { x: s.x, y: s.y + 10, name: s.name, left: 9 + d_ / 55, day: S.day, at: S.at }; W.way = { x: job.x, y: job.y }; V = X.V = null; render(); toast(`Bring the package to ${s.name}.`, 'up'); }, ntab(d) { V.tab = d.s; A.play('tap'); render(true); },
+    look() { V = X.V = { k: 'look', n: 0, side: 'body' }; A.play('open'); render(true); },
+    lset(d) { const l = { ...(S.look || Pe.basic(S.who)) }, num = d.s === 'chain' || d.s === 'arm'; l[d.s] = num ? +d.v : d.v; if (['kind', 'top', 'two', 'legs', 'pants'].includes(d.s)) l.arm = 0; A.play('tap'); relook(l); },
+    lrand() { relook({ ...Pe.surprise(S.look || Pe.basic(S.who)), arm: 0 }); A.play('buy'); }, lreset() { relook(null); A.play('close'); },
     gset(d) { if (d.s === 'name') { const i = GNAMES.indexOf(V.name); V.name = GNAMES[(i + 1) % GNAMES.length]; } else V[d.s] = +d.i; A.play('tap'); render(); },
     gfound() { const e = !!V.edit, n = GA.clean(V.name); if (!n) { V.note = 'It needs a name.'; A.play('no'); return render(); } if (!act({ t: e ? 'gedit' : 'gnew', name: n, color: V.color, mark: V.mark, first: V.first }, 'rank')) return A.play('no'); if (W.room && W.room.kind === 'fort') refort(W.room.c); pals(); if (e) return open('gang'); pop(`${S.gang.name}!`, 'big'); W.coins(30); post(`${S.gang.name}: a new gang is in town.`, 'g', 'up'); open('gang'); },
     gbye(d) { if (!V.sure) { V.sure = 1; A.play('tap'); return render(); } if (act({ t: 'gfire', id: d.id }, 'bad')) { pals(); if (W.room && W.room.held) refort(W.room.c); open('gang'); } },
