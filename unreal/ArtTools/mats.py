@@ -18,5 +18,7 @@ MATS = {
     'Planks': T('Planks', 2.2, tint=(.8, .8, .82)), 'Sand': T('Sand', 3, size=1, tint=(1.62, 1.5, 1.36)), 'Hill': T('Mountain', 70, tint=(.52, .53, .42)), 'Sea': F((.012, .05, .062), .07, wave=1),
     'SignWhite': F((.85, .85, .83), .5), 'SkyPaint': F((.16, .42, .55), .5), 'Dome': F((.15, .24, .2), .42, .55), 'HullRed': F((.3, .035, .025), .5), 'HullBlue': F((.03, .06, .13), .45), 'BunBrown': F((.55, .27, .08), .5),
     'ShopName': dict(atlas='ShopNames', cols=4, rows=8, lit=1, glow=1.5, flat=1), 'Clay': F((.42, .15, .07), .75, inst=1),
+    'Alloy': F((.5, .52, .54), .36, .75, inst=1),   # the clean metal skin of office towers
+    'TubePink': F((1, .07, .3), glow=11, always=1), 'TubeBlue': F((.05, .3, 1), glow=11, always=1),   # lit day and night, indoors
     'NeonPink': F((1, .08, .4), glow=16, night=1), 'NeonBlue': F((.08, .35, 1), glow=16, night=1), 'ServiceSign': dict(atlas='Signs', cols=1, rows=1, lit=1, glow=2.2, flat=1),
 }

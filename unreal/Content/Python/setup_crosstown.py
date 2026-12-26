@@ -162,7 +162,7 @@ def person(name, d):
     bump = g.sample(t + '_N', uv, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL) if d.get('normal') else None
     number = lambda v: g.node(unreal.MaterialExpressionConstant, r=v)
     if kind == 'hair':   # each strand fades out softly instead of being cut
-        m.set_editor_property('two_sided', True)
+        m.set_editor_property('two_sided', False)   # every strip is modelled twice, once facing each way: drawing both sides of both makes them fight
         m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
         m.set_editor_property('opacity_mask_clip_value', 0.4)
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_TWO_SIDED_FOLIAGE)
@@ -294,6 +294,8 @@ def material(name, d):
             g.out(g.code('return Col * %s;' % ('0.35' if d.get('petal') else 'float3(0.9, 1.1, 0.4) * 0.6'), 3, Col=col), P.MP_SUBSURFACE_COLOR)
     elif d.get('atlas'):    # windows, shops and signs: one picture per pane, picked at random
         rnd = g.node(unreal.MaterialExpressionPerInstanceRandom)
+        if name in ('M_Shop', 'M_ShopName', 'Shop', 'ShopName'):   # the game says which shop this is
+            rnd = g.code('return Dealt > 0 ? Dealt : Rnd;', 1, Dealt=g.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=3, const_default_value=0.0), Rnd=rnd)
         c, r = d['cols'], d['rows']
         cell = g.code('float k = floor(Rnd * %g); return float2((UV.x + fmod(k, %d)) / %d, (UV.y + floor(k / %d)) / %d);' % (c * r * .9999, c, c, c, r), 2, UV=uv, Rnd=rnd)
         if d.get('room'):   # a real room behind the glass: where the view ray meets its walls, floor or ceiling

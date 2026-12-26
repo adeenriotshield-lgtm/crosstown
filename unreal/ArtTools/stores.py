@@ -47,6 +47,13 @@ def shell(kind, wall='Stucco', floor='Limestone', open_front=False):
     for x in (-2.6, 0, 2.6):
         for y in (1.9, 4.9): m.box('ShopLight', x - .6, x + .6, y - .14, y + .14, TOP - .66, TOP - .62)
     m.add(model('SM_Camera'), (w - .5, -.12, 2.72)); m.box('Black', -1.2, 1.2, .3, 1.5, .03, .045); return m
+STROKES = dict(S=[[(1, .85), (.75, 1), (.25, 1), (0, .8), (.1, .6), (.9, .4), (1, .2), (.75, 0), (.25, 0), (0, .15)]], M=[[(0, 0), (0, 1), (.5, .35), (1, 1), (1, 0)]], O=[[(.3, 0), (0, .25), (0, .75), (.3, 1), (.7, 1), (1, .75), (1, .25), (.7, 0), (.3, 0)]],
+    K=[[(0, 0), (0, 1)], [(1, 1), (.06, .48), (1, 0)]], E=[[(1, 1), (0, 1), (0, 0), (1, 0)], [(.06, .52), (.8, .52)]], P=[[(0, 0), (0, 1), (.7, 1), (1, .85), (1, .6), (.7, .45), (.06, .45)]], U=[[(0, 1), (0, .25), (.3, 0), (.7, 0), (1, .25), (1, 1)]], B=[[(0, 0), (0, 1), (.65, 1), (.9, .87), (.9, .65), (.65, .52), (.06, .52)], [(.65, .52), (1, .38), (1, .15), (.7, 0), (.06, 0)]])
+def neon(m, word, c, c2, x, y, z, h=.34):   # x, z the middle; y the wall behind it
+    wide, step = h * .56, h * .86; L = step * (len(word) - 1) + wide; m.box('Black', x - L / 2 - .16, x + L / 2 + .16, y - .025, y, z - h / 2 - .13, z + h / 2 + .13)
+    def bent(p, c): p = np.array(p, float); d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; t = np.unique(np.r_[d, np.arange(0, d[-1], .03)]); q = np.c_[np.interp(t, d, p[:, 0]), np.interp(t, d, p[:, 1])]; q[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4; m.tube(c, [(a, y - .055, b) for a, b in q], .0105, 8)
+    for i, k in enumerate(word): [bent([(x - L / 2 + i * step + a * wide, z - h / 2 + b * h) for a, b in s], c) for s in STROKES[k]]
+    a, b = L / 2 + .1, h / 2 + .075; bent([(x + u * a, z + v * b) for u, v in ((-.9, -1), (.9, -1), (1, -.7), (1, .7), (.9, 1), (-.9, 1), (-1, .7), (-1, -.7), (-.9, -1))], c2)
 def store(kind, m): put('SM_Store_' + kind, m, 2)
 WINDOW = Mesh()
 for s in (-1, 1): a, b = sorted((s * (w - .3), s * 1.4)); WINDOW.quad('ClearGlass', (a, .1, .56), (b, .1, .56), (b, .1, 2.86), (a, .1, 2.86))
@@ -78,7 +85,7 @@ if os.path.isfile(H + '/Art/Meshes/SM_Register.ctm'):
         for x in np.arange(-3.1, 3.1, .13): c = ('JarGlass', 'Wood', 'Bark', 'RedPaint', 'SignWhite')[rng.integers(5)]; m.tube(c, [(x, D - .27, z), (x, D - .27, z + .2), (x, D - .27, z + .25), (x, D - .27, z + .33)], [.036, .036, .014, .014], 8)
     for x in np.arange(-3, 2.4, 1.0): m.cyl('DarkMetal', x, 4.2, 0, .72, .03, seg=8); m.cyl('Black', x, 4.2, .72, .79, .19, seg=16); m.cyl('DarkMetal', x, 4.2, 0, .03, .2, seg=16)
     for s in (-1, 1): m.add(model('SM_Cafe'), (s * 3.2, 1.9, .03), .3)
-    m.box('NeonPink', -1.5, 1.5, D - .14, D - .11, 2.75, 2.8); store('pub', m)
+    neon(m, 'PUB', 'TubePink', 'TubeBlue', 0, D - .1, 2.86); store('pub', m)
     m = shell('bank', 'Limestone'); counter(m, -3.8, 3.8, 4.7, 'Limestone'); [m.box('DarkMetal', x - .03, x + .03, 4.75, 4.8, 1, 2.3) for x in np.arange(-3.8, 3.9, 1.27)]; m.box('DarkMetal', -3.8, 3.8, 4.75, 4.8, 2.26, 2.32); m.tube('Metal', [(1.2, D - .1, 1.6), (1.2, D - .5, 1.6)], 1.15, 40); m.tube('Chrome', [(1.2, D - .5, 1.6), (1.2, D - .62, 1.6)], .3, 24); [m.tube('Chrome', [(1.2, D - .6, 1.6), (1.2 + .5 * math.cos(a), D - .6, 1.6 + .5 * math.sin(a))], .025, 8) for a in np.linspace(0, math.tau, 6)[:-1]]; plant(m, -3.8, 1.2); plant(m, 3.8, 1.2)
     for s in (-1, 1): [m.cyl('Chrome', s * 1.5, y, 0, 1, .03, seg=10) for y in (2, 3.3)]; m.tube('RedPaint', [(s * 1.5, 2, .95), (s * 1.5, 2.65, .8), (s * 1.5, 3.3, .95)], .02, 8)
     store('bank', m)
@@ -100,7 +107,7 @@ if os.path.isfile(H + '/Art/Meshes/SM_Register.ctm'):
         m.box('Wood', *sorted((s * 3.0, s * 3.75)), .9, 5.9, 0, .92); m.box('SignWhite', *sorted((s * 2.97, s * 3.78)), .87, 5.93, .92, .96); m.box('ShopLight', *sorted((s * 2.96, s * 2.99)), .9, 5.9, .84, .88)
         for i in range(6): GOODS.append((s * 2.35, 1.3 + i * .84))
         shelf(m, s * (w - .6), 3.4, 4.8, -s * math.pi / 2, 2.6, .5)
-    counter(m, -1.5, 1.5, 5.2); reg(m, .8, 5.45); shelf(m, 0, D - .5, 5.2, 0, 2.6); m.add(model('SM_Boombox'), (-1, 5.55, 1.0), 0, .7); m.box('NeonBlue', -1.6, 1.6, D - .56, D - .53, 2.75, 2.8); store('smoke', m)
+    counter(m, -1.5, 1.5, 5.2); reg(m, .8, 5.45); shelf(m, 0, D - .5, 5.2, 0, 2.6); m.add(model('SM_Boombox'), (-1, 5.55, 1.0), 0, .7); neon(m, 'SMOKE', 'TubeBlue', 'TubePink', 0, D - .1, 2.9); store('smoke', m)
     J = lambda q, x, y, r, h, c: (q.cyl(c, x, y, 0, h * .8, r * .9, seg=16), q.tube('JarGlass', [(x, y, h * .8), (x, y, h), (x, y, h + .01)], [r, r * .8, r * .8], 16), q.cyl('Metal', x, y, h, h + .03, r * .85, seg=16))
     def brick(q, c, n, a=.16, b=.1, h=.05): [q.box(c, x - a / 2, x + a / 2, y - b / 2, y + b / 2, z, z + h) for x, y, z in [(-.1 + .2 * (i % 2), -.06 + .12 * (i // 2 % 2), (i // 4) * (h + .003)) for i in range(n)]]
     for g in range(12):

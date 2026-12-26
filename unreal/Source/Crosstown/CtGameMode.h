@@ -76,6 +76,7 @@ class CROSSTOWN_API ACtGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 public:
+	const TArray<TObjectPtr<ACtCar>>& AllCars() const { return Cars; }
 	ACtGameMode();
 	virtual void StartPlay() override;
 	virtual void RestartPlayer(AController* Player) override;

@@ -31,7 +31,7 @@ UInstancedStaticMeshComponent* ACtCity::Add(const FString& Mesh, const FString& 
 	UInstancedStaticMeshComponent* C = NewObject<UInstancedStaticMeshComponent>(this, FName(*(Mesh + Suffix)));
 	C->SetMobility(bMoves ? EComponentMobility::Movable : EComponentMobility::Static);
 	C->SetStaticMesh(Asset);
-	C->NumCustomDataFloats = 3;
+	C->NumCustomDataFloats = 4;   // a tint, and which shop it is on the street floor
 	C->SetCollisionProfileName(Collide ? TEXT("BlockAll") : TEXT("NoCollision"));
 	if (Mesh == TEXT("SM_Turf")) { C->SetCullDistances(2600, 4200); C->SetCastShadow(false); C->bAffectDistanceFieldLighting = false; C->bAffectDynamicIndirectLighting = false; }
 	C->SetupAttachment(RootComponent);
@@ -117,6 +117,21 @@ bool ACtCity::Build(int32 InPlace)
 			if (Name == TEXT("SM_Signal")) for (const TCHAR* Slot : {TEXT("SignalGreen"), TEXT("SignalAmber"), TEXT("SignalRed")}) Lights.Add(C->CreateDynamicMaterialInstance(C->GetMaterialIndex(Slot)));
 		}
 	}
+	// shops are dealt like cards along each street, so the same one never comes twice close together
+	{
+		struct FFront { UInstancedStaticMeshComponent* C; int32 I, X, Y, Row; double Along; };
+		TArray<FFront> Fronts;
+		for (const auto& Pair : Placed) if (Pair.Key.ToString().EndsWith(TEXT("_G")) || Pair.Key.ToString().EndsWith(TEXT("_D"))) for (int32 I = 0; I < Pair.Value->GetInstanceCount(); I++)
+		{
+			FTransform T; if (!Pair.Value->GetInstanceTransform(I, T, true)) break;
+			const FVector X = T.GetRotation().GetForwardVector(), P = T.GetLocation(); FFront F;
+			F.C = Pair.Value; F.I = I; F.X = FMath::RoundToInt32(X.X * 4); F.Y = FMath::RoundToInt32(X.Y * 4); F.Row = FMath::RoundToInt32((P.X * X.Y - P.Y * X.X) / 100); F.Along = FVector::DotProduct(P, X); Fronts.Add(F);
+		}
+		Fronts.Sort([](const FFront& A, const FFront& B) { if (A.X != B.X) return A.X < B.X; if (A.Y != B.Y) return A.Y < B.Y; if (A.Row != B.Row) return A.Row < B.Row; return A.Along < B.Along; });
+		FRandomStream Luck(1984); TArray<int32> Deck; for (int32 I = 0; I < 32; I++) Deck.Add(I);
+		for (const FFront& F : Fronts) { const int32 Pick = Luck.RandRange(0, 15), Card = Deck[Pick]; Deck.RemoveAt(Pick); Deck.Add(Card); F.C->SetCustomDataValue(F.I, 3, (Card + Luck.FRandRange(0.08f, 0.92f)) / 32, false); }   // one of the 16 seen longest ago
+		for (const FFront& F : Fronts) F.C->MarkRenderStateDirty();
+	}
 	// invisible edges: past the barriers, along the shoreline and round the pier
 	for (const TSharedPtr<FJsonValue>& V : Json->GetArrayField(TEXT("walls")))
 	{
@@ -201,7 +216,7 @@ bool ACtCity::ShopWindow(const FVector& P, int32 Nth, FVector& Stand, FVector& G
 		if (Pair.Value && Pair.Key.ToString().StartsWith(K)) for (int32 I = 0; I < Pair.Value->GetInstanceCount(); I++)
 		{
 			FTransform T; if (!Pair.Value->GetInstanceTransform(I, T, true)) break;
-			const double D = FVector::Dist2D(T.GetLocation(), P); if (D < 12000 && FMath::Abs(T.GetLocation().Z - P.Z) < 400) Found.Add(TPair<double, FTransform>(D, T));
+			const double D = FVector::Dist2D(T.GetLocation(), P); if (D < 30000 && FMath::Abs(T.GetLocation().Z - P.Z) < 400) Found.Add(TPair<double, FTransform>(D, T));
 		}
 	Found.Sort([](const TPair<double, FTransform>& A, const TPair<double, FTransform>& B) { return A.Key < B.Key; });
 	if (!Found.IsValidIndex(Nth)) return false;

@@ -49,7 +49,7 @@ void FCtPeople::Dress(ACharacter* Who, const FString& Name)
 	M->SetSkeletalMeshAsset(LoadObject<USkeletalMesh>(nullptr, *B.Mesh)); M->SetRelativeScale3D(FVector(B.Size));
 	if (UClass* A = F.Anim.IsEmpty() ? nullptr : LoadClass<UAnimInstance>(nullptr, *F.Anim)) M->SetAnimInstanceClass(A);
 	// strangers wear the same clothes dyed other colours, the ones people really buy, and no two are quite the same height
-	static const FLinearColor Tops[] = { {0.62f, 0.6f, 0.56f}, {0.02f, 0.02f, 0.022f}, {0.13f, 0.13f, 0.135f}, {0.02f, 0.035f, 0.09f}, {0.3f, 0.29f, 0.27f}, {0.07f, 0.08f, 0.04f}, {0.16f, 0.018f, 0.025f}, {0.36f, 0.24f, 0.13f}, {0.2f, 0.32f, 0.48f}, {0.42f, 0.24f, 0.05f}, {0.03f, 0.12f, 0.11f}, {0.5f, 0.27f, 0.25f}, {0.09f, 0.045f, 0.025f}, {0.4f, 0.05f, 0.03f} };
+	static const FLinearColor Tops[] = { {0.62f, 0.6f, 0.56f}, {0.02f, 0.02f, 0.022f}, {0.13f, 0.13f, 0.135f}, {0.02f, 0.035f, 0.09f}, {0.3f, 0.29f, 0.27f}, {0.07f, 0.08f, 0.04f}, {0.16f, 0.018f, 0.025f}, {0.36f, 0.24f, 0.13f}, {0.2f, 0.32f, 0.48f}, {0.42f, 0.24f, 0.05f}, {0.03f, 0.12f, 0.11f}, {0.3f, 0.15f, 0.14f}, {0.09f, 0.045f, 0.025f}, {0.4f, 0.05f, 0.03f} };
 	static const FLinearColor Legs[] = { {0.018f, 0.018f, 0.02f}, {0.025f, 0.04f, 0.085f}, {0.1f, 0.16f, 0.26f}, {0.3f, 0.22f, 0.13f}, {0.08f, 0.08f, 0.082f}, {0.05f, 0.052f, 0.03f} };
 	FLinearColor Top(1, 1, 1, 0), Leg(1, 1, 1, 0);
 	if (bAny && FMath::FRand() < 0.8f) { Top = Tops[FMath::RandRange(0, UE_ARRAY_COUNT(Tops) - 1)] * FMath::FRandRange(0.8f, 1.2f); Top.A = 1; }

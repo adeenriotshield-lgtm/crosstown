@@ -58,10 +58,10 @@ for x in (.25, 1.5, 2.75): t.box('Limestone', x - .22, x + .22, -.12, .2, H + .6
 p = Mesh().box('Limestone', -.4, .4, -.12, .68, 0, H, 'zZ'); p.box('Limestone', -.22, .22, -.2, .5, 0, H, 'zZ')
 style('Deco', W, H, G, shop(W, G, 'Limestone'), mid, t, p, 'Limestone'); doorway('Deco')
 # Glass tower: full-height curtain wall with fins
-W, H, G = 3.0, 4.0, 7.0; m = Mesh(); pane(m, 0, W, .75, H, .06, 'Metal', 1, 2, .06, 'Glass'); m.box('Metal', 0, W, 0, .1, 0, .75, 'xXYzZ'); m.box('Metal', -.04, .04, -.22, .06, 0, H, 'zZY'); m.box('Metal', 0, W, -.07, 0, .7, .8, 'xXY')
-mid = m; g = Mesh(); pane(g, 0, W, .15, G - 1.2, .3, 'DarkMetal', 1, 2, .07, 'Lobby'); g.box('Metal', 0, W, -.5, .4, G - 1.2, G, 'xXY'); g.box('Concrete', 0, W, 0, .4, 0, .15, 'xXY'); g.box('Limestone', -.3, .3, -.45, .3, 0, G - 1.2, 'zZ')
-t = Mesh().add(mid); t.add(mid, (0, 0, H)); t.box('Metal', -.04, W, -.22, .3, 2 * H, 2 * H + .5, 'xX')
-style('Glass', W, H, G, g, mid, t, Mesh().box('Metal', -.16, .16, -.16, .3, 0, H, 'zZ'), 'Metal')
+W, H, G = 3.0, 4.0, 7.0; m = Mesh(); pane(m, 0, W, .75, H, .06, 'Alloy', 1, 2, .06, 'Glass'); m.box('Alloy', 0, W, 0, .1, 0, .75, 'xXYzZ'); m.box('Alloy', -.04, .04, -.22, .06, 0, H, 'zZY'); m.box('Alloy', 0, W, -.07, 0, .7, .8, 'xXY')
+mid = m; g = Mesh(); pane(g, 0, W, .15, G - 1.2, .3, 'DarkMetal', 1, 2, .07, 'Lobby'); g.box('Alloy', 0, W, -.5, .4, G - 1.2, G, 'xXY'); g.box('Concrete', 0, W, 0, .4, 0, .15, 'xXY'); g.box('Limestone', -.3, .3, -.45, .3, 0, G - 1.2, 'zZ')
+t = Mesh().add(mid); t.add(mid, (0, 0, H)); t.box('Alloy', -.04, W, -.22, .3, 2 * H, 2 * H + .5, 'xX')
+style('Glass', W, H, G, g, mid, t, Mesh().box('Alloy', -.16, .16, -.16, .3, 0, H, 'zZ'), 'Alloy')
 # 1970s concrete with ribbon windows
 W, H, G = 4.0, 3.7, 5.6; m = Mesh(); m.box('Concrete', 0, W, -.12, .4, 0, 1.25, 'xXYz'); m.box('Concrete', 0, W, 0, .4, 3.35, H, 'xXYZ'); pane(m, 0, W, 1.25, 3.35, .32, rows=1, cols=3); m.box('Concrete', -.18, .18, -.3, .4, 0, H, 'zZY')
 mid = m; g = shop(W, G, 'Concrete'); g.box('Concrete', -.18, .18, -.3, 0, 0, G, 'zZY'); t = Mesh().add(mid); t.box('Concrete', 0, W, -.2, .4, H, H + 1.3, 'xXz'); t.box('Concrete', -.18, .18, -.3, 0, H, H + 1.3, 'zY')

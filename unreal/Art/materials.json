@@ -815,6 +815,38 @@
   "metal": 0.0,
   "inst": 1
  },
+ "Alloy": {
+  "tint": [
+   0.5,
+   0.52,
+   0.54
+  ],
+  "rough": 0.36,
+  "metal": 0.75,
+  "inst": 1
+ },
+ "TubePink": {
+  "tint": [
+   1,
+   0.07,
+   0.3
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 11,
+  "always": 1
+ },
+ "TubeBlue": {
+  "tint": [
+   0.05,
+   0.3,
+   1
+  ],
+  "rough": 0.5,
+  "metal": 0.0,
+  "glow": 11,
+  "always": 1
+ },
  "NeonPink": {
   "tint": [
    1,

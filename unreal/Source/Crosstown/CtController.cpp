@@ -55,7 +55,7 @@ void ACtController::Check(float Dt)
 	const auto Window = [&](int32 Nth, double Along) { FVector Stand, Glass; const bool bFound = M->City->ShopWindow(GetPawn()->GetActorLocation(), Nth, Stand, Glass); UE_LOG(LogTemp, Display, TEXT("CtCheck shop window %d found: %d"), Nth, bFound ? 1 : 0); if (bFound) { const FVector Out = (Stand - Glass).GetSafeNormal2D(); Look(Stand + Out * 120 + FVector(-Out.Y, Out.X, 0) * Along, Glass, 80); } };
 	if (Now()) Window(0, 0);
 	if (Now()) Shot(TEXT("18_window.png"));
-	if (Now()) Window(6, 420);
+	if (Now()) Window(3, 420);
 	if (Now()) Shot(TEXT("19_windows.png"));
 	if (Now() && Shop)   // six strangers in a row in front of the shop, then one face
 	{

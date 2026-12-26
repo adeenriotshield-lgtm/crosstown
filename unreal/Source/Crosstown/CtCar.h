@@ -77,4 +77,6 @@ private:
 	FVector Hub[4]; FVector Pivot[4]; // where each wheel turns, and where that point is inside the wheel's model
 	float Radius[4] = {31.3f, 31.3f, 31.3f, 31.3f}, Nose = 205, Rear = -205, Half = 88, ArmLength = 620, SteerNow = 0, Spin = 0, HurtTimer = 0;
 	int32 CrossI = 0, CrossJ = 0, Heading = 0, NextHeading = 0, Lane = 1, Stage = 0;
+	bool bPicked = false; float WaitFor = 0;   // knows where to turn; how long it has given way
+	bool WayClear(int32 NI, int32 NJ) const;
 };

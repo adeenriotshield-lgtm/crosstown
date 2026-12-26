@@ -49,7 +49,12 @@
  },
  "P_covered_car": {
   "car": 1,
-  "tex": "P_covered_car"
+  "tex": "P_covered_car",
+  "tint": [
+   2.7,
+   2.65,
+   2.5
+  ]
  },
  "P_rollershutter_door_graffiti": {
   "car": 1,

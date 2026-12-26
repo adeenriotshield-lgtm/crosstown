@@ -68,5 +68,6 @@ if __name__ == '__main__':
     _, _, v, _, _, t = next(p for p in full if 'leaves' in p[1]); C = v[t[:, 0]]; C = C[C[:, 2] * k > 3.6]; C = C[rng.choice(len(C), 14000, False)] * k; mid = C.mean(0)
     for c in C: d = (c - mid) / 5 + rng.normal(size=3) * .8; leaf(m, c, d, rng.uniform(.26, .44), .2, .35, 'Bloom' if rng.random() < .88 else 'Leaf')
     out('SM_Jacaranda', m, 3); new = {k: v for k, v in MATS.items() if k in USED}
+    if 'P_covered_car' in new: new['P_covered_car']['tint'] = (2.7, 2.65, 2.5)   # a pale canvas cover: the scan is nearly black
     for f, d in ((H + '/Art/materials_props.json', new), (H + '/ArtTools/props.json', INDEX)): d = {**(json.load(open(f)) if TREE and os.path.isfile(f) else {}), **d}; json.dump(d, open(f, 'w'), indent=1)
     print(len(new), 'materials')

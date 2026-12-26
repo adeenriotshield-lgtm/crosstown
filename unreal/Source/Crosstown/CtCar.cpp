@@ -113,8 +113,8 @@ ACtCar::ACtCar()
 	for (int32 I = 0; I < 2; I++)
 	{
 		USpotLightComponent* L = CreateDefaultSubobject<USpotLightComponent>(*FString::Printf(TEXT("Beam%d"), I));
-		L->SetupAttachment(Body); L->SetRelativeLocation(FVector(225, I ? 62 : -62, 72)); L->SetRelativeRotation(FRotator(-3.5f, 0, 0));
-		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(520); L->SetAttenuationRadius(6000); L->SetOuterConeAngle(30); L->SetInnerConeAngle(6); L->SetVolumetricScatteringIntensity(1.4f); L->SetLightColor(FLinearColor(1, 0.93f, 0.8f)); L->SetCastShadows(false); L->SetVisibility(false);
+		L->SetupAttachment(Body); L->SetRelativeLocation(FVector(225, I ? 62 : -62, 72)); L->SetRelativeRotation(FRotator(-5, 0, 0));
+		L->SetIntensityUnits(ELightUnits::Candelas); L->SetIntensity(300); L->SetAttenuationRadius(6000); L->SetOuterConeAngle(30); L->SetInnerConeAngle(6); L->SetVolumetricScatteringIntensity(0.35f); L->SetSpecularScale(0.35f); L->SetLightColor(FLinearColor(1, 0.93f, 0.8f)); L->SetCastShadows(false); L->SetVisibility(false);
 		Beams.Add(L);
 	}
 	Tail = CreateDefaultSubobject<UPointLightComponent>("Tail");
@@ -189,7 +189,7 @@ void ACtCar::Setup(ACtCity* InCity, const FString& Mesh, const FLinearColor& Pai
 	const FVector Middle = Body->GetComponentTransform().InverseTransformPosition(Body->GetCenterOfMass());
 	Body->SetCenterOfMass(FVector((Hub[0].X + Hub[2].X) / 2, 0, bPack ? 44 : Middle.Z - 35) - FVector(Middle.X, Middle.Y, Middle.Z));
 }
-void ACtCar::SetRoute(int32 I, int32 J, int32 D, int32 InLane) { CrossI = I; CrossJ = J; Heading = D; Lane = InLane; Stage = 0; }
+void ACtCar::SetRoute(int32 I, int32 J, int32 D, int32 InLane) { CrossI = I; CrossJ = J; Heading = D; Lane = InLane; Stage = 0; bPicked = false; WaitFor = 0; }
 float ACtCar::Speed() const { return FVector::DotProduct(Body->GetPhysicsLinearVelocity(), GetActorForwardVector()); }
 void ACtCar::SetNight(bool bNight) { bDark = bNight; for (USpotLightComponent* L : Beams) L->SetVisibility(bNight && Driver != ECtDriver::Empty); }
 
@@ -218,7 +218,7 @@ void ACtCar::Lights(float Dt)
 	if (FMath::Abs(Now - TailNow) < 0.002f) return;
 	TailNow = Now; Tail->SetVisibility(bDark && Now > 0.01f); Tail->SetIntensity(Now * 4);
 	if (TailGlass) TailGlass->SetScalarParameterValue(TEXT("On"), Now * 10);
-	if (HeadGlass) HeadGlass->SetScalarParameterValue(TEXT("On"), bOn && bDark ? 14.f : 0.f);
+	if (HeadGlass) HeadGlass->SetScalarParameterValue(TEXT("On"), bOn && bDark ? 6.f : 0.f);
 	for (UStaticMeshComponent* B : Bulbs) B->SetVisibility(PackLight && bOn && bDark);
 	if (PackLight)
 	{
@@ -313,6 +313,24 @@ void ACtCar::SteerTo(const FVector2D& P, float Want)
 	bHandbrake = Want <= 0 && V < 40;
 }
 
+/** Whether there is room to cross the next junction: nobody waiting where it comes out, nobody still crossing, nobody coming the other way on a left turn. */
+bool ACtCar::WayClear(int32 NI, int32 NJ) const
+{
+	const ACtGameMode* M = GetWorld()->GetAuthGameMode<ACtGameMode>(); if (!M) return true;
+	const Ct::Vec Out = City->Grid.ExitPoint(NI, NJ, NextHeading, Lane), Go = Ct::Grid::Dir(Heading), To = Ct::Grid::Dir(NextHeading), Line = City->Grid.StopPoint(NI, NJ, Heading, Lane);
+	const bool bLeft = ((NextHeading - Heading) & 3) == 3;
+	for (const ACtCar* O : M->AllCars())
+	{
+		if (!IsValid(O) || O == this) continue;
+		const FVector P = O->GetActorLocation(), F = O->GetActorForwardVector(); const float V = FMath::Abs(O->Speed()); const Ct::Vec At{P.X, P.Y};
+		const Ct::Vec E = At - Out; const double Past = Ct::Dot(E, To), Beside = FMath::Abs(E.X * To.Y - E.Y * To.X);
+		if (V < 250 && Past > -250 && Past < 800 && Beside < 190) return false;
+		const Ct::Vec L = At - Line; const double Up = Ct::Dot(L, Go), Side = FMath::Abs(L.X * Go.Y - L.Y * Go.X), Same = F.X * Go.X + F.Y * Go.Y;
+		if (O->Stage == 1 && FMath::Abs(Same) < 0.8 && V > 60 && Up > 0 && Up < 2400 && Side < 1500) return false;
+		if (bLeft && Same < -0.8 && V > 200 && Up > 300 && Up < 4500 && Side < 1700) return false;
+	}
+	return true;
+}
 void ACtCar::Drive(float Dt)
 {
 	const Ct::Grid& G = City->Grid;
@@ -338,10 +356,17 @@ void ACtCar::Drive(float Dt)
 		const double Left = Ct::Dot(Goal - At, Ct::Grid::Dir(Heading));
 		const int Light = Ct::Signal(City->Clock, Heading);
 		if (!bCop && Light > 0 && Left > -150 && Left < 2600) Cruise = Left < 180 ? 0 : FMath::Min(Cruise, (float)FMath::Sqrt(2 * 380 * FMath::Max(0.0, Left - 120)));
-		if (Left < 60 && (Light == 0 || bCop || Left < -150))
+		bool bGo = true;
+		if (!bCop && Left < 1200)
+		{
+			if (!bPicked) { NextHeading = G.Turn(NI, NJ, Heading, Lane, FMath::FRand(), nullptr); bPicked = true; }
+			if (Light == 0 && Left > -100 && WaitFor < 9 && !WayClear(NI, NJ)) { bGo = false; Cruise = Left < 90 ? 0 : FMath::Min(Cruise, (float)FMath::Sqrt(2 * 380 * FMath::Max(0.0, Left - 60))); if (FMath::Abs(Speed()) < 80) WaitFor += Dt; }
+		}
+		if (Left < 60 && ((Light == 0 && bGo) || bCop || Left < -150))
 		{
 			const Ct::Vec P = Target ? Ct::Vec{Target->GetActorLocation().X, Target->GetActorLocation().Y} : Ct::Vec{};
-			NextHeading = G.Turn(NI, NJ, Heading, Lane, FMath::FRand(), bCop && Target ? &P : nullptr); Stage = 1;
+			if (!bPicked) NextHeading = G.Turn(NI, NJ, Heading, Lane, FMath::FRand(), bCop && Target ? &P : nullptr);
+			Stage = 1; bPicked = false; WaitFor = 0;
 		}
 		// aim at a point up the lane instead of the far stop line, so the car holds its lane
 		const Ct::Vec D = Ct::Grid::Dir(Heading); Goal = Goal - D * FMath::Max(0.0, Left - FMath::Max(700.0, Speed() * 0.9));
@@ -356,9 +381,9 @@ void ACtCar::Drive(float Dt)
 	// slow down for whatever is ahead
 	FCollisionQueryParams Q(SCENE_QUERY_STAT(CtDrive), false, this);
 	const float Look = 380 + FMath::Max(0.f, Speed()) * 1.1f; FHitResult H;
-	const FVector Ahead = Me + GetActorForwardVector() * (Nose + 45) + FVector(0, 0, 75);
+	const FVector Ahead = Me + GetActorForwardVector() * (Nose + 45) + FVector(0, 0, 75), Way = Stage == 1 ? (GetActorForwardVector() + FVector(Goal.X - Me.X, Goal.Y - Me.Y, 0).GetSafeNormal() * 0.9).GetSafeNormal() : GetActorForwardVector();   // round the bend, not straight on
 	FCollisionObjectQueryParams Things(ECC_Pawn); Things.AddObjectTypesToQuery(ECC_PhysicsBody); Things.AddObjectTypesToQuery(ECC_Vehicle); Things.AddObjectTypesToQuery(ECC_WorldDynamic);
-	if (GetWorld()->SweepSingleByObjectType(H, Ahead, Ahead + GetActorForwardVector() * Look, FQuat::Identity, Things, FCollisionShape::MakeSphere(70), Q))
+	if (GetWorld()->SweepSingleByObjectType(H, Ahead, Ahead + Way * Look, FQuat::Identity, Things, FCollisionShape::MakeSphere(85), Q))
 		if (!bCop || H.Distance < 500) Cruise = FMath::Min(Cruise, FMath::Max(0.f, (H.Distance - 220) * 1.1f));
 	SteerTo(FVector2D(Goal.X, Goal.Y), Cruise);
 	StuckFor = FMath::Abs(Speed()) < 40 ? StuckFor + Dt : 0; // the game mode replaces cars that stay stuck out of sight

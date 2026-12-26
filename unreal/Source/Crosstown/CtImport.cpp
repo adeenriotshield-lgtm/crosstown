@@ -160,6 +160,16 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 		const FString Mat = Text(); const int32 VertCount = Int(), TriCount = Int();
 		TArray<float> V, N, T, W; TArray<int32> B, Tris;
 		Floats(V, VertCount * 3); Floats(N, VertCount * 3); Floats(T, VertCount * 2); Ints(B, VertCount * 4); Floats(W, VertCount * 4); Ints(Tris, TriCount * 3);
+		if (Mat.Contains(TEXT("opacity")))   // hair is lit as one round shape, not strip by strip
+		{
+			FBox Box(ForceInit); for (int32 I = 0; I < VertCount; I++) Box += FVector(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]);
+			const FVector Middle(Box.GetCenter().X, Box.GetCenter().Y, Box.Max.Z - 13);
+			for (int32 I = 0; I < VertCount; I++)
+			{
+				const FVector Out = (FVector(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]) - Middle).GetSafeNormal(); FVector Own(N[I * 3], N[I * 3 + 1], N[I * 3 + 2]); if (FVector::DotProduct(Own, Out) < 0) Own = -Own;
+				const FVector To = (Out * 0.7 + Own * 0.3).GetSafeNormal(); N[I * 3] = (float)To.X; N[I * 3 + 1] = (float)To.Y; N[I * 3 + 2] = (float)To.Z;
+			}
+		}
 		const FName Slot(*Mat);
 		Materials.Add(FSkeletalMaterial(LoadObject<UMaterialInterface>(nullptr, *(MaterialPath / (TEXT("M_") + Mat))), true, false, Slot, Slot));
 		const FPolygonGroupID Group = Desc.CreatePolygonGroup(); Slots[Group] = Slot;
