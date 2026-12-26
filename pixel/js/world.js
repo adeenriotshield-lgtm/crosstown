@@ -227,7 +227,7 @@
   function bubble(o, cx, cy) { W.bubbles.push(o); }
 
   W.draw = () => {
-    if (!W.ready) return; const h = W.hour, amb = ambient(h), n = W.night = clamp((h - 18) / 2.500, 0, 1) || clamp((6.500 - h) / 1.500, 0, 1), sx = W.shake > 0 ? Math.round((R() - .5) * 5) : 0, sy = W.shake > 0 ? Math.round((R() - .5) * 5) : 0, cx = Math.round(W.cam.x) + sx, cy = Math.round(W.cam.y) + sy; g.imageSmoothingEnabled = false; W.bubbles = [];
+    if (!W.ready) return; const h = W.bright ? clamp(W.hour, 9, 16.5) : W.hour, amb = ambient(h < 5 ? h + 24 : h), n = W.night = clamp((h - 18) / 2.500, 0, 1) || clamp((6.500 - h) / 1.500, 0, 1), sx = W.shake > 0 ? Math.round((R() - .5) * 5) : 0, sy = W.shake > 0 ? Math.round((R() - .5) * 5) : 0, cx = Math.round(W.cam.x) + sx, cy = Math.round(W.cam.y) + sy; g.imageSmoothingEnabled = false; W.bubbles = [];
     if (W.room) return drawRoom(cx, cy);
     const p = W.place; g.fillStyle = '#2a2038'; g.fillRect(0, 0, W.vw, W.vh); g.drawImage(p.ground, -cx, -cy); if (p.sea) g.drawImage(p.sea[(W.t * 3 | 0) % 6], -cx, p.wy - cy);
     if (W.way) { const x = W.way.x - cx, y = W.way.y - cy, r = 9 + (W.t * 8 | 0) % 5; g.fillStyle = '#ffd85a'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .5), 2, 1); } }

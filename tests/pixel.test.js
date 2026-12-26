@@ -1,4 +1,4 @@
-// node tests/pixel.test.js [screenshot folder] [map|walk|roam|modern|classic|street|homes|business|gangs] : plays the pixel version in a real browser.
+// node tests/pixel.test.js [screenshot folder] [map|walk|roam|modern|classic|street|homes|business|gangs|midnight] : plays the pixel version in a real browser.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), { execFileSync } = require('child_process');
 const out = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null, only = process.argv[3], url = 'file://' + path.resolve(__dirname, '../pixel/play.html');
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -105,6 +105,16 @@ if (out) fs.mkdirSync(out, { recursive: true });
     await ev(() => { Play.S.hp = 100; Play.S.q = []; Play.S.goons = { c: 1, n: 2 }; Play.S.fight = null; Play.render(); World.goons = { wait: 0, left: 75, list: [], looks: [Arena.look(1, { n: 'a', st0: 'tough' }), Arena.look(1, { n: 'b', st0: 'shooter' })] }; }); for (let i = 0; i < 60 && !await ev(() => !!Play.S.brawl); i++) { await ev(() => { for (let i = 0; i < 60 && World.goons; i++) World.step(.03, { x: 0, y: 0 }); }); await p.waitForTimeout(50); } ok(await ev(() => Play.S.brawl && Play.S.brawl.type === 'goons' && Play.S.brawl.foes.length === 2), 'the goons never came'); await win(100); await p.click('[data-a=bend]'); ok(await ev(() => !Play.S.brawl && !Play.S.goons), 'the goons did not leave');
     await p.keyboard.press('t'); await p.click('[data-k=turf]'); await shot(p, 'gangs-phone'); await p.click('[data-k=gear]'); ok(await p.locator('[data-t=wgear]').count() === 0, 'the phone sells weapons');
   };
-  const all = { map, walk: walk8, homes, business, gangs, roam: run('roam'), modern: run('modern'), classic: run('classic'), street }; await Promise.all(Object.keys(all).filter(k => !only || k === only).map(k => all[k]().catch(e => note(k, e.message.split('\n').slice(0, 3).join(' ')))));
+  /* staying out past midnight */
+  const midnight = async () => {
+    const p = await page('midnight'), ev = (f, a) => p.evaluate(f, a), ok = (v, m) => v || note('midnight', m), calm = () => ev(() => { Play.S.q = []; Play.S.fight = null; Play.render(); }), look = () => ev(() => ({ day: Play.S.day, at: Play.S.at, hour: World.hour, p: JSON.stringify(Play.S.prices), x: Math.round(World.me.x) }));
+    for (const mode of ['roam', 'modern', 'classic']) {
+      await ev(m => { Play.D.done = 1; Play.start(m); Play.S.debt = 0; }, mode); await calm(); await ev(() => { World.hour = 23.97; Play.open('phone'); }); await p.waitForTimeout(700); const a = await look(); ok(a.day === 1, mode + ': the day changed behind a menu'); await ev(() => Play.close()); await p.waitForFunction(() => Play.S.day === 2, null, { timeout: 5000 }).catch(() => {}); const b = await look();
+      ok(b.day === 2 && b.at === a.at && b.p !== a.p && b.hour < 2 && b.x === a.x, `${mode}: midnight went wrong ${JSON.stringify([a.day, a.at, a.hour, b.day, b.at, b.hour])}`); if (mode === 'roam') { await p.waitForTimeout(300); await shot(p, 'midnight'); }
+      if (mode !== 'roam') { await calm(); await ev(() => { Play.S.day = Play.S.days - 1; World.hour = 23.99; }); await p.waitForFunction(() => Play.S.day === Play.S.days, null, { timeout: 5000 }).catch(() => {}); await calm(); await ev(() => { World.hour = 23.9; }); await p.waitForTimeout(1200); ok(await ev(() => Play.S.day === Play.S.days && World.hour < 24 && !Play.S.over), mode + ': the last day should wait'); }
+    }
+    await ev(() => { Play.start('roam'); Play.S.debt = 0; }); await calm(); await ev(() => { World.stars = 2; World.seen = 0; World.hour = 23.99; }); await p.waitForTimeout(600); ok(await ev(() => Play.S.day) === 1 || await ev(() => World.stars) === 0, 'the day changed during a chase');
+  };
+  const all = { map, midnight, walk: walk8, homes, business, gangs, roam: run('roam'), modern: run('modern'), classic: run('classic'), street }; await Promise.all(Object.keys(all).filter(k => !only || k === only).map(k => all[k]().catch(e => note(k, e.message.split('\n').slice(0, 3).join(' ')))));
   await b.close(); if (errs.length) { console.error(errs.length + ' problems:\n' + [...new Set(errs)].join('\n')); process.exit(1); } console.log('pixel version: all good');
 })();

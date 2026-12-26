@@ -34,10 +34,10 @@
     D.run = {}; D.hour = 9; D.tut = 0; news.innerHTML = ''; play(); A.play('ride');
   }
   function play() {
-    mode = 'play'; V = null; W.pan = null; W.classic = S.mode === 'classic'; W.agi = S.sk ? S.sk.agi.lv : 0; W.late = D.set.night ? 26 : 16.5; W.hour = Math.min(W.late, D.hour || 9); me.look = Pe.walker(AR.wear(Pe.me(S.who), WR.war(S).arm)); rankUp(); W.enter(S.at); fit(); road = false; goonsOut();
-    document.body.classList.add('on'); A.music(W.hour > 19 ? 'night' : 'day'); morning(); save(); render();
+    mode = 'play'; V = null; W.pan = null; W.classic = S.mode === 'classic'; W.agi = S.sk ? S.sk.agi.lv : 0; hours(); W.hour = Math.min(W.late, D.hour || 9); me.look = Pe.walker(AR.wear(Pe.me(S.who), WR.war(S).arm)); rankUp(); W.enter(S.at); fit(); road = false; goonsOut();
+    document.body.classList.add('on'); A.music(dark() ? 'night' : 'day'); morning(); save(); render();
   }
-  function title() { if (S && S.over) S = X.S = null; save(); mode = 'title'; load('roam'); W.room = null; V = null; document.body.classList.remove('on'); news.innerHTML = ''; W.classic = false; W.enter(3); W.pan = { x: 620, y: 470, t: 0 }; fit(); W.stars = 0; W.hour = 17.7; W.late = 17.7; W.frozen = false; A.music('day'); render(); }
+  function title() { if (S && S.over) S = X.S = null; save(); mode = 'title'; load('roam'); W.room = null; V = null; document.body.classList.remove('on'); news.innerHTML = ''; W.classic = false; W.enter(3); W.pan = { x: 620, y: 470, t: 0 }; fit(); W.stars = 0; W.hour = 17.7; W.late = 17.7; W.bright = false; W.frozen = false; A.music('day'); render(); }
 
   /* ---------- the phone ---------- */
   const text = (w, t, mine) => { D.texts.push({ w, t, day: S.day, me: mine ? 1 : 0, new: mine ? 0 : 1 }); D.texts = D.texts.slice(-160); };
@@ -96,8 +96,21 @@
   function travel(to, drive) {
     if (busy) return; const from = S.at, car = drive && me.car, stay = to === from; V = X.V = null; busy = true; road = !!drive; W.stars = 0; A.play(stay ? 'good' : drive ? 'engine' : 'ride'); if (!act({ t: 'travel', to })) { busy = false; return render(); }
     ride.on = { t: now(), to, car, stay, len: matchMedia('(prefers-reduced-motion: reduce)').matches ? 350 : 1250 }; render(); if (S.over) mode = 'end';
-    setTimeout(() => { W.hour = 9; W.enter(S.at, car ? { car } : stay && S.at === to && S.res && ES.BY[S.res].at === to ? { home: S.res } : null); fit(); }, 60);
+    setTimeout(() => { W.hour = 9; hours(); W.enter(S.at, car ? { car } : stay && S.at === to && S.res && ES.BY[S.res].at === to ? { home: S.res } : null); fit(); }, 60);
     setTimeout(() => { ride.on = null; $('#ride').style.display = 'none'; busy = false; A.inside(false); A.music('day'); if (!S.over) { D.tut = D.tut === 3 || D.tut < 3 && S.day > 1 ? 4 : D.tut; morning(); banner(); goonsOut(); if (S.q.length || S.fight) A.play(S.fight ? 'siren' : S.q[0].tone === 'bad' ? 'bad' : 'good'); } save(); render(true); }, ride.on.len);
+  }
+  /* The clock runs past midnight into the next day. On the last day of a timed game it waits, so there is time to sell. */
+  const dark = () => !W.bright && (W.hour > 19 || W.hour < 5.5);
+  function hours() { W.bright = !D.set.night; W.late = S.day >= S.days ? 23.98 : 30; }
+  let warned = 0;
+  function midnight() {
+    if (mode !== 'play' || V || busy || ride.on || !S || S.over || S.day >= S.days) return;
+    if (W.hour >= 22 && W.hour < 24 && warned !== S.day) { warned = S.day; if (G.carried(S)) toast('It is getting late. Prices change at midnight.'); }
+    if (W.hour < 24 || W.stars > 0 || S.fight || S.brawl || S.q.length || W.goons && W.goons.list.length) return;
+    // For the rules this is a night out, not a night lying low: come in from somewhere else
+    const here = S.at; S.at = G.placeIds(S).find(i => i !== here); if (!act({ t: 'travel', to: here })) { S.at = here; return; }
+    W.hour = Math.max(.01, W.hour - 24); W.goons = null; road = 'walk'; S.q = S.q.filter(e => e.title !== 'On the train'); if (S.over) return; hours();
+    if (W.room && W.room.kind === 'fort') refort(W.room.c); toast('Midnight. New day, new prices.', 'up'); morning(); banner(); goonsOut(); A.play(S.fight ? 'siren' : S.q.length && S.q[0].tone === 'bad' ? 'bad' : 'good'); save(); hud(); render(true);
   }
   function banner() { const b = $('#where'), p = G.PLACES[S.at]; b.innerHTML = `<i style="background:${p.color}">${p.b}</i><span>${p.name}<small>${Pg.dayName()}</small></span>`; b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); }
   const ride = { on: null, c: $('#ride') };
@@ -214,7 +227,7 @@
   }
   function clock() {
     const m = Math.floor(W.hour * 6) * 10, h = Math.floor(m / 60) % 24, q = `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; put('#h-time', q);
-    const c = $('#h-sun'); if (c && c.dataset.t !== q) { c.dataset.t = q; const g = c.getContext('2d'), u = clamp((W.hour - 6) / 20, 0, 1), day = W.hour < 19; box(g, 0, 0, 40, 22, day ? W.hour > 17 ? '#f0a07a' : '#8ad0e4' : '#3a3468'); if (!day) for (const [x, y] of [[5, 4], [14, 9], [24, 3], [33, 8], [20, 14]]) box(g, x, y, 1, 1, '#fff'); oval(g, 4 + u * 32, 18 - Math.sin(u * 3.14) * 13, 4, 4, day ? '#ffd85a' : '#f8ecc0'); box(g, 0, 18, 40, 4, day ? '#7ab85a' : '#4a5a78'); }
+    const c = $('#h-sun'); if (c && c.dataset.t !== q) { c.dataset.t = q; const g = c.getContext('2d'), u = ((W.hour + 18) % 24) / 24, day = W.hour < 19 && W.hour > 5.5; box(g, 0, 0, 40, 22, day ? W.hour > 17 ? '#f0a07a' : '#8ad0e4' : '#3a3468'); if (!day) for (const [x, y] of [[5, 4], [14, 9], [24, 3], [33, 8], [20, 14]]) box(g, x, y, 1, 1, '#fff'); oval(g, 4 + u * 32, 18 - Math.sin(u * 3.14) * 13, 4, 4, day ? '#ffd85a' : '#f8ecc0'); box(g, 0, 18, 40, 4, day ? '#7ab85a' : '#4a5a78'); }
     const st = $('#h-stars'), n = Math.ceil(W.stars), t = n ? n + (W.seen > 1.5 ? 'x' : '') : ''; if (st.dataset.n !== t) { st.dataset.n = t; st.innerHTML = n ? Array.from({ length: 5 }, (_, i) => pic(i < n ? P.star : P.starOff, 1.5)).join('') + `<small>${W.seen > 1.5 ? 'Stay out of sight' : 'Police! Run'}</small>` : ''; st.className = W.seen > 1.5 ? 'fading' : ''; }
   }
 
@@ -304,7 +317,7 @@
       if (d.q === 'price') say(w === S.at ? "What's good today?" : 'What were you paying?', quote(w)); if (d.q === 'where') { const s = W.place.spots.filter(s => s.k === 'dealer').sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]; W.way = { x: s.x, y: s.y + 6 }; say('Where are you?', s.door ? 'In the smoke shop by the Metro. I marked it for you.' : 'Standing where I always stand. I marked it for you.'); } if (d.q === 'meet') { const ok = !W.room && !me.car && W.call(w); say('Can you come to me?', ok ? 'On my way. Stay where you are.' : W.stars > 0 ? 'With all those sirens? No chance.' : W.room ? 'Step outside and I will.' : W.comer ? 'I said I am coming.' : "Can't get to you there. Try another corner."); }
     },
     mark(d) { V = X.V = null; if (W.room) W.outside(), fit(), A.inside(false), spotAt = null; const x = +d.x, y = +d.y + 10; W.way = { x, y }; if (!me.car) W.go(x, y); A.play('tap'); render(); },
-    zoom(d) { zoom(+d.d); }, full() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); setTimeout(render, 300); }, toggle(d) { D.set[d.s] = !D.set[d.s]; if (d.s === 'hints' && D.set.hints) { D.done = 0; D.tut = Math.min(D.tut, 5); } if (d.s === 'night') { W.late = D.set.night ? 26 : 16.5; W.hour = Math.min(W.hour, W.late); } A.play('tap'); save(); render(); }, hush() { D.done = 1; save(); hud(); },
+    zoom(d) { zoom(+d.d); }, full() { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); setTimeout(render, 300); }, toggle(d) { D.set[d.s] = !D.set[d.s]; if (d.s === 'hints' && D.set.hints) { D.done = 0; D.tut = Math.min(D.tut, 5); } if (d.s === 'night') hours(); A.play('tap'); save(); render(); }, hush() { D.done = 1; save(); hud(); },
     title() { title(); }, drop() { S = X.S = null; title(); }, resume() { load('roam'); if (S) play(); }, timed() { load('timed'); if (S) play(); }, run(d) { start(d.m); }, new() { start('roam'); }, daily() { start('daily'); }, again() { start(S.roam ? 'roam' : S.daily ? 'daily' : S.mode === 'classic' ? 'classic' : S.days > 30 ? 'long' : 'modern'); },
     copy(d, b) { const t = `Crosstown${S.daily ? ' daily ' + S.daily : ''}: ${usd(S.over.net)}, ${G.rank(S.over.net)}, score ${G.score(S.over.net)}/100`, ok = v => { b.textContent = v ? 'Copied' : "Couldn't copy"; }; navigator.clipboard ? navigator.clipboard.writeText(t).then(() => ok(1), () => ok(0)) : ok(0); }
   };
@@ -360,7 +373,7 @@
     if (mode !== 'play' || V || busy) { k.x = k.y = k.run = k.brake = 0; } if (W.pan) { W.pan.t += dt; W.pan.x = 640 + Math.sin(W.pan.t * .07) * 330; W.pan.y = 470 + Math.sin(W.pan.t * .05) * 60; }
     const ox = me.x, oy = me.y; if (!ride.on) W.step(dt, k); if (!D.set.shake) W.shake = 0; if (mode === 'play' && D.tut === 0 && !D.done) { walked += Math.hypot(me.x - ox, me.y - oy); if (walked > 50) { D.tut = 1; walked = 0; hud(); } }
     if (ride.on) drawRide(); else W.draw(); if (W.stars > 0 && !W.frozen && (slow2 -= dt) < 0) { slow2 = 1.4; A.play('siren'); }
-    if (mode === 'play' && !ride.on) { labels(); drawFight(); drawArena(); drawWheel(); if ((slow += dt) > .25) { slow = 0; clock(); if (D.tut === 5) tut(); if (!W.stars && !W.frozen) A.music(W.hour > 19 ? 'night' : 'day'); } if (cashShown !== S.cash) { const d = S.cash - cashShown; cashShown = Math.abs(d) < 3 ? S.cash : cashShown + Math.trunc(d * Math.min(1, dt * 9)) + Math.sign(d); put('#h-cash', Math.max(0, cashShown).toLocaleString('en-US')); } } else $('#prompt').style.display = 'none';
+    if (mode === 'play' && !ride.on) { labels(); drawFight(); drawArena(); drawWheel(); if ((slow += dt) > .25) { slow = 0; clock(); if (D.tut === 5) tut(); if (!W.stars && !W.frozen) A.music(dark() ? 'night' : 'day'); midnight(); } if (cashShown !== S.cash) { const d = S.cash - cashShown; cashShown = Math.abs(d) < 3 ? S.cash : cashShown + Math.trunc(d * Math.min(1, dt * 9)) + Math.sign(d); put('#h-cash', Math.max(0, cashShown).toLocaleString('en-US')); } } else $('#prompt').style.display = 'none';
   }
   let slow2 = 0;
   root.Play = { get S() { return S; }, get V() { return V; }, get D() { return D; }, get mode() { return mode; }, get busy() { return busy; }, peek, W, use, open, close, render, travel, start, ON };
