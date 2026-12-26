@@ -89,5 +89,5 @@
   const WEAR = [null, { coat: '#7a4426', inner: '#e8d49a', top: '#7a4426' }, { coat: '#6a7484', inner: '#a8b4c4', top: '#6a7484' }, { coat: '#26304e', inner: '#4a5a86', top: '#26304e', pants: '#1f2438' }, { coat: '#2a2d36', inner: '#e8b53c', top: '#2a2d36', pants: '#23252e', style: 'police', hat: '#23252e' }, { coat: '#e0a82e', inner: '#fff0b0', top: '#e0a82e', pants: '#5a3a20', chain: 1 }], plates_ = [];
   const plate = i => plates_[i] || (plates_[i] = Th.O(16, 16, g => { const w = WEAR[i], c = w.coat; box(g, 1, 1, 5, 5, c); box(g, 10, 1, 5, 5, sh(c, -1)); box(g, 3, 3, 10, 12, c); box(g, 10, 3, 3, 12, sh(c, -1)); box(g, 6, 1, 4, 3, '#33213a'); box(g, 3, 4, 2, 9, sh(c, 1.2)); box(g, 6, 6, 4, 6, w.inner); box(g, 3, 13, 10, 1, sh(c, -1.8)); }).c);
   const wear = (who, i) => i ? { ...who, ...WEAR[i] } : who;
-  root.Arena = { pole, hung, flag, member, over, HANG, plate, wear, look, mark, dress, draw, room, SPOTS };
+  root.Arena = { bits, pole, hung, flag, member, over, HANG, plate, wear, look, mark, dress, draw, room, SPOTS };
 })(window);

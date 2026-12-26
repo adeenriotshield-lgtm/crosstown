@@ -32,6 +32,7 @@
     pub: (g, x, y, w) => { for (let i = 0; i + 8 < w; i += 9) { const c = ['#4f9a6a', '#c8702c', '#e8c869', '#8a2f38'][(i / 9) % 4]; box(g, x + i + 2, y + 5, 5, 11, c); box(g, x + i + 3, y + 1, 3, 4, c); box(g, x + i + 3, y + 6, 1, 6, '#fff'); } },
     bags: (g, x, y, w) => { for (let i = 0; i + 13 < w; i += 15) { const c = ['#a8683c', '#3f7fb0', '#d95d4a'][(i / 15) % 3]; box(g, x + i + 1, y + 5, 12, 11, c); box(g, x + i + 4, y + 2, 6, 3, sh(c, -1.6)); box(g, x + i + 5, y + 3, 4, 2, '#3f6480'); box(g, x + i + 1, y + 9, 12, 1, sh(c, -1.4)); } },
     guns: (g, x, y, w) => { for (let i = 0; i + 15 < w; i += 17) g.drawImage(T.UI.gun, x + i, y); },
+    cars: (g, x, y, w) => { const a = T.car(['#e04a3c', '#3f7fb0', '#f0b040'][x % 3], 'hatch').right; g.drawImage(a, x + (w - 34) / 2, y - 2, 34, 21); },
     shop: (g, x, y, w) => { for (let i = 0; i + 14 < w; i += 16) g.drawImage(T.parts[(i / 16) % 11 + 2] || T.parts[3], x + i, y - 1); },
     doctor: (g, x, y, w) => { const c = x + w / 2; box(g, c - 3, y + 1, 6, 15, '#e04a3c'); box(g, c - 8, y + 6, 15, 5, '#e04a3c'); },
     casino: (g, x, y, w) => { for (let i = 0; i + 13 < w; i += 15) { box(g, x + i + 1, y + 1, 11, 15, '#e04a3c'); box(g, x + i + 2, y + 4, 9, 5, '#fff'); label(g, '777', x + i + 7, y + 4, '#d62828'); } },

@@ -90,14 +90,17 @@
 
   /* ---------- cars. Side view faces right. ---------- */
   function car(c, kind = '') {
-    const cop = kind === 'cop', taxi = kind === 'taxi', van = kind === 'van', d = sh(c, -1.2), D = sh(c, -2.1), l = sh(c, 1.4), gl = '#7cb4c8', gd = '#4a7a94', gh = '#c8ecf2', T = '#241c2c';
+    const cop = kind === 'cop', taxi = kind === 'taxi', van = kind === 'van' || kind === 'truck', truck = kind === 'truck', pick = kind === 'pick', hatch = kind === 'hatch', cargo = '#e8e0d4', d = sh(c, -1.2), D = sh(c, -2.1), l = sh(c, 1.4), gl = '#7cb4c8', gd = '#4a7a94', gh = '#c8ecf2', T = '#241c2c';
     const door = cop ? '#f4efe6' : c, doord = cop ? '#cfc6c0' : d;
     const side = outline(mk(48, 30, g => {
       const top = van ? 1 : 4;
       box(g, 1, 13, 46, 11, c); box(g, 0, 15, 48, 7, c); box(g, 1, 13, 46, 1, l); box(g, 0, 20, 48, 4, d); box(g, 1, 23, 46, 2, D);
-      if (van) { box(g, 2, 1, 34, 13, c); box(g, 2, 1, 34, 2, l); for (let i = 0; i < 9; i++) box(g, 36 + i * .7, 2 + i * 1.200, 2, 14 - i, c); box(g, 30, 5, 9, 8, gl); box(g, 31, 6, 3, 4, gh); box(g, 4, 6, 22, 5, sh(c, -.4)); }
+      if (truck) { box(g, 0, 0, 33, 21, cargo); box(g, 0, 0, 33, 2, '#fffaf0'); box(g, 0, 18, 33, 3, sh(cargo, -1.2)); for (const x of [8, 16, 24]) box(g, x, 2, 1, 16, sh(cargo, -.6)); box(g, 33, 4, 9, 10, c); box(g, 33, 4, 9, 1, l); for (let i = 0; i < 6; i++) box(g, 41 + i * .8, 6 + i * 1.300, 2, 9 - i, c); box(g, 35, 6, 7, 7, gl); box(g, 36, 7, 2, 4, gh); }
+      else if (pick) { box(g, 1, 12, 21, 4, D); box(g, 1, 11, 21, 1, l); for (let i = 0; i < 9; i++) box(g, 22 - i * .2, top + i, 14 + i * .9, 1, i < 2 ? c : gl); box(g, 22, top, 13, 1, l); box(g, 22, top + 2, 2, 8, c); box(g, 21, 12, 18, 1, c); box(g, 25, top + 3, 3, 4, gh); }
+      else if (hatch) { for (let i = 0; i < 9; i++) box(g, 5 - i * .3, top + i, 30 + i * 1.100, 1, i < 2 ? c : gl); box(g, 5, top, 29, 1, l); box(g, 14, top, 2, 9, c); box(g, 25, top, 2, 9, c); box(g, 2, 12, 37, 1, c); box(g, 7, top + 3, 3, 4, gh); box(g, 18, top + 3, 3, 4, gh); box(g, 29, top + 3, 3, 4, gh); }
+      else if (van) { box(g, 2, 1, 34, 13, c); box(g, 2, 1, 34, 2, l); for (let i = 0; i < 9; i++) box(g, 36 + i * .7, 2 + i * 1.200, 2, 14 - i, c); box(g, 30, 5, 9, 8, gl); box(g, 31, 6, 3, 4, gh); box(g, 4, 6, 22, 5, sh(c, -.4)); }
       else { for (let i = 0; i < 9; i++) { const y = top + i; box(g, 13 - i * .8, y, 22 + i * 1.500, 1, i < 2 ? c : gl); } box(g, 13, top, 21, 1, l); box(g, 14, top + 1, 20, 1, c); box(g, 23, top, 3, 9, c); box(g, 6, 12, 32, 1, c); box(g, 14, top + 3, 3, 4, gh); box(g, 28, top + 3, 3, 4, gh); box(g, 9, 11, 13, 2, gd); box(g, 26, 11, 10, 2, gd); }
-      box(g, 12, 14, 24, 9, door); box(g, 12, 20, 24, 3, doord); box(g, 24, 13, 1, 10, D); box(g, 12, 14, 1, 9, D); box(g, 36, 14, 1, 9, D); box(g, 20, 16, 3, 1, D); box(g, 32, 16, 3, 1, D); if (cop) label(g, 'LAPD'.replace('LA', 'C'), 24, 15, '#26355c');
+      if (!truck) box(g, 12, 14, 24, 9, door); if (!truck) box(g, 12, 20, 24, 3, doord); if (!truck) box(g, 24, 13, 1, 10, D); if (!truck) box(g, 12, 14, 1, 9, D); box(g, 36, 14, 1, 9, D); if (!truck) box(g, 20, 16, 3, 1, D); if (!truck) box(g, 32, 16, 3, 1, D); if (cop) label(g, 'LAPD'.replace('LA', 'C'), 24, 15, '#26355c');
       if (taxi) for (let i = 0; i < 12; i++) box(g, 12 + i * 2, 18 + (i % 2), 2, 1, T);
       box(g, 45, 15, 3, 3, '#fff2b0'); box(g, 0, 15, 2, 3, '#e04a3c'); box(g, 0, 22, 4, 2, '#a8a0a8'); box(g, 44, 22, 4, 2, '#a8a0a8');
       for (const x of [10, 37]) { oval(g, x, 23, 6, 6, D); oval(g, x, 24, 4.500, 4.500, T); oval(g, x, 24, 2, 2, '#b8b0b8'); dot(g, x - 1, 23, '#fff'); }
@@ -105,17 +108,19 @@
     }), K);
     const down = outline(mk(28, 42, g => { // coming towards you
       box(g, 2, 2, 24, 34, c); box(g, 3, 1, 22, 1, l); box(g, 2, 2, 2, 32, l); box(g, 23, 2, 3, 34, d); box(g, 4, 9, 20, 8, c); box(g, 5, 9, 18, 1, l);
-      box(g, 4, 17, 20, 7, gl); box(g, 5, 18, 5, 4, gh); box(g, 4, 23, 20, 1, gd); box(g, 4, 4, 20, 4, gd); box(g, 3, 25, 22, 6, c); box(g, 3, 25, 22, 1, l); if (van) box(g, 4, 3, 20, 14, sh(c, .5));
+      box(g, 4, 17, 20, 7, gl); box(g, 5, 18, 5, 4, gh); box(g, 4, 23, 20, 1, gd); box(g, 4, 4, 20, 4, gd); box(g, 3, 25, 22, 6, c); box(g, 3, 25, 22, 1, l); if (truck) { box(g, 2, 0, 24, 16, cargo); box(g, 2, 0, 24, 2, '#fffaf0'); box(g, 2, 14, 24, 2, sh(cargo, -1)); } else if (pick) { box(g, 4, 2, 20, 9, D); box(g, 4, 2, 20, 1, l); } else if (van) box(g, 4, 3, 20, 14, sh(c, .5));
       box(g, 2, 31, 24, 6, d); box(g, 8, 32, 12, 3, D); box(g, 3, 32, 5, 3, '#fff2b0'); box(g, 20, 32, 5, 3, '#fff2b0'); box(g, 2, 36, 24, 2, '#a8a0a8'); box(g, 11, 36, 6, 2, '#f4efe6'); box(g, 3, 38, 5, 3, T); box(g, 20, 38, 5, 3, T);
       if (cop) { box(g, 7, 11, 7, 3, '#e04a3c'); box(g, 14, 11, 7, 3, '#3f6fe0'); box(g, 9, 26, 10, 4, '#f4efe6'); } if (taxi) box(g, 10, 11, 8, 3, '#fff2b0');
     }), K);
     const up = outline(mk(28, 42, g => { // driving away
-      box(g, 2, 2, 24, 34, c); box(g, 2, 2, 2, 32, l); box(g, 23, 2, 3, 34, d); box(g, 3, 1, 22, 1, l); box(g, 3, 2, 22, 7, c); box(g, 5, 9, 18, 4, gd); box(g, 4, 13, 20, 9, c); box(g, 5, 13, 18, 1, l); if (van) box(g, 4, 9, 20, 15, sh(c, .5));
-      box(g, 4, 22, 20, 6, gl); box(g, 5, 23, 6, 3, gh); box(g, 4, 27, 20, 1, gd); box(g, 2, 29, 24, 7, d); box(g, 2, 29, 24, 1, c); box(g, 3, 31, 5, 3, '#e04a3c'); box(g, 20, 31, 5, 3, '#e04a3c'); box(g, 11, 32, 6, 3, '#f4efe6'); box(g, 2, 36, 24, 2, '#a8a0a8'); box(g, 3, 38, 5, 3, T); box(g, 20, 38, 5, 3, T);
+      box(g, 2, 2, 24, 34, c); box(g, 2, 2, 2, 32, l); box(g, 23, 2, 3, 34, d); box(g, 3, 1, 22, 1, l); box(g, 3, 2, 22, 7, c); box(g, 5, 9, 18, 4, gd); box(g, 4, 13, 20, 9, c); box(g, 5, 13, 18, 1, l); if (truck) { box(g, 2, 8, 24, 26, cargo); box(g, 2, 8, 24, 2, '#fffaf0'); box(g, 13, 11, 1, 22, sh(cargo, -1)); box(g, 11, 20, 5, 2, '#8a8690'); } else if (pick) { box(g, 4, 18, 20, 15, D); box(g, 4, 18, 20, 1, l); box(g, 2, 32, 24, 4, d); } else if (van) box(g, 4, 9, 20, 15, sh(c, .5));
+      if (!truck && !pick) { box(g, 4, 22, 20, 6, gl); box(g, 5, 23, 6, 3, gh); box(g, 4, 27, 20, 1, gd); } box(g, 2, 29, 24, 7, d); box(g, 2, 29, 24, 1, c); box(g, 3, 31, 5, 3, '#e04a3c'); box(g, 20, 31, 5, 3, '#e04a3c'); box(g, 11, 32, 6, 3, '#f4efe6'); box(g, 2, 36, 24, 2, '#a8a0a8'); box(g, 3, 38, 5, 3, T); box(g, 20, 38, 5, 3, T);
       if (cop) { box(g, 7, 15, 7, 3, '#e04a3c'); box(g, 14, 15, 7, 3, '#3f6fe0'); } if (taxi) box(g, 10, 15, 8, 3, '#fff2b0');
     }), K);
     return { right: side, left: flip(side), down, up };
   }
+  /** One in a room: seen from the front, and it is in the way */
+  const parked = a => ({ c: a.down, x: a.down.width / 2 | 0, y: a.down.height - 1, w: 26, h: 20 });
   const PAINTS = ['#e04a3c', '#3f7fb0', '#f0b040', '#e8e0d4', '#4f9a6a', '#7a5bb0', '#4a4a5c', '#f08a5c', '#8fc0c8', '#d9668a'];
 
   /* ---------- icons, 16 x 16 ---------- */
@@ -162,5 +167,5 @@
     talk: I(g => { box(g, 1, 1, 14, 9, '#f4efe6'); box(g, 4, 10, 4, 2, '#f4efe6'); box(g, 4, 12, 2, 2, '#f4efe6'); for (const x of [4, 7, 10]) box(g, x, 5, 2, 2, K); }),
     car: I(g => { box(g, 0, 7, 16, 5, '#e04a3c'); box(g, 3, 3, 9, 4, '#7cb4c8'); box(g, 3, 2, 9, 1, '#e04a3c'); oval(g, 4, 12, 2, 2, '#241c2c'); oval(g, 11, 12, 2, 2, '#241c2c'); })
   };
-  root.Things = { thing, tree, jacaranda, palm, bush, flowers, hedge, cactus, lamp, bench, bin, hydrant, newsbox, mailbox, planter, table, busstop, cone, post, crate, box2, barrel, dumpster, signal, pole, umbrella, towel, container, fountain, metro, lifeguard, surf, taco, kiosk, hoopwall, rack, statue, sign, board, lantern, exit, car, PAINTS, goods, mixes, parts, UI, leaves, O, K, TRAIT };
+  root.Things = { thing, tree, jacaranda, palm, bush, flowers, hedge, cactus, lamp, bench, bin, hydrant, newsbox, mailbox, planter, table, busstop, cone, post, crate, box2, barrel, dumpster, signal, pole, umbrella, towel, container, fountain, metro, lifeguard, surf, taco, kiosk, hoopwall, rack, statue, sign, board, lantern, exit, car, parked, PAINTS, goods, mixes, parts, UI, leaves, O, K, TRAIT };
 })(window);

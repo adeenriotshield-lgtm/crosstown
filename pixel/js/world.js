@@ -6,13 +6,18 @@
   const cv = document.getElementById('view'), g = cv.getContext('2d'), dark = document.createElement('canvas'), dg = dark.getContext('2d');
   const W = { place: null, room: null, peds: [], cars: [], fx: [], birds: [], stars: 0, seen: 99, hour: 9, scale: 3, vw: 0, vh: 0, cam: { x: 0, y: 0 }, cool: 0, way: null, comer: null, frozen: false, shake: 0, ready: false, hooks: {}, fade: 0, t: 0 };
   const me = W.me = { x: 0, y: 0, d: 'down', v: 0, f: 0, car: null, path: null, swing: 0, look: P.walker(P.PLAYER), hurt: 0 };
-  const carArt = new Map(), art = (c, k) => { const q = c + k; if (!carArt.has(q)) carArt.set(q, T.car(c, k)); return carArt.get(q); };
+  const carArt = new Map(), art = (c, k, m = '') => { const q = c + k + m; if (!carArt.has(q)) { const a = T.car(c, k); if (m) { const [i, col] = m.split('|'), s = (d, x, y) => root.Arena.bits(a[d].getContext('2d'), +i, x, y, col); s('right', k === 'truck' ? 12 : 19, k === 'truck' || k === 'van' ? 6 : 14); s('left', k === 'truck' ? 26 : 19, k === 'truck' || k === 'van' ? 6 : 14); s('down', 9, k === 'truck' ? 4 : 10); s('up', 9, k === 'truck' ? 12 : 8); } carArt.set(q, a); } return carArt.get(q); };
+  /** Your own car, waiting for you by the kerb. o: {id, a}. near: at your side instead of by the Metro */
+  W.park = (o, near) => {
+    W.cars = W.cars.filter(c => !c.own || c === me.car); if (!o || me.car && me.car.own === o.id) return; const p = W.place, y = PL.MAIN * 16 + 68; let x = near && !W.room ? clamp(me.x, 60, p.W - 60) : 818; for (const v of PL.V) if (x > v * 16 - 30 && x < (v + PL.RW) * 16 + 30) x = v * 16 - 40; if (x < 40) x = 420;
+    W.cars = W.cars.filter(c => c === me.car || Math.abs(c.x - x) > 56 || Math.abs(c.y - y) > 30); W.cars.push({ x, y, d: 'right', v: 0, a: o.a, who: 'none', own: o.id }); return { x, y };
+  };
 
   /* ---------- arriving ---------- */
   W.enter = (at, by) => {
     W.place = PL.build(at); W.room = null; W.peds = []; W.cars = []; W.fx = []; W.birds = []; W.stars = 0; W.seen = 99; W.way = null; W.comer = null; W.goons = null; W.siege = null; W.corner = null; trail.length = 0; W.flow = null; me.path = null; me.v = 0; me.room = null;
     const p = W.place, f = rng(at * 5 + 3);
-    for (const q of p.parked) W.cars.push({ ...q, x: q.x, y: q.y, v: 0, a: art(q.c, q.van ? 'van' : ''), who: 'none' });
+    for (const q of p.parked) W.cars.push({ ...q, x: q.x, y: q.y, v: 0, kind: q.van ? 'van' : '', a: art(q.c, q.van ? 'van' : ''), who: 'none' });
     // people who stay put: dealers and the crew
     W.stand = []; let first = true;
     for (const s of p.spots) {
@@ -97,7 +102,7 @@
     for (let k = 0; k < 12; k++) {
       const d = pick(['left', 'right', 'up', 'down']), l = pick(L[d]), hor = d === 'left' || d === 'right', lim = hor ? p.W : p.coast ? PL.BACK * 16 : p.H; const u = any ? R() * lim : R() < .5 ? (d === 'right' || d === 'down' ? -20 : lim + (hor || !p.coast ? 20 : -40)) : R() * lim, x = hor ? u : l, y = hor ? l : u;
       if (!any && inView(x, y, 40)) continue; if (W.cars.some(c => Math.abs(c.x - x) < 64 && Math.abs(c.y - y) < 60)) continue; if (any && Math.hypot(x - me.x, y - me.y) < 60) continue;
-      const kind = cop ? 'cop' : R() < .1 ? 'taxi' : R() < .14 ? 'van' : '', c = { x, y, d, v: 40, who: cop ? 'cop' : 'ai', a: art(cop ? '#33446e' : kind === 'taxi' ? '#f0b040' : pick(T.PAINTS), kind), top: 58 + R() * 26, last: -1, wait: 0 }; const z = zone(c); if (z >= 0) continue; W.cars.push(c); return c;
+      const kind = cop ? 'cop' : R() < .1 ? 'taxi' : R() < .14 ? 'van' : '', c = { x, y, d, v: 40, who: cop ? 'cop' : 'ai', ...(q => ({ c: q, kind, a: art(q, kind) }))(cop ? '#33446e' : kind === 'taxi' ? '#f0b040' : pick(T.PAINTS)), top: 58 + R() * 26, last: -1, wait: 0 }; const z = zone(c); if (z >= 0) continue; W.cars.push(c); return c;
     }
   }
   const zone = c => { const i = PL.V.findIndex(v => c.x > v * 16 && c.x < (v + PL.RW) * 16), j = [[PL.MAIN, PL.MH], [PL.BACK, PL.RW]].findIndex(r => c.y > r[0] * 16 && c.y < (r[0] + r[1]) * 16); return i < 0 || j < 0 ? -1 : i * 2 + j; };
@@ -129,17 +134,18 @@
     if (k.brake) c.v -= 420 * dt; c.v = clamp(c.v, 0, k.run ? 235 : 190);
     const [dx, dy] = DV[c.d], st = c.v * dt, nx = c.x + dx * st, ny = c.y + dy * st;
     const other = W.cars.find(o => { if (o === c) return false; const [a, b] = half(c.d), [e, f] = half(o.d); return Math.abs(o.x - nx) < a + e - 3 && Math.abs(o.y - ny) < b + f - 3 && (Math.abs(o.x - nx) < Math.abs(o.x - c.x) || Math.abs(o.y - ny) < Math.abs(o.y - c.y)); });
-    if (other || !fits(c.d, nx, ny)) { if (c.v > 90) { W.shake = .25; W.hooks.sound && W.hooks.sound('crash'); puff(nx + dx * 20, ny + dy * 14, 6, '#ffd85a'); if (other && other.who !== 'none') crime(.5); } if (other) other.v *= .3; c.v = 0; } else { c.x = nx; c.y = ny; }
+    if (other || !fits(c.d, nx, ny)) { if (c.v > 90) { W.shake = .25; W.hooks.sound && W.hooks.sound('crash'); puff(nx + dx * 20, ny + dy * 14, 6, '#ffd85a'); W.hooks.crash && W.hooks.crash(c, c.v); if (other && other.who !== 'none') crime(.5); } if (other) other.v *= .3; c.v = 0; } else { c.x = nx; c.y = ny; }
     if (c.v > 60) for (const o of W.peds) if (!o.down && hits(c, o.x, o.y - 2, 2)) { o.down = 4; o.x += dx * 14; o.y += dy * 10; W.hooks.sound && W.hooks.sound('hit'); scare(o.x, o.y, 160); crime(o.cop ? 2 : 1); W.hooks.hurt && W.hooks.hurt(8); }
     me.x = c.x; me.y = c.y + 4; me.d = c.d;
     const e = W.place.exits.find(e => c.x > e.x - 20 && c.x < e.x + e.w + 20 && c.y > e.y - 20 && c.y < e.y + e.h + 20 && c.d === e.d); if (e) { c.v = 0; W.hooks.leave && W.hooks.leave(e); }
   }
+  W.hotCar = () => { const s = W.place.spots.find(s => s.k === 'chop'), c = W.hot, at = W.room ? me.back : me; return s && c && !c.own && W.cars.includes(c) && Math.hypot(c.x - s.x, c.y - s.y) < 230 && at ? c : null; };
   W.turnBack = () => { const c = me.car; if (!c) return; c.d = BACKW[c.d]; const [a, b] = DV[c.d], L = W.place.lanes[c.d], now = a ? c.y : c.x, l = L.reduce((p, q) => Math.abs(q - now) < Math.abs(p - now) ? q : p); if (a) c.y = l; else c.x = l; c.x += a * 40; c.y += b * 40; };
   W.nearCar = () => { let best = null, bd = 44; if (W.room || me.car) return null; for (const c of W.cars) { const d = Math.hypot((c.x - me.x) * (half(c.d)[0] > 15 ? .7 : 1), c.y - me.y + 4); if (d < bd && c.v < 60) { bd = d; best = c; } } return best; };
   W.useCar = () => {
     if (me.car) { const c = me.car, tries = c.d === 'left' || c.d === 'right' ? [[0, 18], [0, -12], [30, 0], [-30, 0]] : [[-20, 0], [20, 0], [0, 28], [0, -24]]; for (const [x, y] of tries) if (free(c.x + x, c.y + y, 9, 6)) { me.x = c.x + x; me.y = c.y + y; me.car = null; c.v = 0; c.who = 'none'; me.d = y > 0 ? 'down' : 'up'; W.hooks.sound && W.hooks.sound('door'); return true; } return false; }
-    const c = W.nearCar(); if (!c) return false; const stolen = c.who === 'ai' || c.who === 'cop'; if (stolen) { const o = spawnPed(true); if (o) { o.x = c.x; o.y = c.y + (half(c.d)[1]) + 6; o.say = 'My car!'; o.sayT = 2; o.scare = 5; } crime(c.who === 'cop' ? 2 : 1); W.hooks.hurt && W.hooks.hurt(3); }
-    c.who = 'me'; me.car = c; me.path = null; W.hooks.sound && W.hooks.sound('door'); return true;
+    const c = W.nearCar(); if (!c) return false; if (c.own && W.hooks.start && !W.hooks.start(c)) return true; const stolen = c.who === 'ai' || c.who === 'cop'; if (stolen) { const o = spawnPed(true); if (o) { o.x = c.x; o.y = c.y + (half(c.d)[1]) + 6; o.say = 'My car!'; o.sayT = 2; o.scare = 5; } crime(c.who === 'cop' ? 2 : 1); W.hooks.hurt && W.hooks.hurt(3); }
+    c.who = 'me'; me.car = c; if (!c.own) W.hot = c; me.path = null; W.hooks.sound && W.hooks.sound('door'); return true;
   };
   W.punch = () => {
     if (me.car || W.room || me.swing > 0) return; me.swing = .28; W.hooks.sound && W.hooks.sound('swing'); const [dx, dy] = DV[me.d], x = me.x + dx * 13, y = me.y + dy * 11;
