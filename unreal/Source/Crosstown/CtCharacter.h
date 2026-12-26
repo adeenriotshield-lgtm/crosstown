@@ -2,6 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "CtPeople.h"
 #include "CtCharacter.generated.h"
 
 class USpringArmComponent;
@@ -16,6 +17,7 @@ public:
 	ACtCharacter();
 	virtual void BeginPlay() override;
 	virtual void Tick(float Dt) override;
+	FCtHair Hair;
 	void Move(const FVector2D& Stick); // X right, Y forwards
 	void Attack();
 	bool bAim = false, bSprint = false, bWalk = false, bArmed = false;

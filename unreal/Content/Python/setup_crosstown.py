@@ -146,6 +146,10 @@ FLESH = 'lerp(dot(Tex.rgb, float3(0.3, 0.59, 0.11)).xxx, Tex.rgb, 0.86) * 0.88'
 PORES = EYE + ''' float2 p = UV * 620; float near = saturate((260 - Far) / 160); float2 b = 0; for (int i = 0; i < 2; i++) { float2 c = floor(p); float2 f = frac(p); f = f * f * (3 - 2 * f); float4 h = frac(sin(float4(dot(c, float2(12.99, 78.23)), dot(c + float2(1, 0), float2(12.99, 78.23)), dot(c + float2(0, 1), float2(12.99, 78.23)), dot(c + 1, float2(12.99, 78.23)))) * 43758.5);
 b += float2(lerp(h.y - h.x, h.w - h.z, f.y), lerp(h.z - h.x, h.w - h.y, f.x)); p = p * 1.9 + 7; } return normalize(lerp(float3(Nor.xy + b * 0.055 * near, Nor.z), float3(0, 0, 1), eye));'''
 WEAVE = 'float near = saturate((220 - Far) / 140); float2 p = UV * 3100; float2 b = float2(cos(p.x), cos(p.y)) * 0.1 * near * (1 - Mask.b); return normalize(float3(Nor.xy + b, Nor.z));'
+# hair leans the way its spring says, more towards the tips, and stirs a little in the air
+SWAY = 'float l = Free.x * Free.x; float t = View.GameTime; float p = Free.y * 5 + Free.x * 9; return Sway * l + float3(sin(t * 1.9 + p), cos(t * 1.4 + p * 1.3), 0.25 * sin(t * 2.7 + p)) * 0.4 * l;'
+COMB = 'float2 a = float2(dot(Tex.rgb, 0.333), dot(Next.rgb, 0.333)); return normalize(float3(clamp((a.x - a.y) / max(0.02, a.x + a.y), -0.6, 0.6) * 1.3, 0, 1));'
+FIBRE = 'float near = saturate((230 - Far) / 160); float p = UV.x * 88 + UV.y * 52; return normalize(float3((cos(p) * 0.42 + cos(p * 2.7 + 1.3) * 0.3) * near, sin(UV.y * 60) * 0.08 * near, 1));'
 DYE = '''float lum = dot(Tex.rgb, float3(0.3, 0.59, 0.11)); float3 c = lerp(Tex.rgb, Paint.rgb * clamp(lum / %g, 0.15, 1.9), Mask.r * Paint.a); c = lerp(c, Trousers.rgb * clamp(lum / %g, 0.15, 1.9), Mask.g * Trousers.a); return lerp(c, FLESH, Mask.b);'''.replace('FLESH', FLESH)
 STRANDS = 'float n = InterleavedGradientNoise(Parameters.SvPosition.xy, View.StateFrameIndexMod8); return saturate(A * 1.25) > 0.06 + n * 0.86 ? 1 : 0;'
 
@@ -154,13 +158,23 @@ def person(name, d):
     """Skin, wet eyes, hair and clothes. 'Paint' dyes the top and 'Trousers' the trousers; their alpha is how much."""
     g = Graph(name)
     m = g.m
-    kind = d['person']
+    kind = d['person']   # cloth, skin, hair or twist
     uv = g.node(unreal.MaterialExpressionTextureCoordinate)
     far = g.node(unreal.MaterialExpressionPixelDepth)
+    number = lambda v: g.node(unreal.MaterialExpressionConstant, r=v)
+    if kind in ('hair', 'twist'):
+        free = g.node(unreal.MaterialExpressionTextureCoordinate, coordinate_index=1)
+        sway = g.code(SWAY, 3, Free=free, Sway=g.node(unreal.MaterialExpressionVectorParameter, parameter_name='Sway', default_value=unreal.LinearColor(0, 0, 0, 0)))
+    if kind == 'twist':   # modelled strands: dark at the roots, with fine fibres up close
+        g.out(g.code('return float3(%g, %g, %g) * lerp(0.3, 1.15, saturate(Free.y * 1.4));' % tuple(d['tint']), 3, Free=free), P.MP_BASE_COLOR)
+        g.out(g.code(FIBRE, 3, UV=uv, Far=far), P.MP_NORMAL)
+        g.out(number(d['rough']), P.MP_ROUGHNESS)
+        g.out(g.code('return 0.42 * saturate(Free.y * 1.6);', 1, Free=free), P.MP_SPECULAR)
+        g.out(sway, P.MP_WORLD_POSITION_OFFSET)
+        return g.done(('MATUSAGE_SKELETAL_MESH',))
     t = 'T_' + d['tex']
     tex = g.sample(t + '_BC', uv)
     bump = g.sample(t + '_N', uv, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL) if d.get('normal') else None
-    number = lambda v: g.node(unreal.MaterialExpressionConstant, r=v)
     if kind == 'hair':   # each strand fades out softly instead of being cut
         m.set_editor_property('two_sided', False)   # every strip is modelled twice, once facing each way: drawing both sides of both makes them fight
         m.set_editor_property('blend_mode', unreal.BlendMode.BLEND_MASKED)
@@ -169,10 +183,12 @@ def person(name, d):
         e = g.node(unreal.MaterialExpressionCustom, code=STRANDS, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT1, inputs=g.pins('A'))
         g.link(tex, e, 'A', out='A')
         g.out(e, P.MP_OPACITY_MASK)
-        g.out(tex, P.MP_BASE_COLOR, 'RGB')
-        g.out(g.code('return Tex.rgb * 0.45;', 3, Tex=tex), P.MP_SUBSURFACE_COLOR)
-        g.out(number(.44), P.MP_ROUGHNESS)
-        g.out(number(.35), P.MP_SPECULAR)
+        g.out(g.code('return Tex.rgb * lerp(0.38, 1.12, saturate(Free.y));', 3, Tex=tex, Free=free), P.MP_BASE_COLOR)
+        g.out(g.code('return Tex.rgb * 0.45 * saturate(Free.y);', 3, Tex=tex, Free=free), P.MP_SUBSURFACE_COLOR)
+        g.out(g.code(COMB, 3, Tex=tex, Next=g.sample(t + '_BC', g.code('return UV + float2(0.0016, 0);', 2, UV=uv))), P.MP_NORMAL)
+        g.out(number(.4), P.MP_ROUGHNESS)
+        g.out(g.code('return 0.5 * saturate(Free.y);', 1, Free=free), P.MP_SPECULAR)
+        g.out(sway, P.MP_WORLD_POSITION_OFFSET)
     elif kind == 'skin':   # light passes a little way into skin, and eyes are smooth and wet
         m.set_editor_property('shading_model', unreal.MaterialShadingModel.MSM_PREINTEGRATED_SKIN)
         g.out(g.code('return %s;' % FLESH, 3, Tex=tex), P.MP_BASE_COLOR)

@@ -588,6 +588,15 @@
    "tex": "Rb_m171_equipment",
    "mask": false,
    "normal": 1
+  },
+  "Hair_twists": {
+   "person": "twist",
+   "rough": 0.56,
+   "tint": [
+    0.021,
+    0.0145,
+    0.0105
+   ]
   }
  }
 }

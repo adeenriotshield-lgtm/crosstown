@@ -35,6 +35,7 @@ void ACtController::BeginPlay()
 void ACtController::Check(float Dt)
 {
 	static float Pace = 0.02f; const float Took = (float)FApp::GetDeltaTime(); if (Took < 0.2f) Pace += (Took - Pace) * 0.02f;
+	static bool bJog = false; if (ACtCharacter* Jog = bJog ? Cast<ACtCharacter>(GetPawn()) : nullptr) { Jog->bSprint = true; Jog->Move(FVector2D(1, 0)); }
 	ACtGameMode* M = Mode(); if (!M || !GetPawn() || !M->City || M->RideLeft() > 0 || (CheckFor += (float)FApp::GetDeltaTime()) < (CheckStep ? 2.f : 12.f)) return;
 	CheckFor = 0; int32 N = 0; const int32 At = CheckStep++; ACtCharacter* C = Cast<ACtCharacter>(GetPawn());
 	UE_LOG(LogTemp, Display, TEXT("CtCheck step %d, menu %d, paused %d"), At, bMenu ? 1 : 0, GetWorld()->IsPaused() ? 1 : 0);
@@ -66,7 +67,18 @@ void ACtController::Check(float Dt)
 	if (Now()) Shot(TEXT("20_people.png"));
 	if (Now() && Shop) { const FVector Side(-Inward.Y, Inward.X, 0), Mid = Shop->At - Inward * 420; Look(Mid - Inward * 95 + Side * 75 + FVector(0, 0, 162), Mid + Side * 37 + FVector(0, 0, 158), 50); }
 	if (Now()) Shot(TEXT("21_faces.png"));
-	if (Now()) SetViewTarget(GetPawn());
+	// the player's hair: standing still, then on the run, then the moment they stop
+	if (Now() && Shop && C) { Go(Shop->At - Inward * 420, InYaw + 180, -4); Look(C->GetActorLocation() - Inward * 95 + FVector(-Inward.Y, Inward.X, 0) * 45 + FVector(0, 0, 75), C->GetActorLocation() + FVector(0, 0, 70), 34); }
+	if (Now()) Shot(TEXT("22_hair.png"));
+	if (Now()) { SetViewTarget(GetPawn()); const FCtSpot* Start = M->City->Spot(TEXT("start")); if (Start) Go(Start->At, 90, -2); ZoomTo = Zoom = 0.45f; bJog = true; }
+	if (Now()) { Shot(TEXT("23_hair_run.png")); if (C) UE_LOG(LogTemp, Display, TEXT("CtCheck hair trails %.1f cm at %.0f cm/s"), FVector::Dist(C->Hair.At, C->Hair.Last), C->GetVelocity().Size2D()); }
+	if (Now()) { bJog = false; ZoomTo = Zoom = 1; if (C) C->bSprint = false; const FCtSpot* Start = M->City->Spot(TEXT("start")); if (Start) Go(Start->At, 90, -4); }
+	if (Now()) Shot(TEXT("24_street.png"));
+	if (Now()) { for (int32 G = 0; G < 12; G++) if (M->Rules.Price(G)) { Ct::Action A; A.T = "buy"; A.G = G; A.N = FMath::Min(3, M->Rules.MaxBuy(G)); if (A.N > 0) { M->Rules.Act(A); for (auto& X : M->Rules.Cost.L) X.second *= 0.4; } } Show([this]() { PageTrade(); }); }
+	if (Now()) SellUp();
+	if (Now()) { M->Sold(12400, false); M->Sold(31000, true); M->Pop(TEXT("Hustler"), 1, true); CheckFor = 1.4f; }
+	if (Now()) Shot(TEXT("25_deal.png"));
+	if (Now()) { M->Rules.Q.clear(); CloseAll(); }
 	if (Now() && Shop) Go(Shop->At - Inward * 240, InYaw, -6);
 	if (Now()) Shot(TEXT("03_shop_inside.png"));
 	if (Now()) { if (M->City->Shown.Num()) { const FCtShown& S = M->City->Shown[8]; Go(S.Stand, (float)(S.At - S.Stand).Rotation().Yaw, -14); } }

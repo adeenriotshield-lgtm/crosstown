@@ -2,6 +2,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "CtPeople.h"
 #include "CtNpc.generated.h"
 
 class ACtCity;
@@ -13,6 +14,7 @@ class CROSSTOWN_API ACtNpc : public ACharacter
 public:
 	ACtNpc();
 	virtual void Tick(float Dt) override;
+	FCtHair Hair;
 	void Setup(ACtCity* InCity, bool bInCop, bool bInStill);
 	/** Walk round block I, J from its given corner. */
 	void SetWalk(int32 I, int32 J, int32 InCorner);

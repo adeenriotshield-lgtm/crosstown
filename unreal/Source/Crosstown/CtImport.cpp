@@ -151,15 +151,17 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 	Attr.Register();
 	TVertexAttributesRef<FVector3f> Positions = Attr.GetVertexPositions();
 	TVertexInstanceAttributesRef<FVector3f> Normals = Attr.GetVertexInstanceNormals();
-	TVertexInstanceAttributesRef<FVector2f> UVs = Attr.GetVertexInstanceUVs();
+	TVertexInstanceAttributesRef<FVector2f> UVs = Attr.GetVertexInstanceUVs(); UVs.SetNumChannels(2); // the second one is for hair: how freely it swings, and how near the outside it is
 	TPolygonGroupAttributesRef<FName> Slots = Attr.GetPolygonGroupMaterialSlotNames();
 	FSkinWeightsVertexAttributesRef Skin = Attr.GetVertexSkinWeights();
 	TArray<FSkeletalMaterial> Materials;
 	for (int32 P = 0; P < Parts; P++)
 	{
-		const FString Mat = Text(); const int32 VertCount = Int(), TriCount = Int();
-		TArray<float> V, N, T, W; TArray<int32> B, Tris;
+		const FString Mat = Text(); int32 VertCount = Int(), TriCount = Int();
+		TArray<float> V, N, T, W, Loose, Deep; TArray<int32> B, Tris;
 		Floats(V, VertCount * 3); Floats(N, VertCount * 3); Floats(T, VertCount * 2); Ints(B, VertCount * 4); Floats(W, VertCount * 4); Ints(Tris, TriCount * 3);
+		Loose.SetNumZeroed(VertCount); Deep.SetNumZeroed(VertCount);
+		if (Mat.StartsWith(TEXT("Hair"))) for (int32 I = 0; I < VertCount; I++) { Deep[I] = T[I * 2 + 1]; Loose[I] = Deep[I] * 0.45f; } // strands run from 0 at the root to 1 at the tip
 		if (Mat.Contains(TEXT("opacity")))   // hair is lit as one round shape, not strip by strip
 		{
 			FBox Box(ForceInit); for (int32 I = 0; I < VertCount; I++) Box += FVector(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]);
@@ -168,6 +170,24 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 			{
 				const FVector Out = (FVector(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]) - Middle).GetSafeNormal(); FVector Own(N[I * 3], N[I * 3 + 1], N[I * 3 + 2]); if (FVector::DotProduct(Own, Out) < 0) Own = -Own;
 				const FVector To = (Out * 0.7 + Own * 0.3).GetSafeNormal(); N[I * 3] = (float)To.X; N[I * 3 + 1] = (float)To.Y; N[I * 3 + 2] = (float)To.Z;
+			}
+			// flat strips become a thick head of hair: two more layers further out, and the inner ones lie in their shade
+			TArray<float> Lift; Lift.SetNumZeroed(VertCount); const int32 Verts = VertCount, Faces = TriCount;
+			for (int32 I = 0; I < Verts; I++)
+			{
+				const FVector X(V[I * 3], V[I * 3 + 1], V[I * 3 + 2]); Loose[I] = (float)FMath::Clamp((FVector::Dist(X, Middle) - 10.5) / 16, 0.0, 1.0);
+				Lift[I] = (float)FMath::Clamp((Box.Max.Y - 2 - X.Y) / 4, 0.0, 1.0); Deep[I] = 1 - 0.8f * Lift[I]; // not the lashes and the hairline
+			}
+			for (int32 Layer = 1; Layer < 3; Layer++)
+			{
+				const int32 First = VertCount; VertCount += Verts;
+				for (int32 I = 0; I < Verts; I++)
+				{
+					const float Out = Layer * (0.28f + 0.55f * Loose[I]) * Lift[I]; for (int32 K = 0; K < 3; K++) { V.Add(V[I * 3 + K] + N[I * 3 + K] * Out); } for (int32 K = 0; K < 3; K++) N.Add(float(N[I * 3 + K]));
+					T.Add(T[I * 2] + Layer * 0.0035f * Lift[I]); T.Add(float(T[I * 2 + 1])); for (int32 K = 0; K < 4; K++) { B.Add(int32(B[I * 4 + K])); W.Add(float(W[I * 4 + K])); }
+					Loose.Add(float(Loose[I])); Deep.Add(FMath::Lerp(1.f, Layer == 1 ? 0.6f : 1.f, Lift[I]));
+				}
+				for (int32 I = 0; I < Faces; I++) if (Lift[Tris[I * 3]] > 0.3f && Lift[Tris[I * 3 + 1]] > 0.3f && Lift[Tris[I * 3 + 2]] > 0.3f) { for (int32 K = 0; K < 3; K++) Tris.Add(Tris[I * 3 + K] + First); TriCount++; }
 			}
 		}
 		const FName Slot(*Mat);
@@ -188,7 +208,7 @@ USkeletalMesh* UCtImport::ImportPerson(const FString& File, const FString& Packa
 			for (int32 K = 0; K < 3; K++)
 			{
 				const int32 C = Tris[I * 3 + K]; const FVertexInstanceID Corner = Desc.CreateVertexInstance(Ids[C]);
-				Normals[Corner] = FVector3f(N[C * 3], N[C * 3 + 1], N[C * 3 + 2]); UVs.Set(Corner, 0, FVector2f(T[C * 2], T[C * 2 + 1])); Corners.Add(Corner);
+				Normals[Corner] = FVector3f(N[C * 3], N[C * 3 + 1], N[C * 3 + 2]); UVs.Set(Corner, 0, FVector2f(T[C * 2], T[C * 2 + 1])); UVs.Set(Corner, 1, FVector2f(Loose[C], Deep[C])); Corners.Add(Corner);
 			}
 			Desc.CreateTriangle(Group, Corners);
 		}

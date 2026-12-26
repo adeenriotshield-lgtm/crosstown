@@ -53,7 +53,7 @@ void ACtNpc::Hurt(float Damage, const FVector& Push)
 
 void ACtNpc::Tick(float Dt)
 {
-	Super::Tick(Dt);
+	Super::Tick(Dt); Hair.Tick(this, Dt);
 	if (!City) return;
 	if (IsDead()) { DeadFor += Dt; return; }
 	if (bCop) { CopThink(Dt); return; }

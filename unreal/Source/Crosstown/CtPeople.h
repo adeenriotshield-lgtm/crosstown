@@ -3,7 +3,17 @@
 #include "CoreMinimal.h"
 
 class ACharacter;
+class UMaterialInstanceDynamic;
 class AActor;
+
+/** Hair that trails behind, bounces and settles. It hangs from the head on a spring. */
+struct FCtHair
+{
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> Hair; const void* Body = nullptr;
+	FVector At = FVector::ZeroVector, Speed = FVector::ZeroVector, Last = FVector::ZeroVector; bool bOn = false;
+	/** Once a picture. Costs next to nothing for people who are far away. */
+	void Tick(ACharacter* Who, float Dt);
+};
 
 struct FCtPeople
 {

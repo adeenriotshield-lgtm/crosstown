@@ -43,7 +43,7 @@ void ACtCharacter::Move(const FVector2D& Stick)
 }
 void ACtCharacter::Tick(float Dt)
 {
-	Super::Tick(Dt);
+	Super::Tick(Dt); Hair.Tick(this, Dt);
 	Cooldown -= Dt;
 	if (Reload > 0) { Reload -= Dt; if (Reload <= 0) Ammo = 12; }
 	const bool bAiming = bAim && bArmed;

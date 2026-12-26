@@ -217,7 +217,7 @@ void ACtHUD::DrawHUD()
 	if (const int64 Next = ACtGameMode::NextRank(R.Net()))   // how far to the next rank
 	{
 		const float BarW = 300, X0 = Right + 18 - BarW; const int64 Net = R.Net(); Block(X0, Y, BarW, 62, FLinearColor(0.008f, 0.008f, 0.01f, 0.6f));
-		Write(UTF8_TO_TCHAR(Ct::State::Rank(Net).c_str()), X0 + 14, Y + 8, 20, White); Write(Usd(Net) + TEXT(" of ") + Usd(Next), X0 + BarW - 14, Y + 8, 18, Dim, 1);
+		Write(UTF8_TO_TCHAR(Ct::State::Rank(Net).c_str()), X0 + 14, Y + 8, 20, White); Write(Net <= 0 ? Usd(1 - Net) + TEXT(" to break even") : Usd(Net) + TEXT(" of ") + Usd(Next), X0 + BarW - 14, Y + 8, 18, Dim, 1);
 		const float Part = Net <= 0 ? FMath::Clamp(1 + (float)Net / 6000.f, 0.f, 1.f) : FMath::Clamp((float)((double)Net / Next), 0.f, 1.f); Block(X0 + 14, Y + 42, BarW - 28, 8, FLinearColor(0.12f, 0.12f, 0.13f)); Block(X0 + 14, Y + 42, (BarW - 28) * Part, 8, Amber); Y += 74;
 	}
 	const float StarY = Y + 24;

@@ -6,7 +6,9 @@
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "Camera/PlayerCameraManager.h"
 #include "GameFramework/Character.h"
+#include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -64,6 +66,29 @@ void FCtPeople::Dress(ACharacter* Who, const FString& Name)
 	if (bAny && bSuit) Leg = Top;
 	if (bAny) M->SetRelativeScale3D(FVector(B.Size * FMath::FRandRange(0.96f, 1.03f)));
 	for (int32 I = 0; I < M->GetNumMaterials(); I++) if (UMaterialInstanceDynamic* D = M->CreateDynamicMaterialInstance(I)) { D->SetVectorParameterValue(TEXT("Paint"), Top); D->SetVectorParameterValue(TEXT("Trousers"), Leg); }
+}
+void FCtHair::Tick(ACharacter* Who, float Dt)
+{
+	USkeletalMeshComponent* M = Who->GetMesh(); if (!M || !M->GetSkeletalMeshAsset()) return;
+	if (Body != M->GetSkeletalMeshAsset())
+	{
+		Body = M->GetSkeletalMeshAsset(); Hair.Reset(); bOn = false;
+		for (int32 I = 0; I < M->GetNumMaterials(); I++) if (UMaterialInstanceDynamic* D = Cast<UMaterialInstanceDynamic>(M->GetMaterial(I))) if (D->Parent && (D->Parent->GetName().Contains(TEXT("opacity")) || D->Parent->GetName().Contains(TEXT("Hair_")))) Hair.Add(D);
+	}
+	const APlayerCameraManager* Eye = UGameplayStatics::GetPlayerCameraManager(Who, 0);
+	if (Hair.IsEmpty() || !Eye || Dt <= 0) return;
+	const FVector Ahead = Who->GetActorForwardVector(), Head = M->GetSocketLocation(TEXT("head")) - Ahead * 12 - FVector(0, 0, 4); // the back of the head, so turning swings it too
+	if (FVector::DistSquared(Eye->GetCameraLocation(), Head) > 2500.0 * 2500.0) { bOn = false; return; }
+	if (!bOn || FVector::DistSquared(At, Head) > 150.0 * 150.0) { bOn = true; At = Head; Speed = FVector::ZeroVector; Last = Head; }
+	const FVector Going = ((Head - Last) / Dt).GetClampedToMaxSize(1200); const FVector From = Last; Last = Head;
+	const int32 Steps = FMath::Clamp(FMath::CeilToInt32(Dt / 0.008f), 1, 12); const float H = FMath::Min(Dt, 0.1f) / Steps;
+	for (int32 I = 1; I <= Steps; I++)
+	{	// pulled to the head, slowed by it a little, and held back by the air
+		const FVector Here = FMath::Lerp(From, Head, (double)I / Steps); Speed += ((Here - At) * 170 - (Speed - Going) * 9 - Going * 1.9) * H; At += Speed * H;
+	}
+	FVector Sway = (At - Head).GetClampedToMaxSize(9); const double Front = FVector::DotProduct(Sway, Ahead); if (Front > 2.5) Sway = Sway - Ahead * (Front - 2.5); // not through the neck
+	Sway.Z = FMath::Clamp(Sway.Z * 0.6 + Sway.Size2D() * 0.18, -1.0, 4.0); // what swings out also rises
+	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& D : Hair) if (D.IsValid()) D->SetVectorParameterValue(TEXT("Sway"), FLinearColor((float)Sway.X, (float)Sway.Y, (float)Sway.Z, 0));
 }
 void FCtPeople::Punch(ACharacter* Who)
 {
