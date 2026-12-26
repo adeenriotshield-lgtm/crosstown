@@ -42,7 +42,7 @@ int main(int argc, char** argv)
 		if (!Any && !C.HasBack()) { printf("NO WAY OUT %s | %s\n", *C.Page.Title, *C.Page.Body); return 1; }
 		if (C.Page.Rows[C.Pick].bText && Any) { printf("PICK ON TEXT %s\n", *C.Page.Title); return 1; }
 		std::string Key = C.Page.Title.S.substr(0, 14); if (!Seen[Key]++ ) { std::string F = Key; for (char& X : F) if (!isalnum(X)) X = '_'; Shot(F); } if (M.Rules.Over.On && !C.bTitle) Ends += Seen["end" + std::to_string(M.Rules.Seed)]++ == 0;
-		Rows += C.Page.Rows.Num(); static const char* Keys[] = {"Enter", "Enter", "Enter", "Enter", "S", "S", "S", "W", "A", "D", "D", "Q", "Five", "BackSpace", "Escape", "Tab", "T", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton"}; Pressed = Keys[rand() % 23];
+		Rows += C.Page.Rows.Num(); static const char* Keys[] = {"Enter", "Enter", "Enter", "Enter", "S", "S", "S", "W", "A", "D", "D", "Q", "Q", "X", "Five", "BackSpace", "Escape", "Tab", "T", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton", "LeftMouseButton"}; Pressed = Keys[rand() % 25];
 		if (Pressed == "LeftMouseButton")
 		{	// moves to one of the things that can be pressed, or anywhere, and clicks it
 			C.Pointer(); static FILE* Nul = fopen("/dev/null", "w"); Out = Nul; H.DrawHUD(); Out = nullptr; static long Clicks; if (C.Areas.Num() && rand() % 8) { Clicks++; const FCtArea& A = C.Areas[rand() % C.Areas.Num()]; Mouse = (A.Box.Min + A.Box.Max) * 0.5; if (C.Under() != A.Id) { printf("AREAS OVERLAP %d %d\n", C.Under(), A.Id); return 1; } } else Mouse = FVector2D(rand() % 1920, rand() % 1080);

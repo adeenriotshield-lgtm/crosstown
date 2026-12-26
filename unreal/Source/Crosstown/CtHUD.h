@@ -22,6 +22,8 @@ private:
 	void Map(const class ACtGameMode* Mode, const APawn* Me);
 	void Menu(const class ACtController* C);
 	void News(const class ACtGameMode* Mode);
+	void Pops(const class ACtGameMode* Mode, float X);
+	double CashShown = -1; // runs up or down to the real amount
 	void RideScreen(const class ACtGameMode* Mode, float W);
 	float K = 1, Fps = 60;
 	/** Bebas Neue: capitals only, one weight. */

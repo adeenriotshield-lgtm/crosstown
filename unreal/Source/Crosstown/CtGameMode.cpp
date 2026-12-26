@@ -83,7 +83,7 @@ void ACtGameMode::StartRun(int32 Kind)
 {
 	const int64 Day = Today(); const std::vector<int> Known(Store->Known.GetData(), Store->Known.GetData() + Store->Known.Num());
 	Rules.Begin(Kind == 3 ? Ct::Hash({Day, 3}) : FMath::Rand32(), Kind == 2, Kind == 1 ? 60 : 30, Known); if (Kind == 3) Rules.Daily = Day;
-	Wanted = 0; bLoaded = true; bLayLow = false; SaveGame(); StartRide();
+	Wanted = 0; Streak = 0; TopNet = 0; Pops.Reset(); bLoaded = true; bLayLow = false; SaveGame(); StartRide();
 }
 void ACtGameMode::Ride(int32 To)
 {
@@ -102,13 +102,35 @@ void ACtGameMode::DriveTo(int32 To)
 }
 void ACtGameMode::StartRide()
 {
-	Riding = 3; bMoved = false; bArriving = bByRoad; NewsFor = 0; Play(TEXT("ride")); if (!bLayLow && !bByRoad) Play(TEXT("train"));
+	Riding = 1.2f; bMoved = false; bArriving = bByRoad; NewsFor = 0; Play(TEXT("ride")); if (!bLayLow && !bByRoad) Play(TEXT("train"));
 	if (ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0))) C->bFrozen = true;
 }
-void ACtGameMode::Arrived() { NewsFor = 16; bByRoad = false; MorningTexts(); }
+void ACtGameMode::Arrived()
+{
+	TopNet = FMath::Max(TopNet, Rules.Net()); int64 By = 0; if (!Rules.Over.On && Ahead(By)) Pop(TEXT("$") + FText::AsNumber(FMath::Abs(By)).ToString() + (By < 0 ? TEXT(" behind your best run") : TEXT(" ahead of your best run")), By < 0 ? -1 : 1);
+	NewsFor = 16; bByRoad = false; MorningTexts(); }
+FString ACtGameMode::RulesName() const { return Rules.Daily ? TEXT("Daily") : Rules.Classic ? TEXT("Classic '84") : Rules.Days > 30 ? TEXT("Long haul") : TEXT("Modern"); }
+int64 ACtGameMode::NextRank(int64 Net) { static const int64 Steps[] = {1, 25000, 100000, 400000, 1000000, 3000000, 10000000}; for (const int64 S : Steps) if (Net < S) return S; return 0; }
+void ACtGameMode::Pop(const FString& T, int32 Tone, bool bBig) { FCtPop P; P.Text = T; P.Tone = Tone; P.bBig = bBig; Pops.Add(P); while (Pops.Num() > 5) Pops.RemoveAt(0); }
+void ACtGameMode::Sold(int64 Gain, bool bRecord)
+{
+	const auto Usd = [](int64 N) { return TEXT("$") + FText::AsNumber(FMath::Abs(N)).ToString(); };
+	Streak = Gain > 0 ? Streak + 1 : 0;
+	Pop((Gain < 0 ? TEXT("-") : TEXT("+")) + Usd(Gain) + (Streak > 1 ? FString::Printf(TEXT("   %d in a row"), Streak) : FString()), Gain < 0 ? -1 : 1);
+	if (bRecord && Gain > 0) Pop(TEXT("Best sale yet"), 1);
+	const int64 Net = Rules.Net();
+	if (Net > TopNet) { if (Net > 0 && Ct::State::Rank(Net) != Ct::State::Rank(TopNet)) { Pop(UTF8_TO_TCHAR(Ct::State::Rank(Net).c_str()), 1, true); Play(TEXT("good")); } TopNet = Net; }
+}
+bool ACtGameMode::Ahead(int64& By) const
+{
+	const FString Name = RulesName();
+	if (Store) for (const FCtScore& S : Store->Scores) if (S.Rules == Name && S.Days.Num()) { if (!S.Days.IsValidIndex(Rules.Day - 1) || Rules.Day < 2) return false; By = Rules.Worth() - S.Days[Rules.Day - 1]; return true; }
+	return false;
+}
 void ACtGameMode::Finished()
 {
-	FCtScore S; S.Net = Rules.Over.Net; S.Day = Rules.Day; S.bDead = Rules.Over.Dead; S.Daily = Rules.Daily; S.Rules = Rules.Daily ? TEXT("Daily") : Rules.Classic ? TEXT("Classic '84") : Rules.Days > 30 ? TEXT("Long haul") : TEXT("Modern");
+	FCtScore S; S.Net = Rules.Over.Net; S.Day = Rules.Day; S.bDead = Rules.Over.Dead; S.Daily = Rules.Daily; S.Rules = RulesName(); for (const int64 V : Rules.Hist) S.Days.Add(V);
+	OldBest = 0; for (const FCtScore& X : Store->Scores) if (X.Rules == S.Rules) { OldBest = X.Net; break; }
 	int32 At = 0; LastPlace = 1; while (At < Store->Scores.Num() && Store->Scores[At].Net >= S.Net) { if (Store->Scores[At].Rules == S.Rules) LastPlace++; At++; }
 	Store->Scores.Insert(S, At); if (Store->Scores.Num() > 50) Store->Scores.SetNum(50);
 	Play(S.bDead ? TEXT("bad") : TEXT("end")); SaveGame();
@@ -286,7 +308,7 @@ void ACtGameMode::Tick(float Dt)
 	Super::Tick(Dt);
 	if (Riding > 0)
 	{
-		if (!bMoved && Riding < 2.7f) { bMoved = true; if (City->Place != Rules.At) LoadPlace(Rules.At); else GoTo(TEXT("start")); if (bArriving) ArriveByRoad(); }
+		if (!bMoved && Riding < 1.f) { bMoved = true; if (City->Place != Rules.At) LoadPlace(Rules.At); else GoTo(TEXT("start")); if (bArriving) ArriveByRoad(); }
 		Riding -= FMath::Min(Dt, 0.05f); // the frame that builds the city is a long one
 		ACtController* C = Cast<ACtController>(UGameplayStatics::GetPlayerController(this, 0));
 		if (C) C->bFrozen = Riding > 0;
@@ -303,6 +325,7 @@ void ACtGameMode::Tick(float Dt)
 		if (DealerLost > 14 && OutOfSight(GetWorld(), Dealer->GetActorLocation(), 900, 7000) && HiddenPlace(At, 4000)) { DealerLost = 0; Dealer->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics); }
 	}
 	Ambience(Dt); NewsFor -= Dt;
+	for (int32 I = Pops.Num() - 1; I >= 0; I--) if ((Pops[I].Age += Dt) > (Pops[I].bBig ? 3.2f : 2.4f)) Pops.RemoveAt(I);
 	if (bWay && FVector::Dist2D(UGameplayStatics::GetPlayerPawn(this, 0)->GetActorLocation(), Way) < 700) bWay = false;
 	MessageFor -= Dt; LastSeen += Dt; Arrest = FMath::Max(0.f, Arrest - Dt);
 	if (BannerFor > 0 && (BannerFor -= Dt) <= 0)

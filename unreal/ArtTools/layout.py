@@ -50,10 +50,12 @@ def clutter(x0, y0, x1, y1, z, old):
     elif rng.random() < .25: put('SM_Billboard', x0 + w / 2, y0 + 2, z + .1, 0)
 TINT = {'Brick': [(1, .95, .9), (.85, .78, .74), (1.15, 1.05, .9), (.95, .75, .66)], 'Deco': [(1, 1, 1), (1, .93, .84), (.9, .9, .92)], 'Glass': [(.55, .62, .7), (.8, .82, .85), (.35, .37, .4), (.75, .66, .55)], 'Slab': [(1, 1, 1), (.85, .82, .78), (1, .92, .82)], 'Stucco': [(1, .92, .78), (.98, .8, .7), (.82, .92, .95), (1, 1, 1)]}
 # shops people can walk into: what for, block, face, how far along it, name
-TO_OPEN = {0: [('shark', 3, 2, 'N', -18, 'Quick Loans', 'shark'), ('bank', 4, 3, 'S', -24, 'Bank', 'bank'), ('stash', 4, 4, 'S', 20, 'U-Store', 'stash'), ('dealer', 2, 2, 'N', 20, 'Smoke shop', 'smoke')],
-    1: [('pub', 4, 3, 'S', -18, 'The pub', 'pub'), ('bags', 2, 2, 'N', 12, 'Luggage', 'bags'), ('dealer', 4, 2, 'N', -10, 'Smoke shop', 'smoke')], 2: [('kitchen', 4, 2, 'N', -22, 'Soup kitchen', 'kitchen'), ('shop', 2, 2, 'N', 18, 'Garden center', 'garden'), ('dealer', 4, 2, 'S', 0, 'Smoke shop', 'smoke')],
-    3: [('doctor', 4, 2, 'N', 25, 'Doctor', 'doctor'), ('shop', 2, 2, 'N', -20, 'Corner store', 'corner'), ('dealer', 3, 2, 'N', 10, 'Smoke shop', 'smoke')], 4: [('dealer', 3, 2, 'N', 14, 'Smoke shop', 'smoke')],
-    5: [('guns', 2, 2, 'N', -8, 'Gun shop', 'guns'), ('dealer', 3, 2, 'N', 14, 'Smoke shop', 'smoke')], 6: [('doctor', 4, 2, 'N', -10, 'Doctor', 'doctor'), ('shop', 2, 2, 'N', 16, 'Pharmacy', 'pharmacy'), ('dealer', 3, 2, 'N', 16, 'Smoke shop', 'smoke')], 7: [('dealer', 4, 3, 'S', 20, 'Smoke shop', 'smoke')]}
+# Everything a run needs is on one street: these stand in a row across from the Metro, so a day of trading is a short walk
+SLOT = (18.75, 6.25, 31.25, -6.25, -18.75, -31.25)   # nearest the Metro first
+_row = lambda *shops: [(kind, 3, 2, 'N', SLOT[k], name, model) for k, (kind, name, model) in enumerate(shops)]
+_smoke = ('dealer', 'Smoke shop', 'smoke')
+TO_OPEN = {0: _row(_smoke, ('shark', 'Quick Loans', 'shark'), ('bank', 'Bank', 'bank'), ('stash', 'U-Store', 'stash')), 1: _row(_smoke, ('bags', 'Luggage', 'bags'), ('pub', 'The pub', 'pub')), 2: _row(_smoke, ('shop', 'Garden center', 'garden'), ('kitchen', 'Soup kitchen', 'kitchen')),
+    3: _row(_smoke, ('shop', 'Corner store', 'corner'), ('doctor', 'Doctor', 'doctor')), 4: _row(_smoke), 5: _row(_smoke, ('guns', 'Gun shop', 'guns')), 6: _row(_smoke, ('shop', 'Pharmacy', 'pharmacy'), ('doctor', 'Doctor', 'doctor')), 7: _row(_smoke)}
 def wanted(x0, y0, x1, y1):
     out = []
     for q in WANT:
@@ -93,12 +95,13 @@ def lot(x0, y0, x1, y1, floors, style):
 def block(i, j):
     X, Y = cx(i), cy(j); put('SM_Block', X, Y); a, b = BX / 2 - 4.4, BY / 2 - 4.4; core = math.hypot((i - 3.6) / 1.5, (j - 3.6) / 1.4)
     if (i, j) == (3, 3): return park(X, Y)
+    if (i, j) == (3, 2): return main(X, Y, ['Deco', 'Slab', 'Brick'], 11)
     if (i, j) == (2, 3):    # the civic tower on its plaza
         put('SM_Path', X, Y, CURB + .02, 0, (2 * a, 2 * b, 1)); g = tier(rect(X - 30, Y - 17, X + 30, Y + 17), CURB, 3, 'Deco', (1, 1, 1), True); g = tier(rect(X - 15, Y - 13, X + 15, Y + 13), g, 5, 'Deco', (1, 1, 1)); g = tier(rect(X - 10, Y - 10, X + 10, Y + 10), g, 15, 'Deco', (1, 1, 1)); put('SM_CivicCrown', X, Y, g)
         for sx in (-1, 1):
             for k in range(6): put('SM_PalmTall', X + sx * (6 + k * 6), Y - 23.5, CURB, rng.uniform(0, 6.28), (rng.uniform(.9, 1.15),) * 3)
             for k in range(5): put('SM_Planter', X + sx * (8 + k * 6), Y - 20.5, CURB)
-        SPOTS.append(('office', X, Y - 19, 'City office')); return
+        return
     if (i, j) == (4, 3):    # round crown tower
         put('SM_Path', X, Y, CURB + .02, 0, (2 * a, 2 * b, 1)); t = (.95, .92, .88); z = CURB
         for r, f in ((22, 18), (19.5, 16), (17, 14), (14, 7)): z = tier(ngon(X, Y, r), z, f, 'Deco' if False else 'Slab', t, z < 1, post=False)
@@ -120,6 +123,14 @@ def block(i, j):
             s = ['Brick', 'Brick', 'Deco', 'Slab', 'Stucco'][rng.integers(5)]
             if rng.random() < .07 and not wanted(X + x0, Y + y0, X + x1, Y + y1): put('SM_Lawn', X + (x0 + x1) / 2, Y + (y0 + y1) / 2, CURB + .02, 0, (x1 - x0, y1 - y0, 1)); [put('SM_PalmTall', X + rng.uniform(x0 + 2, x1 - 2), Y + rng.uniform(y0 + 2, y1 - 2), CURB, k) for k in range(4)]; [bush(X + rng.uniform(x0 + 1.5, x1 - 1.5), Y + rng.uniform(y0 + 1.5, y1 - 1.5)) for _ in range(7)]; continue
             lot(X + x0, Y + y0, X + x1, Y + y1, max(2, int(rng.normal(hi, 1.8))), s)
+def main(X, Y, styles, hi):   # the street of shops across from the Metro: three buildings a side, two shop fronts each
+    a, b = BX / 2 - 4.4, BY / 2 - 4.4; xs = np.linspace(-a, a, 4)
+    for x0, x1 in zip(xs, xs[1:]):
+        for y0, y1 in ((-b, -1.5), (1.5, b)): lot(X + x0, Y + y0, X + x1, Y + y1, max(2, int(round(rng.normal(hi, .8)))), styles[rng.integers(len(styles))])
+YARDS = []
+def yard(x0, y0, x1, y1): YARDS.append((x0, y0, x1, y1))   # nothing grows here
+def corners():   # the places on the Metro's own pavement: a dealer and the crew, a few steps from where you arrive
+    spot('dealer', 3, 3, 'S', 4, 'Dealer'); spot('crew', 3, 3, 'S', -6, 'Crew')
 def park(X, Y):
     put('SM_Lawn', X, Y, CURB + .02, 0, (72, 52, 1)); put('SM_Path', X, Y, CURB + .03, 0, (72, 5, 1)); put('SM_Path', X, Y, CURB + .035, 0, (5, 52, 1)); put('SM_Path', X, Y, CURB + .04, 0, (17, 17, 1)); put('SM_Fountain', X, Y, CURB + .04)
     for k in range(8):
@@ -216,8 +227,7 @@ def downtown():
     for i in range(NX):
         for j in range(NY): block(i, j)
     streets()
-    spot('dealer', 3, 2, 'N', -30, 'Dealer'); spot('dealer', 5, 4, 'S', -20, 'Dealer'); spot('dealer', 1, 1, 'N', 22, 'Dealer'); spot('crew', 1, 4, 'S', -25, 'Crew')
-    put('SM_Sign_office', cx(2), cy(3) - 18, CURB)
+    corners(); spot('dealer', 5, 4, 'S', -20, 'Dealer'); spot('dealer', 1, 1, 'N', 22, 'Dealer'); spot('office', 3, 2, 'N', SLOT[3], 'City office', 'office')
 
 # ---------- the other seven ----------
 def lots(X, Y, styles, hi, spread=.8, gap=.06, deep=True, tall=None):
@@ -260,12 +270,15 @@ def boyle():
             X, Y = cx(i), cy(j); put('SM_Block', X, Y)
             if (i, j) == (3, 3): park(X, Y)
             elif (i, j) == (2, 3): courts(X, Y)
+            elif (i, j) == (3, 2): main(X, Y, ['Brick', 'Stucco', 'Brick'], 2.6)
             elif i == 0: lots(X, Y, ['Glass', 'Slab', 'Deco'], 24, 8, 0)      # Downtown's towers, close by to the west
             elif i == 1 and j in (1, 5): lots(X, Y, ['Brick', 'Slab'], 5)
             else: lots(X, Y, ['Brick', 'Stucco', 'Brick'], 2.2, .7, .1)
     streets(); hills('E', .6)
-    SPOTS.append(('courts', cx(2) + 22, cy(3) - 25, 'Handball courts')); put('SM_Sign_courts', cx(2) + 22, cy(3) - 26.4, CURB)
-    spot('dealer', 3, 2, 'N', 24, 'Dealer'); spot('dealer', 1, 2, 'N', 20, 'Dealer'); spot('dealer', 5, 5, 'S', -18, 'Dealer'); spot('crew', 2, 4, 'S', 12, 'Crew')
+    x, y = cx(3) - 23, cy(3) - 15; yard(x - 11, y - 11, x + 11, y + 8)   # a handball wall in the park
+    put('SM_BoxConcrete', x, y, CURB - .1, 0, (20, 14, .15), (.8, .86, .92)); put('SM_BoxConcrete', x, y + 6, CURB, 0, (9, .4, 4.6), (.62, .78, .9)); [put('SM_BoxStucco', x + s * 4.5, y - .3, CURB + .052, 0, (.08, 12, .006)) for s in (-1, 1)]; put('SM_BoxStucco', x, y - 1, CURB + .052, 0, (9, .08, .006))
+    SPOTS.append(('courts', x, cy(3) - 25, 'Handball courts')); put('SM_Sign_courts', x + 4, cy(3) - 23.6, CURB)
+    corners(); spot('dealer', 1, 2, 'N', 20, 'Dealer'); spot('dealer', 5, 5, 'S', -18, 'Dealer')
 def courts(X, Y):
     put('SM_Lawn', X, Y, CURB + .02, 0, (75, 55, 1))
     for k in (-1, 0, 1):
@@ -282,14 +295,16 @@ def hollywood():
             elif (i, j) == (2, 3):   # the picture palace, with neon up the front
                 put('SM_Path', X, Y, CURB + .02, 0, (75, 55, 1)); g = tier(rect(X - 26, Y - 18, X + 26, Y + 20), CURB, 3, 'Deco', (1, .86, .72), True); g = tier(rect(X - 9, Y - 16, X + 9, Y + 2), g, 6, 'Deco', (1, .9, .78)); put('SM_CrownRing', X, Y - 7, g, 0, (7, 7, 5)); put('SM_Mast', X, Y - 7, g, 0, (.6, .6, .6))
                 for k in range(8): put('SM_PalmTall', X - 35 + k * 10, Y - 24, CURB, k * 1.3, (rng.uniform(.95, 1.2),) * 3)
+            elif (i, j) == (3, 2): main(X, Y, ['Deco', 'Brick', 'Deco'], 5)
             else:
                 lots(X, Y, ['Deco', 'Stucco', 'Deco', 'Brick', 'Slab'], 6.5 - 1.4 * abs(j - 3), 1.8, .05)
     streets(); ground(-1500, 279, 1500, 1500); famous()
-    spot('dealer', 3, 2, 'N', -26, 'Dealer'); spot('dealer', 5, 3, 'S', -10, 'Dealer'); spot('dealer', 1, 5, 'S', 20, 'Dealer'); spot('crew', 4, 4, 'S', 22, 'Crew')
+    corners(); spot('dealer', 5, 3, 'S', -10, 'Dealer'); spot('dealer', 1, 5, 'S', 20, 'Dealer')
 def griffith():
     for i in range(NX):
         for j in range(NY):
             X, Y = cx(i), cy(j); put('SM_Block', X, Y)
+            if (i, j) == (3, 2): main(X, Y, ['Stucco', 'Brick'], 2); continue
             if (i, j) in ((4, 2), (2, 2)): lots(X, Y, ['Stucco', 'Brick'], 1.6, .5, .3); continue
             put('SM_Lawn', X, Y, CURB + .02, 0, (75, 55, 1))
             if (i, j) == (3, 3):
@@ -302,8 +317,8 @@ def griffith():
                 put('SM_Path', X, Y, CURB + .03, 0, (75, 3, 1)); put('SM_Path', X, Y, CURB + .034, 0, (3, 55, 1)); grove(X, Y, 20, .12, lambda x, y: abs(x) < 3 or abs(y) < 3)
                 for k in range(3): put('SM_Bench', X - 20 + 18 * k, Y + 2.4, CURB, 0)
     streets(); ground(-1500, -1500, 1500, 1500); hills('SEW'); famous()
-    SPOTS.append(('track', cx(3) - 24, cy(2) + BY / 2 - 3, 'Hiking trail')); put('SM_Sign_track', cx(3) - 24, cy(2) + BY / 2 - 4.2, CURB);
-    spot('dealer', 3, 4, 'S', 12, 'Dealer'); spot('dealer', 5, 3, 'S', -12, 'Dealer'); spot('dealer', 1, 1, 'N', 10, 'Dealer'); spot('crew', 4, 2, 'N', 20, 'Crew')
+    spot('track', 3, 2, 'N', SLOT[3], 'Hiking trail', 'track')
+    corners(); spot('dealer', 5, 3, 'S', -12, 'Dealer'); spot('dealer', 1, 1, 'N', 10, 'Dealer')
 def shore(pier=None):
     n = 2 * LY + 700; x = cx(0) + BX / 2; put('SM_Beach', x, 0, 0, 0, (1, n, 1)); put('SM_Water', x - 45 - 1500, 0, -.35, 0, (3000, 4000, 1)); put('SM_Path', x - 2.2, 0, CURB + .02, 0, (4.4, 2 * LY + 60, 1)); ground(x + 1, -1500, 1500, 1500)
     if pier is None: WALLS.append((SHORE - 1, -LY - 5, SHORE + 1, LY + 5))
@@ -326,7 +341,7 @@ def pier():
     for x in np.arange(x0 + 2, x1, 9): [put('SM_Pile', x, y, z - .3) for y in (y0 + 1, my, y1 - 1)]
     rail(x0, y0, x1, y0, z); rail(x0, y1, x1, y1, z); rail(x0, y0, x0, y1, z); rail(x1, y0, x1, my - 6, z); rail(x1, my + 6, x1, y1, z)
     WALLS.extend([(x0 - 1, y0 - 1, x1, y0), (x0 - 1, y1, x1, y1 + 1), (x0 - 1, y0, x0, y1)])
-    put('SM_Ferris', -384, 6, z); put('SM_Stand', -322, y1 - 4.5, z); SPOTS.append(('burgers', -322, y1 - 9.6, 'Burger stand', z)); put('SM_Sign_burgers', -327.5, y1 - 6, z)
+    put('SM_Ferris', -384, 6, z); put('SM_Stand', -322, y1 - 4.5, z)
     for k, x in enumerate((-338, -348, -358)): h = 4 + k % 2; put('SM_BoxStucco', x, y1 - 4, z, 0, (8.4, 6, h), [(1, .55, .45), (.5, .85, .95), (1, .85, .45)][k]); put('SM_BoxStucco', x, y1 - 4, z + h, 0, (8.9, 6.6, .3), (1, 1, 1)); [put('SM_Awning', x - 4.2 + u * 2.8, y1 - 7.02, z + 2.6, 0, (.93, 1, 1), [(.75, .1, .08), (.1, .3, .6), (.85, .6, .1)][k]) for u in range(3)]
     for x in np.arange(x0 + 8, x1 - 3, 15):
         light(x, y0 + 1, z, math.pi); put('SM_Bench', x + 6, y0 + 1.4, z, math.pi)
@@ -339,21 +354,25 @@ def santamonica():
             elif (i, j) == (2, 3):
                 put('SM_Path', X, Y, CURB + .02, 0, (75, 55, 1)); g = tier(rect(X - 28, Y - 16, X + 28, Y + 20), CURB, 7, 'Glass', (.85, .7, .4), True); g = tier(rect(X - 20, Y - 10, X + 20, Y + 14), g, 5, 'Glass', (.85, .7, .4))
                 for k in range(8): put('SM_PalmTall', X - 35 + k * 10, Y - 23.5, CURB, k * 1.3, (rng.uniform(.95, 1.2),) * 3)
+            elif (i, j) == (3, 2): main(X, Y, ['Stucco', 'Deco', 'Slab'], 4.5)
             else: lots(X, Y, ['Stucco', 'Stucco', 'Deco', 'Slab', 'Glass'] if j in (2, 3, 4) else ['Stucco'], 4.5 if j in (2, 3, 4) else 2.6, 1.1, .1)
     streets(beach=True); shore(pier())
-    SPOTS.append(('casino', cx(2), cy(3) - 20.5, 'Casino')); put('SM_Sign_casino', cx(2), cy(3) - 19, CURB); spot('dealer', 3, 2, 'N', -24, 'Dealer'); spot('dealer', 1, 4, 'S', -20, 'Dealer'); spot('dealer', 5, 2, 'N', 10, 'Dealer'); spot('crew', 4, 3, 'S', 14, 'Crew')
+    x, y = cx(3) - 22, cy(3); yard(x - 9, y - 27, x + 9, y - 12); put('SM_Stand', x, y - 19, CURB); put('SM_BoxConcrete', x, y - 21, CURB - .1, 0, (12, 9, .15), (.9, .86, .8)); SPOTS.append(('burgers', x, y - 24.1, 'Burger stand')); put('SM_Sign_burgers', x - 5.5, y - 20.5, CURB)
+    spot('casino', 3, 2, 'N', SLOT[1], 'Casino', 'casino'); corners(); spot('dealer', 1, 4, 'S', -20, 'Dealer'); spot('dealer', 5, 2, 'N', 10, 'Dealer')
 def venice():
     for i in range(1, NX):
         for j in range(NY):
-            X, Y = cx(i), cy(j); put('SM_Block', X, Y); park(X, Y) if (i, j) == (3, 3) else lots(X, Y, ['Stucco', 'Stucco', 'Brick'], 1.9, .7, .16)
+            X, Y = cx(i), cy(j); put('SM_Block', X, Y); park(X, Y) if (i, j) == (3, 3) else main(X, Y, ['Stucco', 'Brick', 'Stucco'], 2.2) if (i, j) == (3, 2) else lots(X, Y, ['Stucco', 'Stucco', 'Brick'], 1.9, .7, .16)
     streets(beach=True); shore(); x = cx(0) + BX / 2
-    put('SM_BoxConcrete', x - 14, 20, .1, 0, (16, 22, .3), (.85, .82, .78)); [put('SM_Bench2', x - 19 + 5 * (k % 3), 13 + 6 * (k // 3), .4, k * .4) for k in range(9) if k != 2]; SPOTS.append(('gym', x - 7.5, 9, 'Muscle gym')); put('SM_Sign_gym', x - 9, 9, .15, math.pi / 2)   # the outdoor gym
+    put('SM_BoxConcrete', x - 14, 20, .1, 0, (16, 22, .3), (.85, .82, .78)); [put('SM_Bench2', x - 19 + 5 * (k % 3), 13 + 6 * (k // 3), .4, k * .4) for k in range(9) if k != 2]   # the outdoor gym on the sand, and the one in the park where people train
+    u, v = cx(3) - 22, cy(3) - 16; yard(u - 10, v - 10, u + 10, v + 7); put('SM_BoxConcrete', u, v, CURB - .1, 0, (17, 12, .15), (.85, .82, .78)); [put('SM_Bench2', u - 5 + 5 * (k % 3), v - 3 + 6 * (k // 3), CURB + .05, k * .4) for k in range(6)]; SPOTS.append(('gym', u, cy(3) - 25, 'Muscle gym')); put('SM_Sign_gym', u + 3, cy(3) - 24, CURB)
     put('SM_BoxConcrete', x - 20, -20, .1, 0, (28, 15, .3), (.5, .62, .75)); put('SM_Hoop', x - 33, -20, .4); put('SM_Hoop', x - 7, -20, .4, math.pi)
-    spot('dealer', 3, 2, 'N', -26, 'Dealer'); spot('dealer', 1, 1, 'N', -12, 'Dealer'); spot('dealer', 5, 4, 'S', 0, 'Dealer'); spot('crew', 1, 3, 'S', -26, 'Crew')
+    corners(); spot('dealer', 1, 1, 'N', -12, 'Dealer'); spot('dealer', 5, 4, 'S', 0, 'Dealer')
 def westwood():
     for i in range(NX):
         for j in range(NY):
             X, Y = cx(i), cy(j); put('SM_Block', X, Y)
+            if (i, j) == (3, 2): main(X, Y, ['Stucco', 'Brick', 'Slab'], 3.2); continue
             if not (2 <= i <= 4 and 3 <= j <= 5): lots(X, Y, ['Stucco', 'Brick', 'Slab', 'Stucco'], 9 if i == 6 else 3.2, 1.2, .1); continue
             put('SM_Lawn', X, Y, CURB + .02, 0, (75, 55, 1)); t = [(1.15, .95, .82), (1.05, .85, .74), (1.2, 1.02, .86)][(i + j) % 3]
             if (i, j) == (3, 3):   # the main hall with its two towers, and the lawn in front
@@ -364,8 +383,8 @@ def westwood():
             g = tier(rect(X - 28, Y + 2, X + 28, Y + 20), CURB, 3 + (i + j) % 2, 'Brick', t, True); clutter(X - 28, Y + 2, X + 28, Y + 20, g, False); put('SM_Path', X, Y - 14, CURB + .03, 0, (5, 30, 1)); put('SM_Path', X, Y - 8, CURB + .034, 0, (74, 4, 1))
             for s in (-1, 1): [put('SM_Tree', X + s * (9 + k * 8), Y - 17 + 3 * (k % 2), CURB, k * 2 + s, (rng.uniform(1, 1.5),) * 3) for k in range(4)]; put('SM_Bench', X + s * 7, Y - 11, CURB, 0)
     streets(); hills('N', .8); ground(-1500, 279, 1500, 1500)
-    SPOTS.append(('college', cx(3) - 9, cy(3) - 8, 'College')); put('SM_Sign_college', cx(3) - 9 - 2.5, cy(3) - 6, CURB)
-    spot('dealer', 3, 2, 'N', -20, 'Dealer'); spot('dealer', 5, 3, 'S', 8, 'Dealer'); spot('dealer', 1, 2, 'N', 14, 'Dealer'); spot('crew', 4, 2, 'N', 26, 'Crew')
+    SPOTS.append(('college', cx(3) - 9, cy(3) - 23, 'College')); put('SM_Sign_college', cx(3) - 11.5, cy(3) - 21, CURB)
+    corners(); spot('dealer', 5, 3, 'S', 8, 'Dealer'); spot('dealer', 1, 2, 'N', 14, 'Dealer')
 def shed(x0, y0, x1, y1, h, tint):   # a warehouse
     X, Y, w, d = (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0, y1 - y0; put('SM_BoxIron', X, Y, CURB, 0, (w, d, h), tint); put('SM_BoxConcrete', X, Y, CURB, 0, (w + .16, d + .16, 1.1)); put('SM_BoxConcrete', X, Y, CURB + h, 0, (w + .5, d + .5, .35), (.7, .7, .7))
     for f in (y0, y1):
@@ -378,6 +397,7 @@ def longbeach():
         for j in range(1, NY):
             X, Y = cx(i), cy(j); put('SM_Block', X, Y)
             if (i, j) == (3, 3): park(X, Y)
+            elif (i, j) == (3, 2): main(X, Y, ['Brick', 'Stucco', 'Slab'], 3)
             elif j >= 4 or (i, j) in ((4, 3), (4, 2)): lots(X, Y, ['Stucco', 'Brick', 'Slab'], 3 if j < 5 else 5, 1.2, .1)
             elif (i + j) % 3 == 0:   # a container yard
                 put('SM_BoxConcrete', X, Y, CURB - .1, 0, (75, 55, .13), (.75, .74, .72)); [stack(X + a, Y + b, int(rng.integers(0, 5))) for a in (-24, -8, 8, 24) for b in (-19, -15.5, -2, 1.5, 15, 18.5)]
@@ -389,7 +409,7 @@ def longbeach():
         if abs((x - 51) % PX - PX / 2) < 12 or rng.random() < .15: continue
         [stack(x, y, int(rng.integers(1, 5))) for y in (-243, -239.5, -229, -225.5)]
     for x in np.arange(-240, 241, 40.): light(x, -249, CURB, math.pi)
-    spot('homes', 4, 3, 'S', -16, 'Apartments', 'homes'); SPOTS.append(('alley', cx(4) - 41 + 1.5, cy(4) - BY / 2 + 3, 'Dark alley')); spot('lab', 3, 2, 'N', -22, 'Import Export', 'lab'); spot('dealer', 2, 2, 'N', 26, 'Dealer'); spot('dealer', 5, 4, 'S', 5, 'Dealer'); SPOTS.append(('dealer', 48, -221, 'Dealer')); spot('crew', 2, 3, 'S', 15, 'Crew')
+    spot('homes', 3, 2, 'N', SLOT[2], 'Apartments', 'homes'); spot('lab', 3, 2, 'N', SLOT[1], 'Import Export', 'lab'); SPOTS.append(('alley', cx(3) + BX / 2 - 2.6, cy(2), 'Dark alley')); corners(); spot('dealer', 5, 4, 'S', 5, 'Dealer'); SPOTS.append(('dealer', 48, -221, 'Dealer'))
 def far():   # which sides are city, open sea or hills: 0 Boyle Heights ... 7 Long Beach
     city = {0: 'NSW', 1: 'SEW', 2: 'S', 3: 'NSEW', 4: 'NSE', 5: 'NSE', 6: 'SEW', 7: 'NEW'}[PLACE]; tall = {0: 'W', 1: 'E', 4: 'E', 5: 'E', 6: 'E', 7: 'N'}.get(PLACE, '')   # Downtown's towers seen from the other places
     for s in city:
@@ -397,11 +417,13 @@ def far():   # which sides are city, open sea or hills: 0 Boyle Heights ... 7 Lo
     put('SM_Mountains', 0, 0, 0)
 def build(place):
     global rng, PLACE
-    PLACE = place; rng = np.random.default_rng(21 if place == 3 else 100 + place); INST.clear(); SPOTS.clear(); LAMPS.clear(); WALLS.clear(); EXITS.clear(); GOODS.clear(); SHOPS.clear(); DOORS.clear(); WANT[:] = TO_OPEN[place]
+    PLACE = place; rng = np.random.default_rng(21 if place == 3 else 100 + place); INST.clear(); SPOTS.clear(); LAMPS.clear(); WALLS.clear(); EXITS.clear(); GOODS.clear(); SHOPS.clear(); DOORS.clear(); YARDS.clear(); WANT[:] = TO_OPEN[place]
     [boyle, hollywood, griffith, downtown, santamonica, venice, westwood, longbeach][place](); assert not WANT, WANT; far()
     for n in [n for n in INST if n.startswith(('SM_Bin', 'SM_Hydrant', 'SM_News', 'SM_Utility', 'SM_Bench', 'SM_Bus', 'SM_Tree', 'SM_Palm', 'SM_Jacaranda', 'SM_Flowers', 'SM_HillShrub')) or n == 'SM_Planter']:   # nothing in front of a shop door
         room = 7 if n in ('SM_BusStop', 'SM_Bus', 'SM_Truck') else 3.4; INST[n] = [p for p in INST[n] if not any(abs(p[0] - X) < room and .1 < (y - p[1]) * s < 9 for X, y, s in DOORS)]
         if not INST[n]: del INST[n]
+    for n in INST:
+        if n.startswith(('SM_Tree', 'SM_Palm', 'SM_Jacaranda', 'SM_Bush', 'SM_Flowers')): INST[n] = [p for p in INST[n] if not any(a < p[0] < c and b < p[1] < d for a, b, c, d in YARDS)]
     for n in INST:   # nothing grows or stands where people have to stop
         if n == 'SM_BusStop': INST[n] = [r for r in INST[n] if all(math.hypot(r[0] - s[1], r[1] - s[2]) > 4.6 for s in SPOTS)]
         if n.startswith(('SM_Tree', 'SM_Palm', 'SM_Bin', 'SM_Bench', 'SM_Hydrant', 'SM_News', 'SM_Utility', 'SM_Jacaranda', 'SM_HillShrub', 'SM_Bush', 'SM_Flowers', 'SM_StreetL')): INST[n] = [r for r in INST[n] if all(math.hypot(r[0] - s[1], r[1] - s[2]) > 2.7 for s in SPOTS)]

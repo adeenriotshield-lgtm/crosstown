@@ -24,6 +24,7 @@ struct FCtScore
 	UPROPERTY() int32 Day = 0;
 	UPROPERTY() bool bDead = false;
 	UPROPERTY() int64 Daily = 0;
+	UPROPERTY() TArray<int64> Days; // what it was worth each morning, for later runs to race against
 };
 /** One text on the phone. */
 USTRUCT()
@@ -38,6 +39,7 @@ struct FCtText
 };
 /** People in the phone who are not dealers. */
 namespace ECtWho { enum { Shark = 100, Crew = 101, Tips = 102, Work = 103 }; }
+struct FCtPop { FString Text; int32 Tone = 0; float Age = 0; bool bBig = false; }; // floats up the screen and fades
 struct FCtLine { FString Text; int32 Tone = 0; }; // 1 good, -1 bad
 
 UCLASS()
@@ -132,6 +134,17 @@ public:
 	FString Message, Banner;   // Banner is the big WASTED or BUSTED text
 	float MessageFor = 0, BannerFor = 0, NewsFor = 0;
 	int32 LastPlace = 0; // where the last run ranks
+	int64 OldBest = 0;   // the record for these rules before the last run ended
+	// the pull of one more day: streaks, ranks and the race against your best run
+	int32 Streak = 0; TArray<FCtPop> Pops;
+	void Pop(const FString& Text, int32 Tone, bool bBig = false);
+	/** After every sale. */
+	void Sold(int64 Gain, bool bRecord);
+	/** The net worth at which the next rank starts, or 0 at the top. */
+	static int64 NextRank(int64 Net);
+	/** How far ahead of the best run by these rules this one is today. False if there is none to race. */
+	bool Ahead(int64& By) const;
+	FString RulesName() const;
 	bool bLoaded = false, bLayLow = false;
 private:
 	void EnsureWorld();
@@ -146,7 +159,7 @@ private:
 	void GoTo(const TCHAR* Spot);
 	void EndScene(bool bBusted);
 	float Wanted = 0, LastSeen = 100, Arrest = 0, TrafficTimer = 0, PeopleTimer = 0, PoliceTimer = 0;
-	float Riding = 0;
+	float Riding = 0; int64 TopNet = 0;
 	bool bNight = false, bEnding = false, bMoved = true, bByRoad = false, bArriving = false;
 	FString RoadCar; FLinearColor RoadPaint; float RoadHealth = 100;
 	void ArriveByRoad();

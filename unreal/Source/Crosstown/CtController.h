@@ -16,6 +16,7 @@ struct FCtRow
 	FString Label, Value, Note;       // Note shows under the menu while the row is picked
 	TFunction<void()> Go;
 	TFunction<void(int32)> Change;    // A and D
+	TFunction<void()> Quick;          // Q: the whole deal in one press
 	bool bOn = true, bText = false, bAmount = false; // bText rows are only for reading
 	float Bar = -1;                   // 0 to 1 draws a meter
 	int32 Tone = 0;                   // 1 good, -1 bad
@@ -28,6 +29,7 @@ struct FCtPage
 {
 	FString Title, Body, Note;
 	TArray<FCtRow> Rows;
+	TFunction<void()> All; FString AllText; // X: something for the whole page
 	TArray<float> Chart; float ChartLine = 0; FString ChartFrom, ChartTo;
 	FLinearColor Color = FLinearColor(0.67f, 0.02f, 0.02f), Face = FLinearColor(0, 0, 0, 0);
 	bool bForced = false, bFull = false, bPhone = false; // bForced: no way back without choosing. bFull: covers the whole screen. bPhone: drawn on the phone
@@ -95,6 +97,8 @@ private:
 	void PageScores();
 	void PageHow();
 	void PageTrade();
+	/** Sells everything that has gone up in price. */
+	void SellUp();
 	void PageGood(int32 G, bool bSell);
 	void PageMetro(bool bRoad = false);
 	void PagePhone();

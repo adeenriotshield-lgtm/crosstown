@@ -139,6 +139,7 @@ void ACtHUD::Menu(const ACtController* C)
 	// what goes under the list is measured first, and the list gets the space that is left
 	const FString Tail = P.Rows.IsEmpty() ? FString() : P.Rows[C->Pick].Note; TArray<FString> Foot; Wrap(Tail, In, 20, Foot); const int32 Bright = Foot.Num(); Wrap(P.Note, In, 20, Foot);
 	const bool bAmount = !P.Rows.IsEmpty() && P.Rows[C->Pick].bAmount; const bool bSteps = bAmount || (!P.Rows.IsEmpty() && P.Rows[C->Pick].Change); Foot.Add(FString(TEXT("Click or Enter choose")) + (bPhone ? bAmount ? TEXT("    A D or type    Q all") : TEXT("") : bAmount ? TEXT("    A D or type an amount    Q all, half") : !P.Rows.IsEmpty() && P.Rows[C->Pick].Change ? TEXT("    A D change    W S move") : TEXT("    W S move")) + (P.bForced ? TEXT("") : TEXT("    Esc back")));
+	if (P.AllText.Len()) Foot.Insert(P.AllText, Foot.Num() - 1);
 	const float FootH = Foot.Num() * 27 + 20 + (bSteps ? 48 : 0); const int32 N = P.Rows.Num(), Fits = FMath::Max(3, (int32)((Floor - Y - FootH - 12) / RowH)), Shown = FMath::Min(N, Fits); ListTop = FMath::Clamp(ListTop, FMath::Max(0, C->Pick - Shown + 1), FMath::Max(0, C->Pick)); const int32 First = ListTop = FMath::Clamp(ListTop, 0, N - Shown); // the list only moves when the pick would leave it
 	Block(X, Y, W, Shown * RowH + 12, Shade);
 	for (int32 I = 0; I < Shown; I++)
@@ -170,6 +171,17 @@ void ACtHUD::News(const ACtGameMode* Mode)
 		for (int32 I = 0; I < Lines.Num(); I++) Write(Lines[I], 58, Y + 9 + I * 28, 21, White * FLinearColor(1, 1, 1, A), 0, false); Y += H + 8;
 	}
 }
+/** Money made or lost, streaks and new ranks: they jump up, rise and fade. */
+void ACtHUD::Pops(const ACtGameMode* Mode, float X)
+{
+	float Y = 330;
+	for (int32 I = Mode->Pops.Num() - 1; I >= 0; I--)
+	{
+		const FCtPop& P = Mode->Pops[I]; const float Life = P.bBig ? 3.2f : 2.4f, In = FMath::Clamp(P.Age / 0.14f, 0.f, 1.f), Size = (P.bBig ? 84.f : 46.f) * (1.35f - 0.35f * In);
+		FLinearColor C = P.bBig ? Amber : P.Tone < 0 ? Bad : Green; C.A = In * FMath::Clamp((Life - P.Age) / 0.5f, 0.f, 1.f); const float TW = Wide(P.Text, Size, true) + 44;
+		Block(X - TW / 2, Y - P.Age * 16 - 4, TW, Size * 1.3f, FLinearColor(0.008f, 0.008f, 0.01f, 0.62f * C.A)); Write(P.Text, X, Y - P.Age * 16, Size, C, 0.5f); Y += Size * 1.3f + 14;
+	}
+}
 void ACtHUD::RideScreen(const ACtGameMode* Mode, float W)
 {
 	const Ct::State& R = Mode->Rules; const float A = FMath::Clamp(Mode->RideLeft() / 0.5f, 0.f, 1.f); const auto Fade = [A](FLinearColor C) { C.A *= A; return C; };
@@ -191,7 +203,8 @@ void ACtHUD::DrawHUD()
 	if (C->bMenu && C->Page.bFull) { Menu(C); return; }
 	if (!C->bMenu) Map(Mode, Me);
 	struct FStat { FString Text; float Size; FLinearColor Color; }; TArray<FStat> Stats; const auto Line = [&](const FString& T, float Size, const FLinearColor& Col) { Stats.Add(FStat{T, Size, Col}); };
-	Line(Usd(R.Cash), 42, Green);
+	if (CashShown < 0 || FMath::Abs(CashShown - (double)R.Cash) < 2) CashShown = (double)R.Cash; else CashShown += (R.Cash - CashShown) * FMath::Min(1.0, FApp::GetDeltaTime() * 7.0);
+	Line(Usd((int64)CashShown), 42, Green);
 	if (R.Bank > 0) Line(TEXT("Bank ") + Usd(R.Bank), 24, FLinearColor(0.45f, 0.7f, 1));
 	if (R.Debt > 0) Line(TEXT("Debt ") + Usd(R.Debt), 24, Bad);
 	Line(FString::Printf(TEXT("%s   %02d:%02d"), R.Day >= R.Days ? TEXT("Last day") : *FString::Printf(TEXT("Day %d of %d"), R.Day, R.Days), (int32)Mode->Sky->Hour, (int32)(FMath::Frac(Mode->Sky->Hour) * 60)), 22, White);
@@ -200,7 +213,14 @@ void ACtHUD::DrawHUD()
 	float Y = 34, Most = 0, High = 0; for (const FStat& T : Stats) { Most = FMath::Max(Most, Wide(T.Text, T.Size, true)); High += T.Size + 8; }
 	Block(Right - Most - 18, Y - 8, Most + 36, High + 18, FLinearColor(0.008f, 0.008f, 0.01f, 0.6f)); // a dark panel, so it reads against a bright sky
 	for (const FStat& T : Stats) { Write(T.Text, Right, Y, T.Size, T.Color, 1); Y += T.Size + 8; }
-	const float StarY = Y + 36;
+	Y += 22;
+	if (const int64 Next = ACtGameMode::NextRank(R.Net()))   // how far to the next rank
+	{
+		const float BarW = 300, X0 = Right + 18 - BarW; const int64 Net = R.Net(); Block(X0, Y, BarW, 62, FLinearColor(0.008f, 0.008f, 0.01f, 0.6f));
+		Write(UTF8_TO_TCHAR(Ct::State::Rank(Net).c_str()), X0 + 14, Y + 8, 20, White); Write(Usd(Net) + TEXT(" of ") + Usd(Next), X0 + BarW - 14, Y + 8, 18, Dim, 1);
+		const float Part = Net <= 0 ? FMath::Clamp(1 + (float)Net / 6000.f, 0.f, 1.f) : FMath::Clamp((float)((double)Net / Next), 0.f, 1.f); Block(X0 + 14, Y + 42, BarW - 28, 8, FLinearColor(0.12f, 0.12f, 0.13f)); Block(X0 + 14, Y + 42, (BarW - 28) * Part, 8, Amber); Y += 74;
+	}
+	const float StarY = Y + 24;
 	for (int32 I = 0; I < 5; I++) if (Mode->Stars() > 0) // stars, one kite-shaped triangle per point
 	{
 		const FVector2D O((Right - 20 - I * 42) * K, StarY * K); const float S = 17 * K; const FLinearColor Col = I < Mode->Stars() ? Amber : FLinearColor(0.1f, 0.1f, 0.1f, 0.7f);
@@ -212,7 +232,8 @@ void ACtHUD::DrawHUD()
 		Write(P->Reload > 0 ? TEXT("Reloading") : FString::Printf(TEXT("%d / 12"), P->Ammo), Right, 1000, 30, White, 1);
 		const float X = W / 2, Mid = 540, G = P->bAim ? 6 : 13; Block(X - 1, Mid - 1, 2, 2, White); Block(X - G - 9, Mid - 1, 9, 2, White); Block(X + G, Mid - 1, 9, 2, White); Block(X - 1, Mid - G - 9, 2, 9, White); Block(X - 1, Mid + G, 2, 9, White);
 	}
-	if (C->bMenu) { Menu(C); return; }
+	if (C->bMenu) { Menu(C); Pops(Mode, C->Page.bPhone ? 500 : 1190); return; }
+	Pops(Mode, W / 2);
 	if (Mode->Stars() == 0) for (const FCtShown& S : Mode->City->Shown) // price tags in the smoke shop
 	{
 		const double D = FVector::Dist(S.At, Me->GetActorLocation()); if (D > 520) continue;

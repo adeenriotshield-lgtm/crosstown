@@ -88,11 +88,12 @@ void ACtController::Flow()
 }
 bool ACtController::Do(const Action& A, const TCHAR* Sound)
 {
-	ACtGameMode* M = Mode(); const bool bWas = M->Rules.Over.On;
+	ACtGameMode* M = Mode(); const bool bWas = M->Rules.Over.On, bSold = A.T == "sell"; const int64 Record = M->Rules.Best, Gain = bSold ? (int64)std::floor((M->Rules.SellPrice(A.G) - M->Rules.Cost.Get(A.G)) * A.N + 0.5) : 0;
 	if (!M->Rules.Act(A)) { M->Play(TEXT("bad")); return false; }
+	if (bSold) M->Sold(Gain, M->Rules.Best > Record && Record > 0);
 	if (Open.Num() && !Page.bForced) Open[Open.Num() - 1].Pick = Pick;
 	Result = U(M->Rules.Last.Note);
-	if (M->Rules.Over.On && !bWas) { Open.Reset(); M->Finished(); } else M->Play(Sound);
+	if (M->Rules.Over.On && !bWas) { Open.Reset(); M->Finished(); } else M->Play(Sound, nullptr, 1, bSold ? 1 + 0.06f * FMath::Min(M->Streak, 8) : 1.f); // a run of good sales rings higher and higher
 	M->SaveGame(); return true;
 }
 void ACtController::Pointer()
@@ -144,6 +145,8 @@ void ACtController::MenuKeys(float Dt)
 	const bool bUp = IsInputKeyDown(EKeys::W) || IsInputKeyDown(EKeys::Up) || IsInputKeyDown(EKeys::Gamepad_DPad_Up), bDown = IsInputKeyDown(EKeys::S) || IsInputKeyDown(EKeys::Down) || IsInputKeyDown(EKeys::Gamepad_DPad_Down);
 	if (bUp == bDown) MoveTimer = 0; else if ((MoveTimer += Dt) > 0.4f) { MoveTimer -= 0.08f; for (int32 K = 0, To = Pick; K < N; K++) { To = (To + (bUp ? N - 1 : 1)) % N; if (!Page.Rows[To].bText) { Pick = To; break; } } TypeTimer = 0; Redraw(); return; }
 	const FCtRow R = Page.Rows[Pick]; TypeTimer -= Dt;
+	if (R.Quick && Hit(EKeys::Q, EKeys::Gamepad_FaceButton_Left)) { R.Quick(); return; }
+	if (Page.All && Hit(EKeys::X, EKeys::Gamepad_FaceButton_Top)) { const TFunction<void()> All = Page.All; All(); return; }
 	if (R.bAmount)
 	{
 		static const FKey Digits[] = {EKeys::Zero, EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six, EKeys::Seven, EKeys::Eight, EKeys::Nine};
@@ -229,8 +232,11 @@ void ACtController::PageEnd()
 	Begin(U(State::Rank(N)), U(R.Over.How) + (R.Over.Dead ? F_(" You made it to day %d.", R.Day) : FString()) + TEXT("\nNet worth by day, counting goods at what you paid:")); NetChart(Page, R); Page.bForced = true; Page.Color = R.Over.Dead ? Hex(0x8c1414) : Hex(0xb07a10);
 	Info(TEXT("You finished with"), Money(N)).Tone = N >= 0 ? 1 : -1; Info(TEXT("Score, by the 1984 scale"), F_("%d of 100", State::Score(N)));
 	if (const int32 P = Mode()->LastPlace) Info(TEXT("Your ranking for these rules"), FString::FromInt(P));
+	if (const int64 Old = Mode()->OldBest) Info(N > Old ? TEXT("New record, better by") : TEXT("Short of your record by"), Money(FMath::Abs(N - Old))).Tone = N > Old ? 1 : 0;
+	if (const int64 Next = ACtGameMode::NextRank(N)) Info(F_("To become %s", *U(State::Rank(Next)).ToLower()), Money(Next - N) + TEXT(" more"));
 	Info(TEXT("Trades"), FString::FromInt(R.Trades)); if (R.StockProfit) Info(TEXT("Stock profit"), Money(R.StockProfit)); if (R.Best) Info(TEXT("Best sale"), Money(R.Best) + TEXT(", ") + U(R.BestText)); if (R.Wins) Info(TEXT("Shootouts won"), FString::FromInt(R.Wins)); if (!R.Classic) Info(TEXT("Karma"), U(R.KarmaName()) + TEXT(", ") + Signed(R.Karma));
-	Row(TEXT("Play again"), TEXT(""), [this]() { OpenTitle(); });
+	const int32 Same = R.Classic ? 2 : R.Days > 30 ? 1 : 0; Row(TEXT("Run it back"), Same == 2 ? TEXT("Classic '84") : Same ? TEXT("Long haul") : TEXT("Modern"), [this, Same]() { CloseAll(); Mode()->StartRun(Same); });
+	Row(TEXT("Title screen"), TEXT(""), [this]() { OpenTitle(); });
 }
 
 /* ---------- title ---------- */
@@ -262,8 +268,8 @@ void ACtController::PageHow()
 {
 	Begin(TEXT("How to play"), TEXT("Move up and down to read about each part."));
 	static const TCHAR* const H[][2] = {
-		{TEXT("Buy low, ride, sell high"), TEXT("Every ride costs a day and every market is different. Green rings are dealers, the red one is the Metro, amber ones are places you can use. Buy when a price is near the bottom of its usual range.")},
-		{TEXT("Controls"), TEXT("WASD move, mouse look, mouse wheel zoom, Shift sprint, Space jump, C crouch, E use or talk, F get in or out of a car, 1 draw a gun, right mouse aim, left mouse attack, R reload, T phone, Esc pause and settings. In menus: W S to move, A D to change an amount, or type it, Q for all, Enter to choose.")},
+		{TEXT("Buy low, ride, sell high"), TEXT("Every ride costs a day and every market is different. Everything you need is on the street by the Metro. Green rings are dealers, the red one is the Metro, amber ones are places you can use. Buy when a price is near the bottom of its usual range.")},
+		{TEXT("Controls"), TEXT("WASD move, mouse look, mouse wheel zoom, Shift sprint, Space jump, C crouch, E use or talk, F get in or out of a car, 1 draw a gun, right mouse aim, left mouse attack, R reload, T phone, Esc pause and settings. In menus: W S to move, A D to change an amount, or type it, Enter to choose. At a dealer, Q buys or sells the lot and X sells everything that is up.")},
 		{TEXT("Your phone"), TEXT("Press T. Dealers text you, and you can text back: ask for prices, get directions, or have one walk over and trade wherever you are.")},
 		{TEXT("Drive out of town"), TEXT("Follow any road to the green freeway sign at the edge, drive under it, and pick the next neighborhood. It takes a day, like the Metro, but your car comes along.")},
 		{TEXT("Smoke shops"), TEXT("Every neighborhood has one. Walk in and stand at a case to buy or sell what is in it.")},
@@ -284,7 +290,7 @@ void ACtController::PageHow()
 /* ---------- the market ---------- */
 void ACtController::PageTrade()
 {
-	const State& R = Mode()->Rules; Begin(F_("Prices in %s", UTF8_TO_TCHAR(Places[R.At].Name)));
+	const State& R = Mode()->Rules; int64 Up = 0; Begin(F_("Prices in %s", UTF8_TO_TCHAR(Places[R.At].Name)));
 	for (const News& N : R.Items) Page.Body += (Page.Body.Len() ? TEXT("\n") : TEXT("")) + U(N.Text);
 	for (int32 G : R.AllGoods())
 	{
@@ -293,8 +299,20 @@ void ACtController::PageTrade()
 		if (Have) { const int64 Diff = (int64)std::floor((R.SellPrice(G) - R.Cost.Get(G)) * Have + 0.5); Note = P ? F_("You hold %d, %s%s. ", Have, Diff > 0 ? TEXT("up ") : Diff < 0 ? TEXT("down ") : TEXT("even"), Diff ? *Money(FMath::Abs(Diff)) : TEXT("")) + Note : F_("You hold %d. ", Have) + Note; }
 		FCtRow& X = Row(Have ? F_("%s  x%d", *Name, Have) : Name, P ? Money(P) : FString(TEXT("No buyers")), [this, G, Have]() { Show([this, G, Have]() { PageGood(G, Have > 0); }); }, true, Note);
 		if (P) { X.Bar = FMath::Clamp((float)(P - R.Lo(G)) / FMath::Max(1, R.Hi(G) - R.Lo(G)), 0.02f, 1.f); X.Tone = P > R.Hi(G) ? -1 : P < R.Lo(G) ? 1 : 0; }
+		// one press for the whole deal: sells all you hold, or fills your pockets
+		const int32 N = Have ? R.MaxSell(G) : G < MixFrom ? R.MaxBuy(G) : 0; if (!P || !N) continue;
+		X.Note = (Have ? F_("Q sells all %d for %s. ", N, *Money(R.SellPrice(G) * N)) : F_("Q buys %d for %s. ", N, *Money(P * N))) + X.Note;
+		X.Quick = [this, G, N, Have]() { Do(MakeGood(Have ? "sell" : "buy", G, N), Have ? TEXT("sell") : TEXT("buy")); Flow(); };
+		if (Have && R.SellPrice(G) > R.Cost.Get(G)) { Up += (int64)std::floor((R.SellPrice(G) - R.Cost.Get(G)) * N + 0.5); Page.All = [this]() { SellUp(); }; }
 	}
+	if (Page.All) Page.AllText = F_("X  Sell everything that is up: %s profit", *Money(Up));
 	Page.Note = F_("Cash %s. Pockets %d of %d. The bar shows where a price sits in its usual range.", *Money(R.Cash), R.Used(), R.Capacity());
+}
+void ACtController::SellUp()
+{
+	const State& R = Mode()->Rules;
+	for (int32 G : R.AllGoods()) if (R.Q.empty() && !R.Fight.On && !R.Over.On && R.Price(G) && R.MaxSell(G) > 0 && R.SellPrice(G) > R.Cost.Get(G)) Do(MakeGood("sell", G, R.MaxSell(G)), TEXT("sell"));
+	Flow();
 }
 void ACtController::PageGood(int32 G, bool bSell)
 {
@@ -348,8 +366,10 @@ void ACtController::PageMetro(bool bRoad)
 			if (V != R.Seen.end()) { FString Paid; int32 K = 0; for (const auto& G : R.Inv.L) if (V->second.P.count(G.first) && K++ < 3) Paid += (Paid.Len() ? TEXT(", ") : TEXT("")) + U(R.Name(G.first)) + TEXT(" ") + Money(V->second.P.at(G.first)); if (Paid.Len()) N += TEXT("Paid then: ") + Paid + TEXT(". "); }
 		}
 		if (!R.Classic) N += F_("%s turf, %s. They love %s. ", UTF8_TO_TCHAR(Crews[State::CrewAt(I)].Name), *U(State::RepName(R.Rep[State::CrewAt(I)])).ToLower(), UTF8_TO_TCHAR(Traits[R.LovedAt(I)]));
+		int64 Fetch = 0; const auto Was = R.Seen.find(I); if (!bHere && Was != R.Seen.end()) for (const auto& G : R.Inv.L) if (Was->second.P.count(G.first)) Fetch += (int64)Was->second.P.at(G.first) * G.second;
+		if (Fetch) N = F_("What you hold would have made %s there on day %d. ", *Money(Fetch), Was->second.Day) + N;
 		bool bTip = false; for (const Tip& T : R.Tips) if (T.At == I) { N += TEXT("Tip: ") + U(R.TipText(T)) + TEXT(" "); bTip = true; }
-		Row(UTF8_TO_TCHAR(P.Name), bHere ? (R.Classic ? TEXT("You are here") : TEXT("Lie low here")) : bTip ? TEXT("Tip") : TEXT(""), [this, I, bRoad]() { if (bRoad) Mode()->DriveTo(I); else Mode()->Ride(I); }, !(bHere && R.Classic), N);
+		Row(UTF8_TO_TCHAR(P.Name), bHere ? FString(R.Classic ? TEXT("You are here") : TEXT("Lie low here")) : bTip ? FString(TEXT("Tip")) : Fetch ? F_("%s, day %d", *Money(Fetch), Was->second.Day) : FString(), [this, I, bRoad]() { if (bRoad) Mode()->DriveTo(I); else Mode()->Ride(I); }, !(bHere && R.Classic), N);
 	}
 	if (bRoad) Row(TEXT("Turn round"), TEXT(""), [this]() { Back(); }, true, TEXT("Stay here for now."));
 }
