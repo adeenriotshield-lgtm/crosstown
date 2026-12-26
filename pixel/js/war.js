@@ -63,7 +63,9 @@
   const GG = s => s.gang && root.Gang || null;
   const start = (s, b) => { s.brawl = { i: 0, uses: {}, me: {}, foe: {}, log: [], done: '', who: 0, squad: [], more: [], ...b }; const g = GG(s); if (g) { s.brawl.squad = g.squad(s, s.brawl); if (s.brawl.squad.includes(s.gang.lead)) s.brawl.who = s.gang.lead; } };
   /** They want their place back: three of them, one tougher than the rest */
-  const siege = (s, c) => { const x = size(s, c) * .8, T = FORTS[c].team; start(s, { type: 'siege', c, foes: [T[0], T[2], T[3]].map((n, i) => foe([i > 1 ? 'Captain' : n[0], n[1], n[2] * (i > 1 ? 1.1 : .85), n[3]], x)) }); };
+  const siege = (s, c) => { const x = size(s, c) * .8 * (1 - .07 * (((war(s).hold[c] || {}).up || {}).door || 0)), T = FORTS[c].team; start(s, { type: 'siege', c, foes: [T[0], T[2], T[3]].map((n, i) => foe([i > 1 ? 'Captain' : n[0], n[1], n[2] * (i > 1 ? 1.1 : .85), n[3]], x)) }); };
+  /** Two of them on a street corner */
+  const clash = (s, c, at, x) => { const T = [['Corner kid', 'sneaky'], ['Local tough', 'tough'], ['Quick hand', 'shooter']], i = (at + war(s).n) % 3; start(s, { type: 'corner', c, at, foes: [foe([...T[i], 48, 8], x), foe(['Corner boss', T[(i + 1) % 3][1], 72, 10], x)] }); };
 
   const DO = {
     wgear(s, a) { const m = Object.prototype.hasOwnProperty.call(MOVES, a.g) && MOVES[a.g]; if (!m || !m.price || have(s, a.g) || locked(s, m.t) || !pay(s, m.price)) return false; make(s).gear[a.g] = 1; wear(s, a.g); return true; },
@@ -111,6 +113,7 @@
     const won = () => {
       heat(s, b.loud ? 5 : 2); s.stats.brawls = (s.stats.brawls || 0) + 1; if (Q) { if (Q.after(s, b)) b.more.push(['Your medic patched everyone up.', 'up']); Q.turncoat(s, b, f); }
       if (b.type === 'siege') { const n = Math.round(prize(s, b.c) * .12 / 100) * 100; s.cash += n; b.cash = n; Q0.kept(s, b.c); respect(s, b.c, 5); step({ who: 'me', kind: 'win' }, `They run. ${FORTS[b.c].name} is still yours, and they dropped ${usd(n)}.`); return end('won'); }
+      if (b.type === 'corner') { const n = Math.round(b.foes[1].max * 25 / 100) * 100; s.cash += n; b.cash = n; Q0.took(s, b.at); respect(s, b.c, -12); step({ who: 'me', kind: 'win' }, `They run. The corner in ${G.PLACES[b.at].name} is yours, and so is their ${usd(n)}.`); return end('won'); }
       if (b.type === 'goons') { const n = Math.round((400 + s.day * 25) * b.foes.length / 10) * 10; s.cash += n; b.cash = n; respect(s, b.c, 5); w.calm = s.day + 2; step({ who: 'me', kind: 'win' }, `You take ${usd(n)} off them. The ${C.name} respect that. A little.`); return end('won'); }
       const F = FORTS[b.c]; if (b.step < 4) { w.run[b.c] = { i: b.step + 1, day: s.day }; step({ who: 'me', kind: 'win' }, b.step === 3 ? `Only ${F.boss} is left.` : `${4 - b.step} more to go.`); return end('won'); }
       const n = prize(s, b.c); s.cash += n; b.cash = n; b.boss = 1; w.run[b.c] = null; w.won[b.c]++; w.hold = w.hold || [null, null, null]; w.hold[b.c] = { d: s.day, next: s.day + 9 + (roll(s) * 3 | 0) }; s.rep[b.c] = Math.max(15, s.rep[b.c]); heat(s, 10); if (s.goons && s.goons.c === b.c) delete s.goons; if (!w.gear[F.drop]) { w.gear[F.drop] = 1; b.drop = F.drop; wear(s, F.drop); }
@@ -136,6 +139,6 @@
     const w = war(s);
     if (s.day <= w.calm) return; const L = [0, 1, 2].filter(c => goonOdds(s, c) > 0).sort((a, b) => s.rep[a] - s.rep[b]); for (const c of L) if (G.hash(s.seed, s.day, c, 5151) / 4294967296 < goonOdds(s, c)) { s.goons = { c, n: s.rep[c] <= -85 ? 3 : s.rep[c] <= -60 ? 2 : 1 }; break; }
   };
-  root.War = { MOVES, KIND, STYLE, FORTS, KIT, ARMOR, size, siege, beaten, locked, war, have, move, wearing, power, effect, mine, run, prize, team, tribute, goonOdds };
+  root.War = { MOVES, KIND, STYLE, FORTS, KIT, ARMOR, size, siege, clash, beaten, locked, war, have, move, wearing, power, effect, mine, run, prize, team, tribute, goonOdds };
   if (node) module.exports = root.War;
 })(typeof window !== 'undefined' ? window : globalThis);

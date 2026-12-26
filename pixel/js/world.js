@@ -10,7 +10,7 @@
 
   /* ---------- arriving ---------- */
   W.enter = (at, by) => {
-    W.place = PL.build(at); W.room = null; W.peds = []; W.cars = []; W.fx = []; W.birds = []; W.stars = 0; W.seen = 99; W.way = null; W.comer = null; W.goons = null; W.siege = null; trail.length = 0; W.flow = null; me.path = null; me.v = 0; me.room = null;
+    W.place = PL.build(at); W.room = null; W.peds = []; W.cars = []; W.fx = []; W.birds = []; W.stars = 0; W.seen = 99; W.way = null; W.comer = null; W.goons = null; W.siege = null; W.corner = null; trail.length = 0; W.flow = null; me.path = null; me.v = 0; me.room = null;
     const p = W.place, f = rng(at * 5 + 3);
     for (const q of p.parked) W.cars.push({ ...q, x: q.x, y: q.y, v: 0, a: art(q.c, q.van ? 'van' : ''), who: 'none' });
     // people who stay put: dealers and the crew
@@ -237,8 +237,8 @@
     const p = W.place; g.fillStyle = '#2a2038'; g.fillRect(0, 0, W.vw, W.vh); g.drawImage(p.ground, -cx, -cy); if (p.sea) g.drawImage(p.sea[(W.t * 3 | 0) % 6], -cx, p.wy - cy);
     if (W.way) { const x = W.way.x - cx, y = W.way.y - cy, r = 9 + (W.t * 8 | 0) % 5; g.fillStyle = '#ffd85a'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; g.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .5), 2, 1); } }
     const L = []; const X0 = cx - 10, X1 = cx + W.vw + 10, Y0 = cy - 10, Y1 = cy + W.vh + 10;
-    for (const q of p.objs) { let o = q; if (q.sign || q.plus || q.guard || q.on) { const t = W.hooks.extra && W.hooks.extra(q); if (!t) continue; o = { t, x: q.x, y: q.y }; } const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
-    for (const o of W.stand) if (inView(o.x, o.y)) L.push([o.y, 1, o, 0]); for (const o of W.peds) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.goons) for (const o of W.goons.list) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.siege) for (const o of W.siege) L.push([o.y, 1, o, 0]); if (!me.car && !W.pan) for (const o of W.pals || []) if (o.x !== undefined && !o.off) L.push([o.y - .1, 1, o, o.go && me.moving ? undefined : 0]); if (W.comer) L.push([W.comer.y, 1, W.comer, W.comer.here ? 0 : undefined]);
+    for (const q of p.objs) { let o = q; if (q.sign || q.plus || q.guard || q.on || q.turf !== undefined) { const t = W.hooks.extra && W.hooks.extra(q); if (!t) continue; o = { t, x: q.x, y: q.y }; } const t = o.t, x = o.x - t.x, y = o.y - t.y; if (x > X1 || y > Y1 || x + t.c.width < X0 || y + t.c.height < Y0) continue; L.push([o.back ? -1 : o.y, 0, o, x - cx, y - cy]); }
+    for (const o of W.stand) if (inView(o.x, o.y)) L.push([o.y, 1, o, 0]); for (const o of W.peds) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.goons) for (const o of W.goons.list) if (inView(o.x, o.y)) L.push([o.y, 1, o]); if (W.siege) for (const o of W.siege) L.push([o.y, 1, o, 0]); if (W.corner) for (const o of W.corner) L.push([o.y, 1, o, 0]); if (!me.car && !W.pan) for (const o of W.pals || []) if (o.x !== undefined && !o.off) L.push([o.y - .1, 1, o, o.go && me.moving ? undefined : 0]); if (W.comer) L.push([W.comer.y, 1, W.comer, W.comer.here ? 0 : undefined]);
     for (const c of W.cars) if (inView(c.x, c.y, 60)) L.push([c.y + (half(c.d)[0] > 15 ? 8 : 16), 2, c]); if (!me.car && !W.pan) L.push([me.y, 3, me]); for (const b of W.birds) if (inView(b.x, b.y, 220)) L.push([b.s ? 9999 : b.y, 4, b]);
     L.sort((a, b) => a[0] - b[0]);
     const mx = me.x, my = me.y;

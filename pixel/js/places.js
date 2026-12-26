@@ -125,7 +125,7 @@
     const lx = row(SHOPS[at].l, -1), rx = row(SHOPS[at].r, 1);
     if (SHOPS[at].l.length < 2) { scatter(392, 120, lx - 14, ROW - 6, 9, plant, 16); scatter(392, 120, lx - 14, ROW - 4, 8, (x, y) => put(T.bush(f.int(1, 6)), x, y), 10); }
     for (const [x, y] of at === 1 ? [[702, 272], [772, 272]] : [[704, 268], [770, 262], [738, 236]]) plant(x, y);
-    spot('dealer', 800, 352, 'Dealer'); spot('crew', 668, 352, 'Crew');
+    if (root.Gang.CORNERS[at]) { spot('corner', 410, 350, 'Street corner', { at }); put(root.Arena.pole(), 410, 348); dyn.push({ turf: at, x: 410, y: 348.2 }); } spot('dealer', 800, 352, 'Dealer'); spot('crew', 668, 352, 'Crew');
 
     // buildings on the other blocks
     const fillRow = (x0, x1, y, shut) => { let x = x0; while (x1 - x > 84) { const w = Math.min(x1 - x, f.int(88, 128)); if (x1 - x - w < 84 && x1 - x - w > 0) { const q = x1 - x; if (q <= 150) { put(B.building(one(q - 2)), x + q / 2, y); break; } } put(B.building(one(w - 2)), x + w / 2, y); x += w; } };
