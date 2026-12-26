@@ -22,7 +22,7 @@
   addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.hidden) save(); A.hush(document.hidden); });
 
   /* ---------- playing by the rules in engine.js ---------- */
-  function act(a, snd) { const e = S.energy; if (!G.act(S, a)) return false; if (S.energy < e) W.hour = Math.min(W.late || 26, W.hour + 1.5); if (S.over) finish(); else if (snd) A.play(snd); if (S.sk) W.agi = S.sk.agi.lv; rankUp(); save(); hud(); return true; }
+  function act(a, snd) { const e = S.energy; if (!G.act(S, a)) return false; tipNews(); if (S.energy < e) W.hour = Math.min(W.late || 26, W.hour + 1.5); if (S.over) finish(); else if (snd) A.play(snd); if (S.sk) W.agi = S.sk.agi.lv; rankUp(); save(); hud(); return true; }
   const worth = X.worth = () => { const c = (o, p) => Object.keys(o).reduce((a, g) => a + o[g] * (p[g] || 0), 0); return Math.round(G.net(S) + c(S.inv, S.cost) + c(S.stash, S.stashCost) + ES.owned(S).reduce((a, id) => a + c(S.own[id].inv, S.own[id].cost), 0) + (S.sk ? (S.lab.batch ? S.lab.batch.n * S.lab.batch.cost : 0) + Object.keys(S.parts).reduce((a, i) => a + S.parts[i] * G.partPrice(S, i), 0) : 0)); };
   const modeName = X.modeName = x => x.roam ? 'Free roam' : x.daily ? 'Daily' : x.mode === 'classic' ? "Classic '84" : x.days > 30 ? 'Long haul' : 'Modern', best = () => D.scores.find(x => modeName(x) === modeName(S));
   const RANK = [1, 25000, 100000, 400000, 1e6, 3e6, 1e7, 5e7, 2.5e8, 1e9];
@@ -47,6 +47,8 @@
   const unread = X.unread = w => D.texts.filter(t => t.new && (w === undefined || t.w === w)).length;
   /* The news keeps everything that happened. Text messages are only for people who want something from you. c: p prices, g gangs, m money */
   const post = (t, c, tone = '') => { D.feed.push({ t, c, tone, day: S.day, new: 1 }); D.feed = D.feed.slice(-150); };
+  /** A tip you just heard goes into the news, once */
+  const tipNews = () => { for (const t of S.tips) if (!t.told) { t.told = 1; post(`Tip: ${G.tipText(S, t)}`, 'p', t.dir > 0 ? 'dn' : 'up'); D.feed[D.feed.length - 1].tip = t.day; } };
   X.fresh = () => (D.feed || []).filter(x => x.new === 1).length;
   function morning() { // what happened overnight, and who writes to you today
     if (D.textRun !== S.seed || S.day < D.textDay) { D.texts = []; D.feed = []; D.textRun = S.seed; D.textDay = 0; } if (D.textDay >= S.day || S.over) return; D.textDay = S.day; const was = unread(), owe = usd(S.debt);
@@ -73,7 +75,7 @@
   /* ---------- opening places ---------- */
   const OPEN = { k: 1 };
   function open(k, more = {}) {
-    const keep = V; V = X.V = Object.assign({ k, n: 0 }, more); if (k === 'notes') { V.seen = D.notes; D.notes = LATEST; save(); } if (k === 'news') { for (const x of D.feed) x.new = x.new === 1 ? 2 : 0; save(); hud(); } if (k === 'gangnew') Object.assign(V, S.gang && more.edit ? { name: S.gang.name, color: S.gang.color, mark: S.gang.mark } : { name: GNAMES[S.seed % GNAMES.length], color: 1, mark: 0, first: 0 }); if (k === 'dock') V.side = Object.keys(S.inv).length ? 'in' : 'out'; if (k === 'shark') V.side = S.debt ? 'repay' : 'borrow'; if (k === 'bank') V.side = S.cash || !S.bank ? 'in' : 'out'; if (k === 'casino') V.side = V.side || 'red'; if (k === 'stash') V.side = Object.keys(S.inv).length ? 'in' : 'out'; if (k === 'box') Object.assign(V, { side: Object.keys(S.inv).length ? 'in' : 'out' }, more); if (k === 'lab') Object.assign(V, { b: Math.max(0, S.lab.lv - 1), mix: [], how: 1 }, more);
+    const keep = V; V = X.V = Object.assign({ k, n: 0 }, more); if (k === 'notes') { V.seen = D.notes; D.notes = LATEST; save(); } if (k === 'news') { tipNews(); for (const x of D.feed) x.new = x.new === 1 ? 2 : 0; save(); hud(); } if (k === 'gangnew') Object.assign(V, S.gang && more.edit ? { name: S.gang.name, color: S.gang.color, mark: S.gang.mark } : { name: GNAMES[S.seed % GNAMES.length], color: 1, mark: 0, first: 0 }); if (k === 'dock') V.side = Object.keys(S.inv).length ? 'in' : 'out'; if (k === 'shark') V.side = S.debt ? 'repay' : 'borrow'; if (k === 'bank') V.side = S.cash || !S.bank ? 'in' : 'out'; if (k === 'casino') V.side = V.side || 'red'; if (k === 'stash') V.side = Object.keys(S.inv).length ? 'in' : 'out'; if (k === 'box') Object.assign(V, { side: Object.keys(S.inv).length ? 'in' : 'out' }, more); if (k === 'lab') Object.assign(V, { b: Math.max(0, S.lab.lv - 1), mix: [], how: 1 }, more);
     if (k === 'metro' && V.to === undefined) V.to = null; if (['shark', 'deal'].includes(k)) V.n = V.side === 'borrow' ? 0 : Pg.limit(); if (k === 'market' && (D.tut === 1 || D.tut === 0)) D.tut = 2; if (!keep) A.play('open'); render(true);
   }
   function close() { if (busy) return; if (V && V.k === 'metro' && V.drive) W.turnBack(); V = X.V = null; A.play('close'); render(); }
