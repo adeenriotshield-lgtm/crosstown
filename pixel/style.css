@@ -99,3 +99,5 @@ input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; hei
 @media (max-height: 520px) { .panel { margin-top: 1.2rem; } .vb { height: 6.5rem; } .touch #touch { bottom: calc(max(.5rem, env(safe-area-inset-bottom)) + 7.6rem); } .title { justify-content: flex-start; } .rank small { display: none; } }
 @media (prefers-reduced-motion: reduce) { .title h1 span, .in, .mk.me { animation: none; } }
 .hs { outline: 0 !important; background-color: transparent !important; } aside > .hs { background-color: transparent !important; } .ri .hs { max-width: 3rem; } .kv.top span { text-align: right; }
+.lv { display: flex; } .lv button { flex: 1; text-align: center; border: 12px solid; border-image: var(--f-btn) 12 fill; line-height: .9; } .lv button[aria-pressed=true] { border-image: var(--f-sel) 12 fill; } .lv b, .lv small { display: block; }
+h3 .flag { display: inline-block; vertical-align: middle; margin-right: .4rem; } .bz .rv { text-align: right; } .bz .rv small { display: block; } .bz .ri { min-width: 6rem; justify-content: center; }
