@@ -1,4 +1,4 @@
-// node tests/pixel.test.js [screenshot folder] [map|walk|roam|modern|classic|street|homes|business|gangs|midnight] : plays the pixel version in a real browser.
+// node tests/pixel.test.js [screenshot folder] [map|walk|roam|modern|classic|street|homes|business|gangs|midnight|notes] : plays the pixel version in a real browser.
 const { chromium } = require('playwright'), path = require('path'), fs = require('fs'), { execFileSync } = require('child_process');
 const out = process.argv[2] && process.argv[2] !== '-' ? process.argv[2] : null, only = process.argv[3], url = 'file://' + path.resolve(__dirname, '../pixel/play.html');
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -115,6 +115,13 @@ if (out) fs.mkdirSync(out, { recursive: true });
     }
     await ev(() => { Play.start('roam'); Play.S.debt = 0; }); await calm(); await ev(() => { World.stars = 2; World.seen = 0; World.hour = 23.99; }); await p.waitForTimeout(600); ok(await ev(() => Play.S.day) === 1 || await ev(() => World.stars) === 0, 'the day changed during a chase');
   };
-  const all = { map, midnight, walk: walk8, homes, business, gangs, roam: run('roam'), modern: run('modern'), classic: run('classic'), street }; await Promise.all(Object.keys(all).filter(k => !only || k === only).map(k => all[k]().catch(e => note(k, e.message.split('\n').slice(0, 3).join(' ')))));
+  /* patch notes: nothing new for a new player, a mark for an old one until it is read */
+  const notes = async () => {
+    const p = await page('notes'), ok = (v, m) => v || note('notes', m), nw = () => p.locator('.nw').count(); ok(await nw() === 0, 'a new player has unread notes'); await p.click('[data-a=new]'); await p.click('.who button >> nth=0'); await p.evaluate(() => { Play.S.q = []; Play.D.notes = '1.4'; Play.ON.title(); });
+    await p.reload(); await p.waitForFunction(() => window.Play); ok(await nw() === 1, 'no mark on the title screen'); await shot(p, 'notes-title'); await p.click('[data-k=notes]'); await shot(p, 'notes'); ok(await p.locator('.nt').count() === await p.evaluate(() => Notes.length) && await p.locator('.nt.on').count() === await p.evaluate(() => Notes.findIndex(n => n.v === '1.4')), 'the wrong notes are new'); await p.click('[data-a=back]'); ok(await nw() === 0, 'still marked after reading');
+    await p.reload(); await p.waitForFunction(() => window.Play); ok(await nw() === 0, 'marked again after a reload'); await p.click('[data-a=resume]'); await p.keyboard.press('t'); await p.click('[data-k=notes]'); await shot(p, 'notes-phone'); ok(await p.locator('.phone .nt').count() > 5, 'not on the phone'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); ok(await p.locator('[data-k=notes]').count() === 1, 'not in the pause menu');
+    await p.setViewportSize({ width: 390, height: 844 }); await p.evaluate(() => Play.ON.title()); await shot(p, 'notes-small');
+  };
+  const all = { map, midnight, notes, walk: walk8, homes, business, gangs, roam: run('roam'), modern: run('modern'), classic: run('classic'), street }; await Promise.all(Object.keys(all).filter(k => !only || k === only).map(k => all[k]().catch(e => note(k, e.message.split('\n').slice(0, 3).join(' ')))));
   await b.close(); if (errs.length) { console.error(errs.length + ' problems:\n' + [...new Set(errs)].join('\n')); process.exit(1); } console.log('pixel version: all good');
 })();
