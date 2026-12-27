@@ -48,7 +48,7 @@
     else if (s.day >= k.come) { k.ch = { i: k.seq++, end: s.day + STAY }; const r = rival(s), t = `${again(r)} wants your crown, and waits at ${NAME} Downtown. Get there within ${STAY + 1} days, or it is theirs.`; tell(t, 'dn'); (s.calls = s.calls || []).push(t); big('Somebody wants your crown', t, 'bad'); }
   };
   /* Shops and police are the engine's own, so what your streets do for you is added from outside */
-  const SHOP = ['gun', 'doctor', 'hire', 'bag', 'part', 'wgear', 'wkit', 'warmor', 'cbuy', 'gdoc'], act1 = G.act;
+  const SHOP = ['gun', 'doctor', 'hire', 'bag', 'part', 'wgear', 'wkit', 'warmor', 'cbuy', 'gdoc', 'gbuy'], act1 = G.act;
   G.act = (s, a) => {
     if (!s.roam || !a) return act1(s, a); const n = count(s), own = n > 1 && runs(s, s.at), at = s.at, had = s.cash + s.bank, hot = s.heat, r = act1(s, a); if (!r) return r; delete s.back;
     if (own && at === s.at) { if (SHOP.includes(a.t) && s.cash + s.bank < had) { s.back = Math.round((had - s.cash - s.bank) * .1); s.cash += s.back; } if (n > 3 && s.heat > hot) s.heat = hot + (s.heat - hot) * .5; }

@@ -81,6 +81,18 @@
     s.bank += n; return [`${m.n} ${k === 'ship' ? 'brought the shipment home' : 'collected the debts'}: ${usd(n)}.${lv}`, 'up'];
   }
 
+  /* ---------- weapons: yours, which you can lend out, and their own. rack: their own ones nobody uses now ---------- */
+  const holder = (s, id) => all(s).find(m => m.w === id && !m.own) || null, best_ = m => Math.max(...moves(m).map(id => power(m, id)));
+  function drop(s, m) { if (m.w && m.own) { const r = s.gang.rack = s.gang.rack || {}; r[m.w] = (r[m.w] || 0) + 1; } m.w = ''; delete m.own; }
+  /** Can they get this one for free right now? */
+  const spare = (s, id) => !!(s.gang && s.gang.rack && s.gang.rack[id]) || !!WR.war(s).gear[id] && !WR.wearing(s).includes(id) && !holder(s, id);
+  /** The next thing that lies around and would make somebody stronger */
+  function better(s) {
+    const old = WR.war(s).old || [];
+    for (const m of [...all(s)].sort((x, y) => y.go - x.go || y.lv - x.lv)) { const L = Object.keys(WR.MOVES).filter(id => WR.MOVES[id].k === KIND[m.st] && m.w !== id && spare(s, id)).sort((x, y) => power(m, y) - power(m, x)); if (L[0] && power(m, L[0]) > best_(m)) return { id: m.id, g: L[0] }; const i = Math.max(0, ...old.filter(n => n <= WR.war(s).arm)); if (i > m.arm) return { id: m.id, i }; }
+    return null;
+  }
+
   const whole = n => Number.isInteger(n) && n > 0, clean = t => typeof t === 'string' ? t.replace(/[^\p{L}\p{N} '.!-]/gu, '').replace(/'/g, '’').replace(/\s+/g, ' ').trim().slice(0, 18) : '';
   const DO = {
     gnew(s, a) { const n = clean(a.name), L = starters(s); if (s.gang || !WR.beaten(s) || !n || !COLORS[a.color] || !(a.mark >= 0 && a.mark < MARKS) || !L[a.first]) return false; s.gang = { name: n, color: a.color, mark: a.mark, m: [], seq: 0, r: 0, took: [], box: {} }; join(s, { ...L[a.first], lv: 2 }); return true; },
@@ -91,10 +103,20 @@
     gcorner(s, a) { const at = a.i; if (!s.gang || !has(CORNERS, String(at)) || at !== s.at || corner(s, at) || s.hp < 1) return false; WR.clash(s, G.crewAt(at), at, CORNERS[at].x * 1.35); return true; },
     gwith(s, a) { const m = get(s, a.id); if (!m || m.job) return false; if (m.go) { m.go = 0; return true; } if (all(s).filter(x => x.go).length > 1) return false; m.go = 1; m.post = -1; return true; },
     gpost(s, a) { const m = get(s, a.id), at = a.i - POST; if (!m || m.job || !(a.i === -1 || Number.isInteger(a.i) && a.i >= 0 && (a.i < 3 ? WR.mine(s, a.i) : at >= 0 && !!corner(s, at)))) return false; if (a.i >= POST) for (const x of all(s)) if (x.post === a.i) x.post = -1; m.post = a.i; if (a.i >= 0) m.go = 0; return true; },
-    ggear(s, a) { const m = get(s, a.id); if (!m) return false; if (!a.g) { m.w = ''; return true; } if (!has(WR.MOVES, a.g) || !WR.war(s).gear[a.g] || WR.MOVES[a.g].k !== KIND[m.st] || WR.wearing(s).includes(a.g)) return false; for (const x of all(s)) if (x.w === a.g) x.w = ''; m.w = a.g; return true; },
+    /** Give somebody a weapon you have. yours: also when you carry it yourself */
+    ggear(s, a) {
+      const m = get(s, a.id); if (!m) return false; if (!a.g) { drop(s, m); return true; } if (!has(WR.MOVES, a.g) || WR.MOVES[a.g].k !== KIND[m.st] || m.w === a.g) return false; const g = s.gang, w = WR.war(s);
+      if (g.rack && g.rack[a.g]) { if (!--g.rack[a.g]) delete g.rack[a.g]; drop(s, m); m.w = a.g; m.own = 1; return true; } if (!w.gear[a.g]) return false;
+      if (WR.wearing(s).includes(a.g)) { if (!a.yours || WR.wearing(s).length < 2) return false; w.wear = w.wear.filter(x => x !== a.g); }
+      const x = holder(s, a.g); if (x) x.w = ''; drop(s, m); m.w = a.g; return true;
+    },
+    /** One bought for them alone, at the gun shop */
+    gbuy(s, a) { const m = get(s, a.id), q = has(WR.MOVES, a.g) && WR.MOVES[a.g]; if (!m || !q || !q.price || q.k !== KIND[m.st] || m.w === a.g || WR.locked(s, q.t) || !pay(s, q.price)) return false; drop(s, m); m.w = a.g; m.own = 1; m.joy = Math.min(100, m.joy + 5); return true; },
+    /** Hand out the best of what lies around */
+    gall(s) { if (!s.gang) return false; let n = 0, b; while (n < 60 && (b = better(s))) { if (!(b.g ? DO.ggear(s, b) : DO.garm(s, b))) break; n++; } return n > 0; },
     garm(s, a) { const m = get(s, a.id), w = WR.war(s); if (!m || !Number.isInteger(a.i) || a.i <= m.arm || a.i > w.arm) return false; w.old = w.old || []; const k = w.old.indexOf(a.i); if (k >= 0) w.old.splice(k, 1); else if (!pay(s, fitting(a.i))) return false; if (m.arm) w.old.push(m.arm); m.arm = a.i; m.joy = Math.min(100, m.joy + 8); return true; },
     gheal(s, a) { const m = get(s, a.id), w = WR.war(s); if (!m || out(s, m) || !w.kits || m.hp >= max(m)) return false; w.kits--; m.hp = Math.min(max(m), m.hp + WR.KIT.heal); return true; },
-    gfire(s, a) { const m = get(s, a.id), w = WR.war(s); if (!m) return false; if (m.arm) (w.old = w.old || []).push(m.arm); s.gang.m = all(s).filter(x => x !== m); return true; },
+    gfire(s, a) { const m = get(s, a.id), w = WR.war(s); if (!m) return false; if (m.arm) (w.old = w.old || []).push(m.arm); drop(s, m); s.gang.m = all(s).filter(x => x !== m); return true; },
     gdoc(s, a) { const m = get(s, a.id); if (!m || !out(s, m) || ![3, 6].includes(s.at) || m.doc === s.day || !pay(s, bill(m))) return false; m.doc = s.day; m.out--; m.joy = Math.min(100, m.joy + 10); if (!out(s, m)) m.hp = max(m); return true; },
     gsiege(s, a) { const c = a.i; if (![0, 1, 2].includes(c) || !siege(s, c) || WR.FORTS[c].at !== s.at || s.hp < 1) return false; WR.siege(s, c); return true; },
     gturn(s) { const b = s.brawl; if (!b || !b.done || !b.turn || !join(s, b.turn)) return false; b.turn = null; b.turned = 1; return true; },
@@ -132,6 +154,6 @@
       } else { const d = h.next - s.day; if (d === warn(s) || d === 1 && !h.told) { h.told = h.next; const t = `The ${C.name} are coming for ${F.name} ${d > 1 ? 'in two days' : 'tomorrow'}. Be in ${G.PLACES[F.at].name}, or leave guards.`; s.calls.push(t); tell(t, 'dn'); } else if (!d) { h.told = 0; const t = `The ${C.name} are at the door of ${F.name}! Get to ${G.PLACES[F.at].name} before the day is over${guards(s, c).length ? ', or your guards fight alone' : ''}.`; s.calls.push(t); tell(t, 'dn'); } }
     }
   };
-  root.Gang = { up, UP, upCost, CORNERS, POST, corner, corners, worker, earn, income, cornerOdds, took, JOBS, jobOdds, jobPay, busy, NAMES, TRAITS, KIND, BASE, COLORS, MARKS, TOP, BOX, gang, all, get, held, room, max, need, wage, out, fit, moves, move, power, mood, starters, offer, squad, hurt, share, after, turncoat, next, hold, guards, warn, odds, siege, soon, lose, kept, boxed, clean, fitting, bill };
+  root.Gang = { holder, spare, better, up, UP, upCost, CORNERS, POST, corner, corners, worker, earn, income, cornerOdds, took, JOBS, jobOdds, jobPay, busy, NAMES, TRAITS, KIND, BASE, COLORS, MARKS, TOP, BOX, gang, all, get, held, room, max, need, wage, out, fit, moves, move, power, mood, starters, offer, squad, hurt, share, after, turncoat, next, hold, guards, warn, odds, siege, soon, lose, kept, boxed, clean, fitting, bill };
   if (node) module.exports = root.Gang;
 })(typeof window !== 'undefined' ? window : globalThis);

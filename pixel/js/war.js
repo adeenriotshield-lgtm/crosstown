@@ -72,7 +72,7 @@
     wkit(s) { if (war(s).kits >= KIT.most || !pay(s, KIT.price)) return false; make(s).kits++; return true; },
     warmor(s, a) { const r = Number.isInteger(a.i) && a.i > war(s).arm && ARMOR[a.i]; if (!r || locked(s, a.i) || !pay(s, r.price)) return false; const w = make(s); if (w.arm) (w.old = w.old || []).push(w.arm); w.arm = a.i; return true; },
     wheal(s) { if (!war(s).kits || s.hp >= G.maxHp(s)) return false; make(s).kits--; s.hp = Math.min(G.maxHp(s), s.hp + KIT.heal); return true; },
-    wwear(s, a) { if (typeof a.g !== 'string' || !have(s, a.g)) return false; const w = make(s), i = w.wear.indexOf(a.g); if (i >= 0) { if (wearing(s).length < 2) return false; w.wear.splice(i, 1); } else { w.wear = w.wear.filter(x => have(s, x)); if (w.wear.length > 3) return false; w.wear.push(a.g); if (s.gang) for (const m of s.gang.m) if (m.w === a.g) m.w = ''; } return true; },
+    wwear(s, a) { if (typeof a.g !== 'string' || !have(s, a.g)) return false; const w = make(s), i = w.wear.indexOf(a.g); if (i >= 0) { if (wearing(s).length < 2) return false; w.wear.splice(i, 1); } else { w.wear = w.wear.filter(x => have(s, x)); if (w.wear.length > 3) return false; w.wear.push(a.g); if (s.gang) for (const m of s.gang.m) if (m.w === a.g && !m.own) m.w = ''; } return true; },
     wraid(s, a) { // the next one inside
       const c = a.i, f = FORTS[c]; if (!f || f.at !== s.at || mine(s, c) || s.hp < 1) return false; const w = make(s), i = run(s, c); w.run[c] = { i, day: s.day }; if (s.rep[c] > -30) s.rep[c] = -30; // they take it personally
       start(s, { type: 'fort', c, foes: [team(s, c)[i]], step: i }); return true;
